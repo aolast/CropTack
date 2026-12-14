@@ -1,0 +1,182 @@
+APP = .build/CropTack.app
+# Local development may retain a pre-release identity. Never carry it into distribution.
+PUBLIC_ID := $(shell plutil -extract CFBundleIdentifier raw Info.plist)
+ifeq ($(DISTRIBUTION),1)
+override APP_BUNDLE_ID := $(PUBLIC_ID)
+else
+APP_BUNDLE_ID ?= $(if $(wildcard .local/bundle-id),$(shell cat .local/bundle-id),$(PUBLIC_ID))
+endif
+export APP_BUNDLE_ID
+CONTENTS = $(APP).partial/Contents
+BIN = $(APP)/Contents/MacOS/CropTack
+OCR = .build/ocr
+ORT = $(OCR)/onnxruntime-osx-arm64-1.22.0
+SWIFT = xcrun swiftc -swift-version 6 -target arm64-apple-macosx15.2 -module-cache-path .build/cache -O -whole-module-optimization
+CHANNEL = -import-objc-header Native/OCRChannel.h -lz
+RUNTIME = -D OCR_DIRECT -import-objc-header Native/Runtime.h -lz .build/Runtime.o -L$(ORT)/lib -lonnxruntime -lc++
+MLX = .build/mlx/mlx
+MLX_NATIVE = $(MLX)/lib/SnapinOCR
+ORT_NATIVE = $(OCR)/SnapinORT
+MLX_ASSETS = $(MLX_NATIVE) $(OCR)/pp-mlx.bin
+WORKERS = $(MLX_ASSETS) $(ORT_NATIVE)
+# Localization.swift has its own @main and runs inside a language test bundle.
+TEST_SOURCES = $(filter-out Tests/Localization.swift,$(wildcard Tests/*.swift))
+APP_SOURCES = $(wildcard Sources/*.swift)
+TABLES = $(wildcard Resources/*.lproj/*.strings)
+SOURCES = $(APP_SOURCES) .build/L10n.swift
+LIB_SOURCES = $(filter-out Sources/main.swift,$(SOURCES))
+
+ifneq ($(strip $(FEED_URL)),)
+WEB = .build/sparkle/.checked
+WEB_FLAGS = -F .build/sparkle -framework Sparkle
+endif
+
+.PHONY: build test test-barcodes test-ux run bench local profile check-localizations test-localizations
+build: $(BIN)
+check-localizations:
+	python3 Tools/localize.py
+.build/L10n.swift: $(TABLES) Tools/localize.py Info.plist | check-localizations
+test-localizations: .build/L10n.swift
+	mkdir -p .build/LanguageTests.app/Contents/MacOS .build/LanguageTests.app/Contents/Resources
+	cp -R Resources/*.lproj .build/LanguageTests.app/Contents/Resources/
+	cp Info.plist .build/LanguageTests.app/Contents/
+	plutil -replace CFBundleIdentifier -string org.croptack.LanguageTests .build/LanguageTests.app/Contents/Info.plist
+	$(SWIFT) .build/L10n.swift Sources/AppLanguage.swift Tests/Localization.swift -o .build/LanguageTests.app/Contents/MacOS/CropTack
+	.build/LanguageTests.app/Contents/MacOS/CropTack -AppleLanguages '(en)' en
+	.build/LanguageTests.app/Contents/MacOS/CropTack -AppleLanguages '(zh-Hans)' zh-Hans
+	.build/LanguageTests.app/Contents/MacOS/CropTack -AppleLanguages '(fr)' en
+local:
+	$(MAKE) build APP=.build/local/CropTack.app SIGN_IDENTITY=- APP_BUNDLE_ID=$(PUBLIC_ID)
+profile:
+	bash Tools/profile.sh
+	python3 Tools/summarize.py
+$(OCR)/dict.txt: Tools/models.sh Tools/models.sha256
+	bash Tools/models.sh
+$(MLX)/lib/libmlx.dylib: Tools/mlx.sh
+	bash Tools/mlx.sh
+	touch $@
+.build/PPMLX.inc: $(OCR)/dict.txt Tools/generate_mlx.py Tools/build-mlx.sh Tools/models.sha256
+	bash Tools/build-mlx.sh
+$(OCR)/pp-mlx.bin: .build/PPMLX.inc
+	@test -s $@ && touch $@ || bash Tools/build-mlx.sh
+$(MLX_NATIVE): Native/MLX.mm Native/OCRChannel.h .build/PPMLX.inc $(MLX)/lib/libmlx.dylib Makefile
+	xcrun clang++ -std=c++20 -O3 -mmacosx-version-min=15.2 -fobjc-arc -I.build -I$(MLX)/include Native/MLX.mm -L$(MLX)/lib -lmlx -Wl,-rpath,@loader_path -Wl,-rpath,@executable_path/../Frameworks -framework Foundation -o $@
+.build/Runtime.o: Native/Runtime.cpp Native/Runtime.h Native/OCRChannel.h $(OCR)/dict.txt
+	xcrun clang++ -std=c++17 -O3 -mmacosx-version-min=15.2 -I$(ORT)/include -c $< -o $@
+$(ORT_NATIVE): Native/ONNXWorker.cpp .build/Runtime.o Makefile
+	xcrun clang++ -std=c++17 -O3 -mmacosx-version-min=15.2 $< .build/Runtime.o -L$(ORT)/lib -lonnxruntime -framework Accelerate -Wl,-rpath,@executable_path/../Frameworks -Wl,-rpath,@executable_path/onnxruntime-osx-arm64-1.22.0/lib -o $@
+
+.PHONY: ocr-packs test-ocr-packs
+OCR_BUILD ?= 1
+ocr-packs: $(WORKERS)
+	python3 Tools/ocr-pack.py --build $(OCR_BUILD)
+
+test-ocr-packs: .build/check
+	$(MAKE) build APP=.build/pack-test/CropTack.app
+	python3 Tools/ocr-pack.py --build 1 --output .build/pack-test/current
+	python3 Tools/ocr-pack.py --build 2 --output .build/pack-test/next
+	.build/check pack-test .build/pack-test/CropTack.app .build/pack-test/current .build/pack-test/next
+
+.build/CropTack.icns: Tools/Icon.swift
+	mkdir -p .build/CropTack.iconset
+	xcrun swiftc -swift-version 6 -module-cache-path .build/cache $< -o .build/draw-icon
+	.build/draw-icon .build/CropTack.iconset
+	iconutil -c icns .build/CropTack.iconset -o $@
+.build/sparkle/.checked: Tools/sparkle.sh
+	bash Tools/sparkle.sh
+# Rebuild on channel changes in either direction, including a switch back to offline.
+.PHONY: force-configuration
+$(APP).config: force-configuration
+	@mkdir -p "$(@D)"
+	@printf '%s\n' "$$FEED_URL" "$$ED_PUBLIC_KEY" "$$OCR_BASE_URL" "$$SIGN_IDENTITY" "$$DISTRIBUTION" "$$APP_BUNDLE_ID" | shasum -a 256 > "$@.new"
+	@if ! cmp -s "$@.new" "$@"; then mv "$@.new" "$@"; else unlink "$@.new"; fi
+$(BIN): $(APP).config
+$(BIN): .build/CropTack.icns Design/CropTack-menu.svg $(WEB) $(SOURCES) $(TABLES) Info.plist LICENSE Makefile Tools/localize.py Tools/sign.sh Native/OCRChannel.h
+	@if test -e "$(APP).partial"; then mv "$(APP).partial" "$(APP).partial-$$(date +%s)"; fi
+	mkdir -p $(CONTENTS)/MacOS $(CONTENTS)/Resources $(CONTENTS)/Frameworks
+	cp Info.plist $(CONTENTS)/
+	@printf '%s' "$$APP_BUNDLE_ID" | grep -Eq '^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$$' || { echo "Invalid bundle identifier"; exit 1; }
+	@plutil -replace CFBundleIdentifier -string "$$APP_BUNDLE_ID" $(CONTENTS)/Info.plist
+	cp .build/CropTack.icns $(CONTENTS)/Resources/
+	cp LICENSE $(CONTENTS)/Resources/
+	sed '/<circle /d' Design/CropTack-menu.svg > $(CONTENTS)/Resources/CropTack-frame.svg
+ifneq ($(strip $(FEED_URL)),)
+	@case "$$FEED_URL" in https://?*) ;; *) echo "HTTPS feed required"; exit 1;; esac
+	@printf '%s' "$$ED_PUBLIC_KEY" | grep -Eq '^[A-Za-z0-9+/]{43}=$$' || { echo "Set ED_PUBLIC_KEY"; exit 1; }
+	ditto .build/sparkle/Sparkle.framework $(CONTENTS)/Frameworks/Sparkle.framework
+	cp .build/sparkle/LICENSE $(CONTENTS)/Resources/Sparkle-LICENSE
+	plutil -insert SUFeedURL -string "$$FEED_URL" $(CONTENTS)/Info.plist
+	plutil -insert SUPublicEDKey -string "$$ED_PUBLIC_KEY" $(CONTENTS)/Info.plist
+	plutil -insert SUEnableAutomaticChecks -bool YES $(CONTENTS)/Info.plist
+endif
+	cp -R Resources/*.lproj $(CONTENTS)/Resources/
+ifneq ($(strip $(OCR_BASE_URL)),)
+	@case "$$OCR_BASE_URL" in https://?*) ;; *) echo "HTTPS OCR source required"; exit 1;; esac
+	plutil -insert CropTackOCRBaseURL -string "$$OCR_BASE_URL" $(CONTENTS)/Info.plist
+endif
+	$(SWIFT) $(WEB_FLAGS) $(SOURCES) $(CHANNEL) -Xlinker -rpath -Xlinker @executable_path/../Frameworks -o $(CONTENTS)/MacOS/CropTack
+	bash Tools/sign.sh "$(APP).partial"
+	@if test -e "$(APP)"; then mv "$(APP)" "$(APP).backup-$$(date +%Y%m%d%H%M%S)"; fi
+	mv "$(APP).partial" "$(APP)"
+run: build
+	open $(APP)
+.build/check: $(LIB_SOURCES) $(TABLES) $(TEST_SOURCES) $(WORKERS) Makefile Native/OCRChannel.h
+	cp -R Resources/*.lproj .build/
+	$(SWIFT) $(LIB_SOURCES) $(TEST_SOURCES) $(CHANNEL) -o .build/check
+test: test-localizations .build/check
+	.build/check
+test-barcodes: .build/check
+	.build/check barcodes
+test-ux: .build/check
+	.build/check ux
+bench: .build/check
+	.build/check vision
+	.build/check paddle
+	.build/check vision dense
+	.build/check paddle dense
+	.build/check coreml
+	.build/check coreml dense
+	.build/check mlx native
+	.build/check mlx native dense
+	.build/check mlx native vary
+
+.build/profile: $(LIB_SOURCES) $(TEST_SOURCES) $(MLX_ASSETS) Makefile Native/Runtime.cpp Native/Runtime.h Native/OCRChannel.h $(OCR)/dict.txt
+	xcrun clang++ -std=c++17 -O3 -mmacosx-version-min=15.2 -DOCR_PROFILE -I$(ORT)/include -c Native/Runtime.cpp -o .build/Profile.o
+	$(SWIFT) -D OCR_PROFILE $(LIB_SOURCES) $(TEST_SOURCES) $(subst Runtime.o,Profile.o,$(RUNTIME)) -Xlinker -rpath -Xlinker @executable_path/ocr/onnxruntime-osx-arm64-1.22.0/lib -o $@
+
+
+.PHONY: dmg distribution notarize experience https-preview
+dmg: build
+	bash Tools/package.sh "$(APP)" Local
+distribution:
+	$(MAKE) build APP=.build/distribution/CropTack.app DISTRIBUTION=1
+	bash Tools/package.sh .build/distribution/CropTack.app DeveloperID
+notarize: distribution
+	bash Tools/notarize.sh .build/distribution/CropTack.app
+experience: .build/check
+	.build/check scenes
+	.build/check many
+	.build/check pin-perf
+https-preview:
+	@test -n "$$FEED_URL" && test -n "$$ED_PUBLIC_KEY"
+	$(MAKE) build APP=.build/web/CropTack.app SIGN_IDENTITY=- APP_BUNDLE_ID=$(PUBLIC_ID)
+
+# Optional local benchmark. Python only participates in the legacy comparison, never in CropTack.app.
+BENCH_SRC = $(LIB_SOURCES) Tools/BackendBench/Trial.swift
+.build/bench-ort.dylib: $(BENCH_SRC) .build/Runtime.o Makefile
+	$(SWIFT) -emit-library $(BENCH_SRC) $(RUNTIME) -Xlinker -rpath -Xlinker @loader_path/ocr/onnxruntime-osx-arm64-1.22.0/lib -o $@
+.build/bench-mlx.dylib: $(BENCH_SRC) Tools/BackendBench/Bridge.cpp Native/Runtime.h Makefile
+	xcrun clang++ -std=c++17 -O3 -mmacosx-version-min=15.2 -INative -c Tools/BackendBench/Bridge.cpp -o .build/bench-bridge.o
+	$(SWIFT) -emit-library $(BENCH_SRC) -D OCR_DIRECT -lz -import-objc-header Native/Runtime.h .build/bench-bridge.o -o $@
+.PHONY: backend-bench
+backend-bench: .build/check .build/bench-ort.dylib .build/bench-mlx.dylib
+	.build/check export-bench
+	.build/check export-bench dense
+	.build/mlx-env/bin/python Tools/BackendBench/bench.py .build/ocr-bilingual.png .build/ocr-dense.png
+
+.PHONY: source check-source
+check-source: check-localizations
+	python3 Tools/source.py --check
+
+source: check-localizations
+	python3 Tools/source.py

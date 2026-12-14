@@ -1,0 +1,61 @@
+<img src="Design/CropTack-dark.svg" width="80" alt="CropTack">
+
+# CropTack
+
+[简体中文](README.md) · [User guide in Chinese](GUIDE.md) · [Contributing](CONTRIBUTING.md)
+
+Pin screenshots above other windows, select text directly in the image, and press **⌘C** to copy it. CropTack is a native menu bar app for Apple Silicon Macs running macOS 15.2 or later. It supports English and Simplified Chinese.
+
+[**Download for Mac**](https://github.com/aolast/CropTack/releases/latest) · [Build from source](#run-from-source)
+
+Open the arm64 DMG, drag CropTack into Applications, then grant screen recording access when prompted. Apple Vision works out of the box.
+
+## Demos
+
+Select any preview for the 1440 × 900 MP4. These recordings use CropTack’s native views with scripted input and sample data. The grid illustrates the actual tab-separated clipboard contents.
+
+[![Capture, pin and select text](Media/01-capture.gif)](Media/01-capture.mp4)
+
+[Capture, pin and select text · MP4](Media/01-capture.mp4)
+
+| [Edit and move annotations · MP4](Media/02-edit.mp4) | [Zoom and adjust opacity · MP4](Media/03-zoom.mp4) |
+| --- | --- |
+| [![Edit and move annotations](Media/02-edit.gif)](Media/02-edit.mp4) | [![Zoom and adjust opacity](Media/03-zoom.gif)](Media/03-zoom.mp4) |
+| [Copy a table into cells · MP4](Media/04-table.mp4) | [Scan a QR code and barcode · MP4](Media/05-scan.mp4) |
+| [![Copy a table into cells](Media/04-table.gif)](Media/04-table.mp4) | [![Scan a QR code and barcode](Media/05-scan.gif)](Media/05-scan.mp4) |
+
+[![Scroll back and forth to stitch a long image](Media/06-scroll.gif)](Media/06-scroll.mp4)
+
+[Scroll back and forth to stitch a long image · MP4](Media/06-scroll.mp4)
+
+## Shortcuts
+
+| Action | Default control |
+| --- | --- |
+| Capture and pin | ⌃⌥A, drag to select, then press Return |
+| Capture to clipboard | ⌃⌥S, drag to select, then press Return |
+| Copy text or a table | Select text and press ⌘C, or use ⇧⌘C for a table |
+| Move a pin | Drag an edge or a gap between lines, or Option-drag anywhere |
+| Zoom or change opacity | Scroll to zoom, Control-scroll to change opacity |
+| Edit a pin | ⌘E opens the inline annotation tools |
+| Scan codes | ⌘B on a selection or pin |
+| Close a pin | Double-click or press Esc |
+
+Use scrolling capture from the menu bar to stitch a manually selected region as you scroll. You can edit individual annotations and export the flattened image.
+
+## Run from source
+
+Install developer tools with Swift 6.2 or later and the macOS 26 SDK or later. From the project root, run the following commands.
+
+```sh
+make local
+open .build/local/CropTack.app
+```
+
+The preview uses ad hoc signing and Apple Vision. It requires no signing certificate or model download. Allow screen recording when prompted. macOS may ask again after a rebuild.
+
+## Privacy and licensing
+
+Capture, OCR, table extraction and code recognition run locally. The default build checks a local directory for updates. Optional PP-OCRv6 small workers are installed separately. Opening a scanned link hands it to your browser.
+
+CropTack is licensed under [Apache-2.0](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for optional dependencies.

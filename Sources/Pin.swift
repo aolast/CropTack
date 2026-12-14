@@ -1,0 +1,708 @@
+import AppKit
+
+class Pin: KeyPanel {
+    private(set) var bitmap: CGImage
+    private(set) var picture: PinView
+    private let scroll = NSScrollView()
+    private var document: Markup?
+    var outputMask: CGPath? { document?.outputMask }
+    private(set) var editing: PinEditing?
+    var displayedDocument: NSView {
+        if let editing { return editing }
+        return picture
+    }
+    var locked = false {
+        didSet {
+            isMovable = !locked
+            invalidateCursorRects(for: picture)
+        }
+    }
+    private var engine: Engine
+    private var columnMode = false
+    private var ignoreIcons = !UserDefaults.standard.bool(forKey: "includeIcons")
+    private(set) var lift: PinShadow?
+    private var shadowScheduled = false
+    private(set) var glow = !UserDefaults.standard.bool(forKey: "disableGlow")
+    private var table: TextTable?
+    private var checkedTable = false
+    private var rawLayout: TextLayout?
+    private var scale: CGFloat = 1
+    private var feedback: PinFeedback?
+    private(set) var lens: ScanLens?
+    var originalFrame: CGRect {
+        let size = picture.imageSize
+        return CGRect(x: frame.minX, y: frame.maxY-size.height, width: size.width, height: size.height)
+    }
+
+    private var state: () -> String = { L10n.reading }
+    private let board: NSPasteboard
+    private var deferredCopy: Int?
+    private var job: Task<Void, Never>?
+    var onClose: ((Pin) -> Void)?
+    var onSolo: ((Pin) -> Void)?
+    var isSolo = false
+
+    init(image: CGImage, frame: CGRect, board: NSPasteboard = .general, engine: Engine = .preferred, postpone: Bool = false, document: Markup? = nil) {
+        self.document = document
+        self.board = board
+        self.engine = engine
+        bitmap = image
+        picture = PinView(image: image, size: frame.size)
+        // A long document scrolls inside the screen-sized viewport. Avoid allocating
+        // a window backing store the height of the whole document at startup.
+        let top = CGPoint(x: frame.midX, y: frame.maxY - 1)
+        let display = NSScreen.screens.first { $0.frame.contains(top) } ?? NSScreen.main
+        let limit = display?.visibleFrame.size ?? frame.size
+        let h = min(frame.height, limit.height)
+        super.init(CGRect(x: frame.minX, y: frame.maxY - h, width: min(frame.width, limit.width), height: h))
+        // Other KeyPanels stay stationary. Only explicitly approved pin gestures move.
+        isMovableByWindowBackground = false
+        isMovable = true
+        level = .floating
+        hasShadow = false
+        isOpaque = false
+        backgroundColor = .clear
+        scroll.borderType = .noBorder
+        scroll.focusRingType = .none
+        scroll.drawsBackground = false
+        scroll.allowsMagnification = false
+        scroll.minMagnification = 0.05
+        scroll.maxMagnification = 5
+        // Overlay scrollers can flash even when the overflow is only rounding
+        // during zoom. The clip view can still scroll without either control.
+        scroll.hasVerticalScroller = false
+        scroll.hasHorizontalScroller = false
+        contentView = scroll
+        scroll.wantsLayer = true
+        NotificationCenter.default.addObserver(self,selector:#selector(viewportChanged),
+            name:NSView.boundsDidChangeNotification,object:scroll.contentView)
+        scroll.contentView.postsBoundsChangedNotifications = true
+        installPicture(postpone: postpone)
+    }
+
+    // MARK: - Window presentation
+
+    var hasOpaqueImage: Bool {
+        if let editing { return editing.canvas.model.hasOpaqueBackground }
+        return document?.hasOpaqueBackground ?? [.none,.noneSkipLast,.noneSkipFirst].contains(bitmap.alphaInfo)
+    }
+
+    // Submit the image first. Coalesce order/key changes, including pins
+    // immediately hidden or closed. Reuse the child when focus changes.
+    private func syncShadow() {
+        guard glow, isVisible else { removeLift(); return }
+        if let lift {
+            lift.update(self)
+        } else if !shadowScheduled {
+            shadowScheduled = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                shadowScheduled = false
+                guard glow, isVisible, lift == nil else { return }
+                lift = PinShadow(self)
+            }
+        }
+    }
+
+    @objc private func viewportChanged() {
+        if !zooming { positionLens() }
+        guard !hasOpaqueImage, !zooming else { return }
+        lift?.update(self)
+    }
+    private var zooming = false
+
+    private func removeLift() {
+        guard let lift else { return }
+        removeChildWindow(lift)
+        lift.close()
+        self.lift = nil
+    }
+
+    override func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {
+        if place == .out { lens?.dismiss() }
+        super.order(place,relativeTo:otherWin)
+        syncShadow()
+    }
+    override func orderFrontRegardless() {
+        super.orderFrontRegardless()
+        syncShadow()
+    }
+    override var alphaValue: CGFloat {
+        didSet { lift?.alphaValue = alphaValue }
+    }
+    override func becomeKey() { super.becomeKey(); syncShadow() }
+    override func resignKey() { super.resignKey(); syncShadow() }
+
+    func refreshAppearance() {
+        glow = !UserDefaults.standard.bool(forKey: "disableGlow")
+        syncShadow()
+    }
+    func refreshFiltering() {
+        ignoreIcons = !UserDefaults.standard.bool(forKey: "includeIcons")
+        if rawLayout != nil { applyText() }
+    }
+    @objc func toggleGlow() { glow.toggle(); syncShadow() }
+    @objc func toggleIcons() { ignoreIcons.toggle(); applyText() }
+
+    // MARK: - Text recognition and selection
+
+    private func applyText() {
+        checkedTable = false
+        table = nil
+        guard let layout = rawLayout?.filteringIcons(ignoreIcons) else { return }
+        picture.resetReading()
+        picture.finishReading(columnMode ? layout.columns() : layout)
+    }
+    private func detectedTable() -> TextTable? {
+        guard let layout = picture.layoutText else { return nil }
+        if !checkedTable {
+            table = TextTable(layout)
+            checkedTable = true
+        }
+        return table
+    }
+    @objc func copyTable() {
+        guard let table = detectedTable() else { PinFeedback.notify(L10n.tableMissing, near: self); return }
+        let text = table.tsv
+        board.clearContents()
+        board.setString(text, forType: .string)
+        board.setString(text, forType: NSPasteboard.PasteboardType("public.utf8-tab-separated-values-text"))
+    }
+
+    private var requiresManualReading: Bool { bitmap.height > 4000 }
+
+    private func installPicture(postpone: Bool = false) {
+        scroll.documentView = picture
+        setZoom(scale)
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: max(0, picture.bounds.height - scroll.documentVisibleRect.height)))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        makeFirstResponder(picture)
+        picture.onNewGesture = { [weak self] in
+            self?.deferredCopy = nil
+            self?.lens?.dismiss()
+        }
+        if requiresManualReading {
+            picture.finishReading(nil)
+            state = { L10n.longRead }
+        } else if !postpone { read() }
+    }
+
+    func read(dense: Bool = false, visible: Bool = false) {
+        job?.cancel()
+        deferredCopy = nil
+        rawLayout = nil
+        table = nil
+        checkedTable = false
+        picture.resetReading()
+        state = { L10n.reading }
+        let imageBounds = CGRect(origin:.zero,size:picture.imageSize)
+        let area = visible ? picture.visibleRect.intersection(imageBounds) : imageBounds
+        let engine = engine
+        guard !area.isEmpty, let image = visible ? extract(bitmap, rect: area, size: picture.imageSize) : bitmap else {
+            picture.finishReading(nil)
+            state = { L10n.readFailed }
+            return
+        }
+        let size = area.size
+        suggestCodes()
+        job = Task { [weak self] in
+            do {
+                var layout: TextLayout
+                var fallback = false
+                do {
+                    if dense || image.height > 2400 {
+                        layout = try await Reader.shared.strips(image, size: size, engine: engine, dense: dense)
+                    } else { layout = try await Reader.shared.recognize(image, size: size, engine: engine) }
+                } catch where engine != .vision && !Task.isCancelled {
+                    fallback = true
+                    layout = try await Reader.shared.strips(image, size: size, engine: .vision, dense: dense)
+                }
+                guard !Task.isCancelled else { return }
+                if visible {
+                    layout = TextLayout(lines: layout.fragments.map { $0.translated(dx: area.minX, dy: area.minY) })
+                }
+                self?.rawLayout = layout
+                self?.checkedTable = false
+                layout = layout.filteringIcons(self?.ignoreIcons ?? true)
+                if self?.columnMode == true { layout = layout.columns() }
+                self?.picture.finishReading(layout)
+                if let self, deferredCopy == board.changeCount, !picture.selectedText.isEmpty {
+                    copyText(picture.selectedText)
+                }
+                self?.state = { [weak self, fallback] in
+                    let empty = self?.picture.layoutText?.lines.isEmpty != false
+                    let name = fallback ? L10n.fallback : engine.name
+                    let source = visible ? L10n.visibleText(name) : name
+                    return empty ? L10n.noText(source) : L10n.selectText(source)
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                self?.picture.finishReading(nil)
+                self?.state = { L10n.readFailed }
+            }
+        }
+    }
+
+    // MARK: - Window lifetime and events
+
+    private func showFeedback(_ value: CGFloat, opacity: Bool = false) {
+        guard isVisible, !UserDefaults.standard.bool(forKey: "disableHUD") else { return }
+        if feedback == nil { feedback = PinFeedback() }
+        let percent = Double(value).formatted(.percent.precision(.fractionLength(0)))
+        feedback?.show(opacity ? L10n.alphaHUD(percent) : L10n.zoomHUD(percent), on: self)
+    }
+
+    override func close() {
+        lens?.dismiss()
+        feedback?.hide()
+        feedback = nil
+        job?.cancel()
+        job = nil
+        editing?.detach()
+        editing = nil
+        removeLift()
+        super.close()
+        onClose?(self)
+        onClose = nil
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        switch event.type {
+        case .scrollWheel:
+            if editing != nil, !event.modifierFlags.contains(.control), !event.modifierFlags.contains(.command),
+               scroll.documentVisibleRect.height < displayedDocument.bounds.height - 0.5 {
+                scroll.scrollWheel(with: event)
+                return
+            }
+            if !handleWheel(event) { scroll.scrollWheel(with:event) }
+            return
+        case .magnify:
+            zoomAroundPointer(1 + event.magnification, at: event.locationInWindow)
+            return
+        case .flagsChanged where editing == nil && !locked && (event.keyCode == 58 || event.keyCode == 61):
+            invalidateCursorRects(for: picture)
+        case .leftMouseDown where event.clickCount == 2 && editing == nil && lens?.active != true:
+            close()
+            return
+        case .rightMouseDown:
+            if editing != nil { super.sendEvent(event); return }
+            if lens?.active == true { lens?.dismiss(); return }
+            showMenu(event)
+            return
+        case .keyDown:
+            if let input = editing?.canvas.input, firstResponder === input {
+                input.keyDown(with: event)
+                return
+            }
+            if lens?.handle(event) == true { return }
+            if event.keyCode == 53 {
+                if editing != nil { cancelEditing() } else { close() }
+                return
+            }
+            if let editing {
+                switch event.keyCode {
+                case 36, 76: applyEditing(); return
+                case 51, 117: editing.canvas.removeMark(); return
+                default: break
+                }
+            }
+            if handleShortcut(event) { return }
+        default: break
+        }
+        super.sendEvent(event)
+    }
+
+    private func handleWheel(_ event: NSEvent) -> Bool {
+        let opacity = event.modifierFlags.contains(.control)
+        // Keep horizontal and Option scrolling available for oversized documents.
+        if !opacity && (event.modifierFlags.contains(.option) ||
+                        abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)) { return false }
+        // A trackpad's inertial tail must not keep resizing after fingers lift.
+        guard event.momentumPhase.isEmpty, event.scrollingDeltaY != 0 else { return true }
+        let delta = event.scrollingDeltaY * (event.isDirectionInvertedFromDevice ? -1 : 1)
+        let steps: CGFloat = event.hasPreciseScrollingDeltas
+            ? min(3, max(-3, delta / 28))
+            : (delta > 0 ? 1 : -1)
+        if opacity {
+            alphaValue = min(1, max(0.1, alphaValue + steps * 0.05))
+            showFeedback(alphaValue, opacity: true)
+        } else {
+            zoomAroundPointer(pow(1.1, steps), at: event.locationInWindow)
+        }
+        return true
+    }
+
+    private func zoomAroundPointer(_ multiplier: CGFloat, at point: CGPoint) {
+        let next = min(scroll.maxMagnification, max(scroll.minMagnification, scale * multiplier))
+        guard abs(next - scale) > 0.000001 else { return }
+        setZoom(next, anchor: point)
+    }
+
+    private func handleShortcut(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if let editing {
+            if editing.canvas.handleMarkKey(event) { return true }
+            if event.keyCode == 6, flags == .command || flags == [.command, .shift] {
+                editing.canvas.history(redo: flags.contains(.shift))
+                return true
+            }
+            guard flags == .command else { return false }
+            switch event.charactersIgnoringModifiers {
+            case "s": editAction(.save)
+            case "c": editAction(.copy)
+            case "e": if !event.isARepeat { applyEditing() }
+            case "w": cancelEditing()
+            case "+", "=": editZoom(1.25)
+            case "-": editZoom(0.8)
+            case "0": editZoom(0)
+            default: return false
+            }
+            return true
+        }
+        if flags == [.command, .shift], event.keyCode == 8 { copyTable(); return true }
+        guard flags == .command else { return false }
+        switch event.charactersIgnoringModifiers {
+        case "s": save()
+        case "e": edit()
+        case "+", "=": setZoom(scale * 1.25)
+        case "-": setZoom(scale / 1.25)
+        case "0": setZoom(1)
+        case "b": scanCodes()
+        case "c": copySelection()
+        case "a": picture.selectText()
+        case "w": close()
+        default: return false
+        }
+        return true
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if let input = editing?.canvas.input, firstResponder === input {
+            return input.performKeyEquivalent(with: event)
+        }
+        return lens?.handle(event) == true || handleShortcut(event) || super.performKeyEquivalent(with: event)
+    }
+
+    // MARK: - Context menu
+
+    private func showMenu(_ event: NSEvent) {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        @discardableResult
+        func add(_ name: String, _ action: Selector?, _ key: String = "", enabled: Bool = true,
+                 icon: String? = nil, to parent: NSMenu? = nil) -> NSMenuItem {
+            let item = (parent ?? menu).addItem(withTitle: name, action: action, keyEquivalent: key)
+            item.target = self
+            item.isEnabled = enabled
+            if let icon { item.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil) }
+            return item
+        }
+        func group(_ title: String, _ icon: String) -> NSMenu {
+            let sub = NSMenu()
+            sub.autoenablesItems = false
+            add(title, nil, icon: icon).submenu = sub
+            return sub
+        }
+        let selected = !picture.selectedText.isEmpty
+        add(state(), nil, enabled: false)
+        add(L10n.copyImage, #selector(copyBitmap), selected ? "" : "c", icon: "photo")
+        if selected { add(L10n.copySelection, #selector(copySelection), "c", icon: "text.cursor") }
+        add(L10n.copyAll, #selector(copyAll), enabled: picture.layoutText?.lines.isEmpty == false, icon: "text.alignleft")
+        let grid = detectedTable()
+        let label = grid.map { L10n.tableLabel(String($0.cells.count), String($0.cells[0].count)) } ?? L10n.copyTable
+        let copy = add(label, #selector(copyTable), "c", enabled: grid != nil, icon: "tablecells")
+        copy.keyEquivalentModifierMask = [.command, .shift]
+        copy.toolTip = grid == nil ? L10n.tableMissing : L10n.tableHint
+        menu.addItem(.separator())
+        add(L10n.edit, #selector(edit), "e", icon: "pencil.tip")
+        add(L10n.save, #selector(save), "s", icon: "square.and.arrow.down")
+        add(L10n.scanCodes, #selector(scanCodes), "b", icon: "qrcode.viewfinder")
+        let text = group(L10n.ocrActions, "text.viewfinder")
+        if !picture.visibleRect.insetBy(dx:-0.001,dy:-0.001).contains(picture.bounds) {
+            add(L10n.readVisible, #selector(readVisible), to: text)
+        }
+        add(L10n.reread, #selector(reread), to: text)
+        add(L10n.detailed, #selector(detail), to: text)
+        text.addItem(.separator())
+        add(L10n.columns, #selector(columns), enabled: rawLayout != nil, to: text).state = columnMode ? .on : .off
+        add(L10n.ignoreIcons, #selector(toggleIcons), enabled: rawLayout != nil, to: text).state = ignoreIcons ? .on : .off
+        let look = group(L10n.pinAppearance, "rectangle.on.rectangle")
+        add(L10n.pinGlow, #selector(toggleGlow), to: look).state = glow ? .on : .off
+        add(L10n.larger, #selector(zoomIn), "+", to: look)
+        add(L10n.smaller, #selector(zoomOut), "-", to: look)
+        add(L10n.original, #selector(resetZoom), "0", to: look)
+        look.addItem(.separator())
+        let opacities = NSMenu()
+        for percent in [100, 85, 70, 50, 30, 10] {
+            let item = add((Double(percent)/100).formatted(.percent), #selector(opacity(_:)), to: opacities)
+            item.tag = percent
+            item.state = Int((alphaValue * 100).rounded()) == percent ? .on : .off
+        }
+        add(L10n.opacityValue(Double(alphaValue).formatted(.percent.precision(.fractionLength(0)))), nil, to: look).submenu = opacities
+        add(L10n.wheelHint, nil, enabled: false, to: look)
+        menu.addItem(.separator())
+        add(L10n.stayAbove, #selector(toggleLevel), icon: "pin").state = level == .floating ? .on : .off
+        if onSolo != nil { add(isSolo ? L10n.endSolo : L10n.soloPin, #selector(toggleSolo), icon: "square.on.square") }
+        add(L10n.lock, #selector(toggleLock), icon: "lock").state = locked ? .on : .off
+        add(L10n.pass, #selector(pass), icon: "cursorarrow")
+        add(L10n.closePin, #selector(dismiss), "w", icon: "xmark")
+        NSMenu.popUpContextMenu(menu, with: event, for: picture)
+    }
+
+    @objc func toggleLevel() { level = level == .floating ? .normal : .floating; lift?.level = level }
+    @objc private func toggleSolo() { onSolo?(self) }
+    @objc private func toggleLock() { locked.toggle() }
+    @objc private func pass() { ignoresMouseEvents = true; if isKeyWindow { resignKey() } }
+    @objc private func opacity(_ item: NSMenuItem) { alphaValue = CGFloat(item.tag) / 100; showFeedback(alphaValue, opacity: true) }
+    @objc private func zoomIn() { setZoom(scale * 1.25) }
+    @objc private func zoomOut() { setZoom(scale / 1.25) }
+    @objc private func resetZoom() { setZoom(1) }
+
+    // MARK: - Inline barcode scanning
+
+    @objc private func scanCodes() {
+        if lens?.activateResults() == true { return }
+        showCodes(automatic:false)
+    }
+    private func suggestCodes() {
+        guard lens == nil, !ignoresMouseEvents, !requiresManualReading,
+              AutomaticScan.allows(CGSize(width: bitmap.width, height: bitmap.height)) else { return }
+        showCodes(automatic:true)
+    }
+    private func positionLens() {
+        guard let lens else { return }
+        lens.frame = scroll.bounds
+        let rect = picture.convert(picture.bounds,to:scroll)
+        lens.imageFrame = scroll.isFlipped ? topDown(rect,height:scroll.bounds.height) : rect
+    }
+    private func showCodes(automatic:Bool) {
+        lens?.dismiss()
+        let view = ScanLens(host:scroll,area:scroll.bounds,automatic:automatic,board:board)
+        lens = view
+        positionLens()
+        view.finished = { [weak self] _ in self?.lens = nil }
+        view.start { [weak self] in
+            guard let self, !automatic || (isVisible && picture.selectedText.isEmpty && !ignoresMouseEvents) else { return nil }
+            return bitmap
+        }
+    }
+    @objc private func save() { PNG.save(bitmap, on: self) }
+    @objc private func readVisible() { engine = .preferred; read(visible: true) }
+    @objc private func reread() { engine = .preferred; read() }
+    @objc private func detail() { engine = .preferred; read(dense: true) }
+    @objc private func columns() {
+        columnMode.toggle()
+        applyText()
+    }
+
+    // MARK: - Zoom and scrolling
+
+    func setZoom(_ factor: CGFloat, anchor: CGPoint? = nil) {
+        let size = editing?.imageSize ?? picture.imageSize
+        let view = displayedDocument
+        let previousScale = scale
+        let focus = anchor.map { view.convert($0, from: nil) }
+        let screenPoint = anchor.map { convertPoint(toScreen: $0) }
+        scale = min(scroll.maxMagnification, max(scroll.minMagnification, factor))
+        var r = frame
+        let limit = screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? r
+        let scaled = CGSize(width:max(1,round(size.width * scale)), height:max(1,round(size.height * scale)))
+        let w = min(limit.width, scaled.width)
+        let reserve = editing == nil ? 0 : CaptureTools.pinClearance
+        let h = min(max(1, limit.height - reserve), scaled.height)
+        if let focus, let screenPoint, !locked {
+            r.origin.x = round(screenPoint.x - focus.x * scale)
+            r.origin.y = round(screenPoint.y - focus.y * scale)
+        } else if !locked {
+            r.origin.y = r.maxY - h
+        }
+        r.size = CGSize(width: w, height: h)
+        if !locked && (anchor != nil || scale != 1 || size.height > limit.height || size.width > limit.width) {
+            r.origin.x = max(limit.minX, min(r.minX, limit.maxX - w))
+            r.origin.y = max(limit.minY, min(r.minY, limit.maxY - h))
+        }
+        // Keep the pin in place whenever the strip can fit on either side.
+        if editing != nil, !locked, r.minY - limit.minY < reserve, limit.maxY - r.maxY < reserve {
+            r.origin.y = limit.minY + reserve
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        zooming = true
+        setFrame(r, display: false, animate: false)
+        scroll.layoutSubtreeIfNeeded()
+        if scroll.magnification != scale {
+            scroll.setMagnification(scale, centeredAt: focus ?? CGPoint(x: view.visibleRect.midX, y: view.visibleRect.midY))
+        }
+        // Match the rounded window on fitting axes. Otherwise the fractional
+        // document can leave a transparent pixel along its top and right edges.
+        // Keep the bitmap, selection and contour in the same source coordinates.
+        let clip = scroll.contentView
+        let fitsX = w == scaled.width, fitsY = h == scaled.height
+        let documentSize = CGSize(width:fitsX ? w/scale : size.width, height:fitsY ? h/scale : size.height)
+        if view.frame.size != documentSize || view.bounds.size != size {
+            view.setFrameSize(documentSize)
+            view.bounds = CGRect(origin:.zero,size:size)
+        }
+        editing?.layoutCanvas()
+        editing?.position(on: self)
+        var proposed = clip.bounds
+        if let focus, let screenPoint, !fitsX || !fitsY {
+            let current = view.convert(convertPoint(fromScreen: screenPoint), from: nil)
+            proposed = proposed.offsetBy(dx: focus.x - current.x, dy: focus.y - current.y)
+        }
+        if fitsX { proposed.origin.x = 0 }
+        if fitsY { proposed.origin.y = 0 }
+        if proposed.origin != clip.bounds.origin {
+            clip.scroll(to: clip.constrainBoundsRect(proposed).origin)
+            scroll.reflectScrolledClipView(clip)
+        }
+        zooming = false
+        positionLens()
+        syncShadow()
+        if previousScale != scale && lens?.active != true { showFeedback(scale) }
+    }
+
+    // MARK: - Editing and export
+
+    @objc func edit() {
+        if editing != nil { applyEditing(); return }
+        lens?.dismiss()
+        feedback?.hide()
+        deferredCopy = nil
+        makeKeyAndOrderFront(nil)
+        let session = PinEditing(pin: self, model: document ?? Markup(bitmap),
+                                 origin: scroll.contentView.bounds.origin, scale: scale)
+        editing = session
+        session.canvas.board = board
+        session.canvas.changed = { [weak self] in
+            guard let self, let editing else { return }
+            let resized = editing.tools.sync(editing.canvas)
+            if editing.updateGeometry() { setZoom(scale) }
+            else if resized { editing.position(on: self) }
+        }
+        scroll.documentView = session
+        setZoom(scale)
+        restoreViewport(session.initialOrigin, top: session.initialFrame.height - frame.height)
+        makeFirstResponder(session.canvas)
+    }
+
+    private func restoreViewport(_ origin: CGPoint, top: CGFloat = 0) {
+        let clip = scroll.contentView
+        var proposed = clip.bounds
+        proposed.origin = origin
+        proposed.origin.y += top / scale
+        clip.scroll(to: clip.constrainBoundsRect(proposed).origin)
+        scroll.reflectScrolledClipView(clip)
+    }
+
+    func editZoom(_ multiplier: CGFloat) {
+        guard let editing else { return }
+        guard multiplier == 0 else { setZoom(scale * multiplier); return }
+        let size = editing.imageSize
+        let area = screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? frame
+        let space = CaptureTools.pinClearance
+        let fit = min(1, area.width / size.width, (area.height - space) / size.height)
+        scroll.minMagnification = min(0.05, fit)
+        setZoom(fit)
+    }
+
+    func editAction(_ action: CaptureAction) {
+        guard let editing else { return }
+        if action == .cancel { cancelEditing(); return }
+        guard action == .copy || action == .save else { return }
+        editing.canvas.finishText()
+        guard let image = editing.canvas.model.render() else { PinFeedback.notify(L10n.renderError, near: self); return }
+        if action == .copy { copyImage(image, to: board) } else { PNG.save(image, on: self) }
+    }
+
+    func cancelEditing() {
+        guard let session = editing else { return }
+        session.detach()
+        editing = nil
+        scroll.minMagnification = 0.05
+        scroll.documentView = picture
+        setFrame(session.initialFrame, display: false)
+        setZoom(session.initialScale)
+        restoreViewport(session.initialOrigin)
+        makeFirstResponder(picture)
+    }
+
+    func applyEditing() {
+        guard let session = editing else { return }
+        session.canvas.finishText()
+        let model = session.canvas.model
+        // Keep the cached OCR and bitmap for an unchanged draft, including
+        // undo back to the starting point. Retain any new redo history.
+        if model.state == (document ?? Markup(bitmap)).state {
+            document = model
+            cancelEditing()
+            return
+        }
+        guard let image = model.render() else { PinFeedback.notify(L10n.renderError, near: self); return }
+        let origin = scroll.contentView.bounds.origin
+        let height = frame.height
+        session.detach()
+        editing = nil
+        replace(model, image)
+        restoreViewport(origin, top: height - frame.height)
+    }
+
+    func replace(_ model: Markup, _ image: CGImage) {
+        lens?.dismiss()
+        job?.cancel()
+        deferredCopy = nil
+        rawLayout = nil
+        checkedTable = false
+        table = nil
+        let ratio = picture.imageSize.width / CGFloat(bitmap.width)
+        bitmap = image
+        document = model
+        picture = PinView(image: image, size: CGSize(width: CGFloat(image.width)*ratio, height: CGFloat(image.height)*ratio))
+        installPicture()
+    }
+
+    @objc private func dismiss() { close() }
+    @objc private func copyBitmap() { copyImage(bitmap, to: board) }
+    @objc private func copyAll() { if let layout = picture.layoutText { copyText(layout.all) } }
+    @objc private func copySelection() {
+        if picture.hasPendingDrag {
+            deferredCopy = board.changeCount
+            return
+        }
+        let text = picture.selectedText
+        if text.isEmpty { copyBitmap() } else { copyText(text) }
+    }
+    private func copyText(_ text: String) {
+        board.clearContents()
+        board.setString(text, forType: .string)
+    }
+}
+
+// Only restore windows that were visible on entry. An unrelated hidden pin
+// or a pin closed while in solo mode must not be resurrected.
+@MainActor
+final class SoloPins {
+    private weak var shown: Pin?
+    private var hidden = [Pin]()
+    var active: Bool { shown != nil }
+    func toggle(_ pin: Pin, among pins: [Pin]) {
+        let leave = shown === pin
+        restore()
+        guard !leave else { return }
+        shown = pin
+        pin.isSolo = true
+        hidden = pins.filter { $0 !== pin && $0.isVisible }
+        for other in hidden { other.orderOut(nil) }
+    }
+    func closing(_ pin: Pin) {
+        if pin === shown { restore() }
+        else { hidden.removeAll { $0 === pin } }
+    }
+    func restore() {
+        shown?.isSolo = false
+        for p in hidden { p.orderFrontRegardless() }
+        hidden.removeAll()
+        shown = nil
+    }
+}

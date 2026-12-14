@@ -1,0 +1,287 @@
+import AppKit
+import ScreenCaptureKit
+import Carbon.HIToolbox
+
+
+func check(_ value: Bool, _ message: String) {
+    if !value { print("FAIL", message); exit(1) }
+}
+
+@MainActor
+func testShortcuts() {
+    var received = [CaptureShortcut]()
+    let keys = Shortcuts { received.append($0) }
+    // Reserve an S shortcut to exercise partial registration and rollback.
+    let conflict = ShortcutPair.controlOptionShift
+    var blocker: EventHotKeyRef?
+    let err = RegisterEventHotKey(CaptureShortcut.copy.code, conflict.modifiers,
+                                  EventHotKeyID(signature: 0x54455354, id: 10),
+                                  GetApplicationEventTarget(), UInt32(kEventHotKeyExclusive), &blocker)
+    guard err == noErr, let blocker else {
+        print("Shortcut collision fixture unavailable, OSStatus", err)
+        return
+    }
+    defer { keys.uninstall() }
+    keys.install(preferred: conflict)
+    check(keys.active != nil && keys.active != conflict, "fallback after one key is busy")
+    let original = keys.active
+    check(!keys.activate(conflict) && keys.active == original, "preserve old bindings on conflict")
+    UnregisterEventHotKey(blocker)
+    check(keys.activate(conflict), "release partial registration and switch pairs")
+    let originalKeys = keys.bindings
+    check(!keys.activate([originalKeys[0], originalKeys[0]]), "reject duplicate keys")
+    check(keys.activate(originalKeys.reversed()) && keys.bindings.first == originalKeys.last, "remap custom keys")
+    check(keys.activate(originalKeys), "restore shortcut mapping")
+    for command in CaptureShortcut.allCases {
+        var event: EventRef?
+        check(CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed),
+                          GetCurrentEventTime(), 0, &event) == noErr, "create Carbon event")
+        defer { ReleaseEvent(event) }
+        var hotKey = EventHotKeyID(signature: Shortcuts.signature, id: keys.id(for: command))
+        check(SetEventParameter(event, EventParamName(kEventParamDirectObject),
+                                EventParamType(typeEventHotKeyID), MemoryLayout<EventHotKeyID>.size,
+                                &hotKey) == noErr, "attach hotkey ID")
+        check(SendEventToEventTarget(event, GetApplicationEventTarget()) == noErr, "Carbon event dispatch")
+    }
+    check(received == [.pin, .copy], "both actions dispatched exactly once")
+    print("Shortcut registration, conflict handling, switching and dispatch PASS")
+}
+
+@MainActor
+func testLanguagePicker(_ image: CGImage) {
+    let previous = AppLanguage.current
+    defer { AppLanguage.current = previous }
+    let settings = Settings(Updates())
+    let pin = Pin(image: image, frame: CGRect(x: 100, y: 250, width: 480, height: 160), postpone: true)
+    pin.edit()
+    defer { settings.close(); pin.close() }
+    settings.languageChanged = { pin.editing?.refreshLanguage(on: pin) }
+    func find<T: NSView>(_ type: T.Type, in view: NSView) -> T? {
+        if let match = view as? T { return match }
+        for child in view.subviews {
+            if let match = find(type, in: child) { return match }
+        }
+        return nil
+    }
+    let root = settings.contentView!
+    let tabs = find(NSSegmentedControl.self, in: root)!
+    tabs.selectedSegment = 4
+    settings.reload()
+    pin.editing?.canvas.stroke = 8
+    for option in [AppLanguage.chinese, .english, .system] {
+        let picker = find(NSPopUpButton.self, in: root)!
+        check(picker.numberOfItems == 3, "system, Chinese and English")
+        picker.selectItem(withTitle: option.title)
+        check(picker.sendAction(picker.action, to: picker.target), "change language")
+        check(AppLanguage.current == option, "persist language")
+        check(settings.title == L10n.optionsTitle && tabs.label(forSegment: 4) == L10n.generalPage, "settings language")
+        let labels = (0..<tabs.segmentCount).compactMap { tabs.label(forSegment: $0) }
+        check(labels == [L10n.capturePage, L10n.selectionPage, L10n.pinPage, L10n.textPage, L10n.generalPage],
+              "group capture and smart selection")
+        check(find(NSPopUpButton.self, in: root)?.titleOfSelectedItem == option.title, "retain chosen language")
+        let bar = pin.editing!.tools
+        check(bar.subviews.contains { $0.toolTip == L10n.done }, "refresh markup language")
+        check(bar.subviews.flatMap(\.subviews).contains { $0.toolTip == L10n.pixels("8") } &&
+              pin.editing?.canvas.stroke == 8, "preserve stroke selection")
+    }
+    print("Live language switching in settings and markup PASS")
+}
+
+@MainActor
+func test() async {
+    var allowed = false
+    var rejected = false
+    var probes = 0
+    let access = ScreenAccess(preflight: { allowed }, verify: {
+        probes += 1
+        if rejected { throw NSError(domain: SCStreamErrorDomain, code: SCStreamError.Code.userDeclined.rawValue) }
+    })
+    check(await access.status() == .unconfirmed && probes == 0, "startup should not trigger a screen request")
+    allowed = true
+    check(await access.status() == .available && probes == 0, "permission granted")
+    allowed = false
+    check(await access.status(confirm: true) == .available, "framework success supersedes false preflight")
+    check(await access.status() == .available && probes == 1, "no repeated prompt")
+    rejected = true
+    check(await access.status(confirm: true) == .denied, "permission revoked")
+    check(await access.status() == .unconfirmed, "revocation clears prior verification")
+    let error = NSError(domain: "other", code: SCStreamError.Code.userDeclined.rawValue)
+    if case .failure = ScreenAccess.classify(error) {} else { check(false, "non-permission error") }
+    let rect = CGRect(x: -100, y: 900, width: 200, height: 200)
+    check(topDown(rect, height: 900).origin == CGPoint(x: -100, y: -200), "screen origin")
+    let dense = CommandLine.arguments.contains("dense")
+    let size = dense ? CGSize(width: 640, height: 320) : CGSize(width: 480, height: 140)
+    let ctx = CGContext(data: nil, width: Int(size.width)*2, height: Int(size.height)*2, bitsPerComponent: 8, bytesPerRow: 0,
+                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    ctx.scaleBy(x: 2, y: 2)
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+    NSColor.white.setFill()
+    CGRect(origin: .zero, size: size).fill()
+    let style: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 34), .foregroundColor: NSColor.black]
+    if dense {
+        for i in 0..<12 {
+            let line = "Snapin 文字识别测试 0123456789 · Select and copy text in screenshots."
+            (line as NSString).draw(at: CGPoint(x: 12, y: 10+i*25), withAttributes: [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.black])
+        }
+    } else {
+        ("Snapin Hello World" as NSString).draw(at: CGPoint(x: 20, y: 78), withAttributes: style)
+        ("截图文字测试" as NSString).draw(at: CGPoint(x: 20, y: 18), withAttributes: style)
+    }
+    NSGraphicsContext.restoreGraphicsState()
+    let image = ctx.makeImage()!
+    if CommandLine.arguments.contains("export-bench") {
+        let path = dense ? ".build/ocr-dense.png" : ".build/ocr-bilingual.png"
+        try! PNG.data(image).write(to: URL(fileURLWithPath: path))
+        exit(0)
+    }
+    if CommandLine.arguments.count >= 4, ["pack-test","install-mlx"].contains(CommandLine.arguments[1]) {
+        do { try await testOCRPacks(image,size:size,install:CommandLine.arguments[1] == "install-mlx") }
+        catch { print(error); exit(1) }
+        exit(0)
+    }
+    if CommandLine.arguments.contains("update-test") {
+        do { try testUpdateFiles() } catch { print(error); exit(1) }
+        exit(0)
+    }
+    if CommandLine.arguments.contains("settings") {
+        let panel = Settings(Updates())
+        panel.shortcutLabel = { L10n.keyTooltip("⌃⌥A","⌃⌥S") }
+        for i in 0...4 { panel.show(page: i); await inspect(panel, "settings-\(i)") }
+        panel.close()
+        exit(0)
+    }
+    if CommandLine.arguments.contains("warm") { await Reader.shared.warm(.vision) }
+    if CommandLine.arguments.contains("inline") {
+        await testInlineEditing()
+        exit(0)
+    }
+    if CommandLine.arguments.contains("pin-drag") { testPinDragZones(); exit(0) }
+    if CommandLine.arguments.contains("pin-perf") {
+        let engine = CommandLine.arguments.compactMap(Engine.init(rawValue:)).first ?? .vision
+        await testInteractivePerformance(image, size: size, engine: engine)
+        exit(0)
+    }
+    if CommandLine.arguments.contains("mlx-idle") {
+        do { try await testMLXIdle(image, size: size) } catch { print(error); exit(1) }
+        exit(0)
+    }
+    if CommandLine.arguments.count > 1, let engine = Engine(rawValue: CommandLine.arguments[1]) {
+        if CommandLine.arguments.contains("native") {
+            do { try await nativeBenchmark(engine: engine, image: image, dense: dense) }
+            catch { print(error); exit(1) }
+            exit(0)
+        }
+        for iteration in 0..<6 {
+            let start = CACurrentMediaTime(), cpu = clock()
+            do {
+                let layout = try await Reader.shared.recognize(image, size: size, engine: engine)
+                let wall = (CACurrentMediaTime()-start)*1000
+                let ms = Double(clock()-cpu)*1000/Double(CLOCKS_PER_SEC)
+                var usage = rusage()
+                getrusage(RUSAGE_SELF, &usage)
+                print(engine, iteration, "wall ms", Int(wall), "cpu ms", Int(ms), "peak MiB", usage.ru_maxrss/1048576)
+                if iteration == 0 { print(layout.lines.count, "lines", layout.lines.first?.text ?? "") }
+                if dense {
+                    check(layout.lines.count == 12 && layout.lines.allSatisfy { $0.text.contains("文字识别测试") }, "dense OCR")
+                    continue
+                }
+                check(layout.all == "Snapin Hello World\n截图文字测试", "benchmark recognition")
+            } catch { print(error); exit(1) }
+        }
+        await Reader.shared.unload()
+        exit(0)
+    }
+    if CommandLine.arguments.contains("elements") { await testElements(); exit(0) }
+    if CommandLine.arguments.contains("scroll-perf") {
+        await measureScrollPanel(preview: CommandLine.arguments.contains("preview"))
+        exit(0)
+    }
+    if CommandLine.arguments.contains(where: { ["wheel-ui", "wheel-perf", "nudge-perf"].contains($0) }) {
+        await testParameterWheel()
+        exit(0)
+    }
+    if CommandLine.arguments.contains("marks") { await testMarkLayers(); exit(0) }
+    if CommandLine.arguments.contains("panels") {
+        do { try await testPanels(image) } catch { print(error); exit(1) }
+        exit(0)
+    }
+    if CommandLine.arguments.contains("toolbar-ui") { await testToolbar(); await testInlineEditing(); exit(0) }
+    if CommandLine.arguments.contains("text-perf") { measureMark(text: true); exit(0) }
+    if CommandLine.arguments.contains("mark-perf") { measureMark(text: false); exit(0) }
+    if CommandLine.arguments.contains("size-ui") { await testCaptureUX(); exit(0) }
+    if CommandLine.arguments.contains("size-perf") { measureSelectionControl(toolbar: false); exit(0) }
+    if CommandLine.arguments.contains("toolbar-perf") { measureSelectionControl(toolbar: true); exit(0) }
+    if CommandLine.arguments.contains("hover-perf") { await measureHover(); exit(0) }
+    if CommandLine.arguments.contains("overlay-perf") {
+        do { try await measureOverlay() } catch { print(error); exit(1) }
+        exit(0)
+    }
+    if CommandLine.arguments.contains("scenes") {
+        do { try await testScenes() } catch { print(error); exit(1) }
+        exit(0)
+    }
+    if CommandLine.arguments.contains("many") {
+        for _ in 0..<(CommandLine.arguments.contains("extended") ? 6 : 3) { await testManyPins(image, size:size) }
+        exit(0)
+    }
+    do { try await testBarcodes(image) } catch { print(error); exit(1) }
+    if CommandLine.arguments.contains("barcodes") { exit(0) }
+    await testToolbar()
+    await testMarkLayers()
+    await testParameterWheel()
+    do { try await testPanels(image) } catch { print(error); exit(1) }
+    await testInlineEditing()
+    await testPinShadow()
+    await testCaptureUX()
+    check(LocalUpdate.folder(for: "test.Snapin").path.hasSuffix("/Snapin/Updates"), "preserve pre-release updates")
+    check(LocalUpdate.folder(for: "org.croptack.CropTack").path.hasSuffix("/CropTack/Updates"), "separate public updates")
+    testPinUX()
+    testPinDragZones()
+    do { try await testTableImage() } catch { print(error); exit(1) }
+    if CommandLine.arguments.contains("ux") { exit(0) }
+    await testSmartHover()
+    await testElements()
+    testLanguagePicker(image)
+    testShortcuts()
+    await testFeatures(image, size: size)
+    do { try await testMLXRows() } catch { print(error); exit(1) }
+    let panel = KeyPanel(CGRect(origin: .zero, size: size))
+    var result: CGRect?
+    let selector = SelectionView(panel.frame, image: image) { _, rect in result = rect }
+    panel.contentView = selector
+    panel.makeKeyAndOrderFront(nil)
+    check(panel.animationBehavior == .none, "no automatic pop animation")
+    check(panel.frame.size == size && selector.bounds.size == size, "capture overlay at final size")
+    check(selector.layer?.sublayers?.first?.contentsScale == 2, "retina content scale")
+    check(selector.layer?.sublayers?.first?.frame == selector.bounds, "no initial rescaling")
+    func drag(_ type: NSEvent.EventType, x: Int, y: Int) {
+        panel.sendEvent(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: y), modifierFlags: [],
+                       timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                       context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!)
+    }
+    drag(.leftMouseDown, x: 410, y: 130)
+    drag(.leftMouseDragged, x: 10, y: 70)
+    drag(.leftMouseUp, x: 10, y: 70)
+    check(result == CGRect(x: 10, y: 70, width: 400, height: 60), "reverse select")
+    drag(.rightMouseDown, x: 50, y: 50)
+    check(result == nil, "cancel")
+    panel.close()
+    let start = CACurrentMediaTime()
+    for _ in 0..<100 {
+        let crop = extract(image, rect: CGRect(x: 10, y: 70, width: 400, height: 60), size: size)
+        check(crop?.width == 800 && crop?.height == 120, "retina crop")
+    }
+    print("100 crops ms", (CACurrentMediaTime() - start) * 1000)
+    for engine in Engine.allCases {
+        await testPin(image: image, size: size, engine: engine)
+        await Reader.shared.unload()
+    }
+    print("PASS")
+    exit(0)
+}
+
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+Task { await test() }
+app.run()

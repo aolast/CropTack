@@ -1,0 +1,37 @@
+import Foundation
+
+@main
+struct LocalizationTests {
+    static func main() {
+        AppLanguage.current = .system
+        defer { AppLanguage.current = .system }
+        let language = CommandLine.arguments.last!
+        let chinese = language == "zh-Hans"
+        let bundle = Bundle.main
+        precondition(bundle.preferredLocalizations.first == language, "Wrong bundle language")
+        precondition(L10n.capturePin == (chinese ? "截图并贴图" : "Capture and Pin"))
+        precondition(L10n.shortcutLabel("Action", "Key") == "Action    Key")
+        precondition(L10n.quit.contains("CropTack") && L10n.optionsTitle.contains("CropTack"))
+        let tooltip = L10n.keyTooltip("Ctrl+A", "Ctrl+S")
+        precondition(tooltip.contains("Ctrl+A") && tooltip.contains("Ctrl+S"))
+        let code = L10n.codeChoice("1", "3", L10n.qrCode, "100%")
+        precondition(["1", "3", L10n.qrCode, "100%"].allSatisfy { code.contains($0) })
+        precondition(L10n.recoverDetail("/Apps/100% CropTack.app").hasSuffix("/Apps/100% CropTack.app"))
+        precondition(L10n.selectText("Vision").contains("⌘C"))
+        let purpose = bundle.object(forInfoDictionaryKey: "NSScreenCaptureUsageDescription") as? String
+        precondition(purpose?.contains(chinese ? "读取屏幕" : "captures the area") == true)
+        let original = L10n.capturePin
+        for option in [AppLanguage.chinese, .english, .chinese] {
+            AppLanguage.current = option
+            precondition(AppLanguage.current == option)
+            let zh = option == .chinese
+            precondition(L10n.capturePin == (zh ? "截图并贴图" : "Capture and Pin"))
+            precondition(L10n.pixels("5") == (zh ? "5 像素" : "5 px"))
+            precondition(AppLanguage.system.title == (zh ? "跟随系统" : "Follow System"))
+            precondition(AppLanguage.chinese.title == "简体中文" && AppLanguage.english.title == "English")
+        }
+        AppLanguage.current = .system
+        precondition(L10n.capturePin == original)
+        print("Language", language, "PASS", L10n.capturePin)
+    }
+}

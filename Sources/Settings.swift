@@ -1,0 +1,291 @@
+import AppKit
+import ServiceManagement
+
+final class Settings: NSWindow {
+    private let updates: Updates
+    private let installer: OCRInstaller
+    var changed: (String) -> Void = { _ in }
+    var languageChanged: () -> Void = {}
+    private let subtitleLabel = NSTextField(labelWithString: "")
+    private let version = NSTextField(labelWithString: "")
+    var shortcutLabel: () -> String = { "" }
+    var bindings: () -> [Binding] = { [] }
+    var applyBindings: ([Binding]) -> Int? = { _ in 0 }
+    var shortcutConflict: Int?
+    var accessConfirmed = false
+    private var loginFailure: String?
+    var access: () -> Void = {}
+    var engineChanged: (Engine) -> Void = { _ in }
+    private enum Page: Int, CaseIterable {
+        case capture, selection, pins, text, general
+        var title: String {
+            switch self {
+            case .capture: L10n.capturePage
+            case .selection: L10n.selectionPage
+            case .pins: L10n.pinPage
+            case .text: L10n.textPage
+            case .general: L10n.generalPage
+            }
+        }
+    }
+    private let pages = NSSegmentedControl(labels: Page.allCases.map(\.title), trackingMode: .selectOne, target: nil, action: nil)
+    private let body = NSView()
+    private var y: CGFloat = 0
+    private let prefs = UserDefaults.standard
+    init(_ updates: Updates, installer: OCRInstaller = OCRInstaller()) {
+        self.installer = installer
+        self.updates = updates
+        super.init(contentRect: CGRect(x:0, y:0, width: 612, height: 494),
+                   styleMask: [.titled,.closable,.miniaturizable], backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
+        animationBehavior = .none
+        center()
+        let root = contentView!
+        let icon = NSImageView(frame: CGRect(x: 22, y: 414, width: 62, height: 62))
+        icon.image = NSApp.applicationIconImage
+        root.addSubview(icon)
+        let name = NSTextField(labelWithString: Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "CropTack")
+        name.font = .systemFont(ofSize: 21, weight: .semibold)
+        name.frame = CGRect(x: 96, y: 442, width: 250, height: 28)
+        root.addSubview(name)
+        subtitleLabel.textColor = .secondaryLabelColor
+        subtitleLabel.frame = CGRect(x: 96, y: 421, width: 280, height: 20)
+        root.addSubview(subtitleLabel)
+        version.alignment = .right
+        version.textColor = .secondaryLabelColor
+        version.frame = CGRect(x: 424, y: 436, width: 160, height: 20)
+        root.addSubview(version)
+        pages.target = self
+        pages.action = #selector(reload)
+        pages.selectedSegment = 0
+        pages.segmentDistribution = .fillEqually
+        pages.frame = CGRect(x: 26, y: 364, width: 560, height: 32)
+        root.addSubview(pages)
+        body.frame = CGRect(x: 24, y: 20, width: 564, height: 328)
+        root.addSubview(body)
+        refreshHeader()
+    }
+    func show(page: Int? = nil) {
+        if let page { pages.selectedSegment = page }
+        reload()
+        NSApp.activate()
+        makeKeyAndOrderFront(nil)
+    }
+    private func row(_ icon: String, _ text: String, _ detail: String, _ control: NSControl) {
+        let height: CGFloat = detail.isEmpty ? 50 : 76
+        y -= height
+        let card = NSBox(frame: CGRect(x: 0, y: y, width: body.bounds.width, height: height))
+        card.boxType = .custom
+        card.titlePosition = .noTitle
+        card.contentViewMargins = .zero
+        card.fillColor = .controlBackgroundColor
+        card.borderColor = .separatorColor
+        card.borderWidth = 0.5
+        card.cornerRadius = 12
+        body.addSubview(card)
+        let group = card.contentView!
+        let symbol = NSImageView(frame: CGRect(x: 15, y: height/2-11, width: 22, height: 22))
+        symbol.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
+        symbol.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 16, weight: .medium)
+        symbol.contentTintColor = .controlAccentColor
+        group.addSubview(symbol)
+        control.sizeToFit()
+        let width = min(245,control.frame.width)
+        control.frame = CGRect(x:body.bounds.width-18-width, y:(height-control.frame.height)/2,
+                               width:width, height:control.frame.height)
+        control.setAccessibilityLabel(text)
+        group.addSubview(control)
+        let title = NSTextField(labelWithString: text)
+        title.font = .systemFont(ofSize: 13, weight: .medium)
+        let available = control.frame.minX - 60
+        title.frame = CGRect(x:48, y: detail.isEmpty ? 15 : 45, width:available, height:19)
+        group.addSubview(title)
+        if !detail.isEmpty {
+            let info = NSTextField(wrappingLabelWithString:detail)
+            info.font = .systemFont(ofSize:12)
+            info.textColor = .secondaryLabelColor
+            info.toolTip = detail
+            info.frame = CGRect(x:48,y:8,width:available,height:35)
+            group.addSubview(info)
+        }
+        y -= 8
+    }
+    private func check(_ icon: String, _ text: String, _ key: String, _ detail: String = "", on: Bool? = nil, enabled: Bool = true) {
+        let button = NSSwitch()
+        button.isEnabled = enabled
+        button.identifier = NSUserInterfaceItemIdentifier(key)
+        button.target = self
+        button.action = #selector(toggle(_:))
+        let stored = prefs.bool(forKey:key)
+        button.state = (on ?? (inverted(key) ? !stored : stored)) ? .on : .off
+        row(icon, text, detail, button)
+    }
+    private func inverted(_ key: String) -> Bool { key.hasPrefix("disable") || key == "includeIcons" }
+
+    private func buttons(_ choices: [(String, Selector)]) {
+        let buttons = choices.map { NSButton(title: $0.0, target: self, action: $0.1) }
+        let group = NSStackView(views: buttons)
+        group.distribution = .fillEqually
+        group.spacing = 10
+        group.frame = CGRect(x:0,y:y-34,width:body.bounds.width,height:32)
+        body.addSubview(group)
+        y -= 42
+    }
+    private func hint(_ text: String) {
+        let info = NSTextField(wrappingLabelWithString: text)
+        info.font = .systemFont(ofSize: 12)
+        info.textColor = .secondaryLabelColor
+        info.frame = CGRect(x:8,y:y-38,width:body.bounds.width-16,height:34)
+        body.addSubview(info)
+        y -= 40
+    }
+    @objc func reload() {
+        body.subviews.forEach { $0.removeFromSuperview() }
+        y = body.bounds.height
+        switch Page(rawValue: pages.selectedSegment) ?? .capture {
+        case .capture:
+            check("pencil.tip.crop.circle", L10n.alwaysTools, "disableCaptureTools", L10n.toolsDetail)
+            check("scope", L10n.guides, "disableGuides", L10n.guideHint)
+            check("rectangle.on.rectangle.slash", L10n.excludePins, "excludePins")
+            hint(shortcutConflict != nil ? L10n.shortcutConflict : accessConfirmed ? L10n.accessOK : shortcutLabel())
+            buttons([(L10n.shortcutSettings,#selector(keys)), (L10n.checkAccess,#selector(permission))])
+        case .selection:
+            let smart = !prefs.bool(forKey: "disableSmart")
+            check("viewfinder", L10n.smart, "disableSmart", L10n.levelsHint)
+            check("lasso", L10n.shapeMask, "roundCrop", L10n.shapeHint, enabled: smart)
+            check("accessibility", L10n.detectControls, "detectControls", L10n.controlHint, enabled: smart)
+            if smart && prefs.bool(forKey: "detectControls") && !AXIsProcessTrusted() {
+                buttons([(L10n.openAccess, #selector(openAccess))])
+            }
+        case .pins:
+            check("square.on.square", L10n.pinGlow, "disableGlow", L10n.pinGlowHint)
+            check("plus.magnifyingglass", L10n.hud, "disableHUD", L10n.wheelHint)
+            check("clock.arrow.circlepath", L10n.remember, "remember")
+            hint(L10n.moveHint)
+            hint(L10n.dragHint)
+        case .text:
+            let engines = NSPopUpButton()
+            for engine in Engine.allCases {
+                engines.addItem(withTitle: engine.choiceTitle)
+                engines.lastItem?.representedObject = engine.rawValue
+            }
+            engines.selectItem(withTitle: Engine.preferred.name)
+            engines.isEnabled = installer.installing == nil
+            engines.target = self
+            engines.action = #selector(selectEngine(_:))
+            row("text.viewfinder", L10n.engineMenu, installer.detail, engines)
+            check("text.badge.minus", L10n.ignoreIcons, "includeIcons", L10n.iconHint)
+            check("bolt", L10n.ocrPreload, "prewarm", L10n.preloadHint)
+            if installer.retry != nil { buttons([(L10n.retry,#selector(retryEngine)),(L10n.folder,#selector(folder))]) }
+            else if installer.installing != nil { hint(L10n.tableHint) }
+            else if Engine.preferred.pack != nil { buttons([(L10n.ocrUpdate,#selector(updateEngine))]) }
+            else { hint(L10n.tableHint) }
+        case .general:
+            let language = NSPopUpButton()
+            for option in AppLanguage.allCases {
+                language.addItem(withTitle: option.title)
+                language.lastItem?.representedObject = option.rawValue
+            }
+            language.selectItem(withTitle: AppLanguage.current.title)
+            language.target = self
+            language.action = #selector(selectLanguage(_:))
+            row("globe", L10n.interfaceLanguage, "", language)
+            let status = SMAppService.mainApp.status
+            check("power", L10n.launchLogin, "login", loginFailure ?? (status == .requiresApproval ? L10n.loginApproval : L10n.loginHint),
+                  on: status == .enabled || status == .requiresApproval)
+            if status == .requiresApproval { buttons([(L10n.loginSettings,#selector(loginSettings))]) }
+            #if canImport(Sparkle)
+            check("arrow.triangle.2.circlepath", L10n.autoCheck, "checkUpdates", L10n.updateWeb, on:updates.automatic)
+            buttons([(L10n.checkUpdates,#selector(checkVersion))])
+            #else
+            check("arrow.triangle.2.circlepath", L10n.autoCheck, "checkUpdates", updates.detail, on:updates.automatic)
+            let action = updates.available == nil ? L10n.checkUpdates : L10n.installUpdate
+            buttons([(action,#selector(checkVersion)),(L10n.folder,#selector(folder))])
+            #endif
+        }
+    }
+    @objc private func selectLanguage(_ sender: NSPopUpButton) {
+        guard let id = sender.selectedItem?.representedObject as? String,
+              let language = AppLanguage(rawValue: id), language != AppLanguage.current else { return }
+        AppLanguage.current = language
+        languageChanged()
+        refreshHeader()
+        reload()
+    }
+    private func refreshHeader() {
+        title = L10n.optionsTitle
+        subtitleLabel.stringValue = L10n.settingsSubtitle
+        version.stringValue = L10n.versionLabel(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+        for page in Page.allCases {
+            pages.setLabel(page.title, forSegment: page.rawValue)
+        }
+    }
+    @objc private func openAccess() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+    func showKeys(_ proposed: [Binding]? = nil) {
+        show(page: Page.capture.rawValue)
+        body.subviews.forEach { $0.removeFromSuperview() }
+        let editor = ShortcutEditor(current: proposed ?? bindings(), conflict: shortcutConflict, apply: applyBindings)
+        editor.close = { [weak self] in self?.reload() }
+        body.addSubview(editor)
+    }
+    func showRecovery() {
+        show(page: Page.capture.rawValue)
+        body.subviews.forEach { $0.removeFromSuperview() }
+        y = body.bounds.height
+        hint(L10n.recover)
+        let info = NSTextField(wrappingLabelWithString: L10n.recoverDetail(Bundle.main.bundlePath))
+        info.frame = CGRect(x: 8, y: 72, width: 548, height: 208)
+        info.isSelectable = true
+        body.addSubview(info)
+        y = 56
+        buttons([(L10n.showInFinder, #selector(revealApp)),(L10n.checkAccess,#selector(permission)),(L10n.close,#selector(reload))])
+    }
+    @objc private func revealApp() { NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL]) }
+    @objc private func keys() { showKeys() }
+    func refreshGeneral() { if pages.selectedSegment == Page.general.rawValue { reload() } }
+    func refreshText() { if pages.selectedSegment == Page.text.rawValue { reload() } }
+    @objc private func permission() { access() }
+    @objc private func checkVersion() { updates.check(install: updates.available != nil) }
+    @objc private func folder() { updates.reveal() }
+    @objc private func loginSettings() { SMAppService.openSystemSettingsLoginItems() }
+    @objc private func retryEngine() {
+        if let engine = installer.retry { installer.install(engine, updates: updates) }
+    }
+    @objc private func updateEngine() { installer.install(.preferred,updates:updates) }
+    @objc private func selectEngine(_ sender: NSPopUpButton) {
+        guard let raw = sender.selectedItem?.representedObject as? String, let engine = Engine(rawValue: raw) else { return }
+        engineChanged(engine)
+    }
+    @objc private func toggle(_ sender: NSSwitch) {
+        guard let key = sender.identifier?.rawValue else { return }
+        let enabled = sender.state == .on
+        switch key {
+        case "login":
+            sender.isEnabled = false
+            loginFailure = nil
+            Task {
+                do {
+                    if enabled { try SMAppService.mainApp.register() }
+                    else { try await SMAppService.mainApp.unregister() }
+                } catch { loginFailure = L10n.loginFailure(error.localizedDescription) }
+                refreshGeneral()
+            }
+        case "checkUpdates": updates.automatic = enabled
+        case "detectControls":
+            prefs.set(enabled, forKey: key)
+            if enabled && !AXIsProcessTrusted() {
+                let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+                _ = AXIsProcessTrustedWithOptions(options)
+            }
+            reload()
+        default:
+            prefs.set(inverted(key) ? !enabled : enabled, forKey: key)
+            changed(key)
+            if key == "disableSmart" { reload() }
+        }
+    }
+}

@@ -1,0 +1,103 @@
+import AppKit
+import ScreenCaptureKit
+
+@MainActor
+final class ScreenAccess {
+    enum Result: Equatable {
+        case available, unconfirmed, denied, failure(String), busy
+    }
+
+    var confirmed: () -> Void = {}
+    var recovery: () -> Void = {}
+    private let preflight: () -> Bool
+    private let verify: () async throws -> Void
+    private var checking = false
+    private var verified = false
+    private var showingAlert = false
+
+    init(preflight: @escaping () -> Bool = { CGPreflightScreenCaptureAccess() },
+         verify: @escaping () async throws -> Void = {
+             // User-initiated only. Ask the actual framework, without taking a screenshot.
+             _ = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+         }) {
+        self.preflight = preflight
+        self.verify = verify
+    }
+
+    static func classify(_ error: Error) -> Result {
+        let ns = error as NSError
+        if ns.domain == SCStreamErrorDomain && ns.code == SCStreamError.Code.userDeclined.rawValue {
+            return .denied
+        }
+        return .failure("\(ns.localizedDescription)\n\(ns.domain) (\(ns.code))")
+    }
+
+    // A failed preflight alone doesn't tell us whether this is a first run, an
+    // explicitly denied request, or a stale TCC signature after an update.
+    func status(confirm: Bool = false) async -> Result {
+        guard !checking else { return .busy }
+        if !confirm { return preflight() || verified ? .available : .unconfirmed }
+        checking = true
+        defer { checking = false }
+        do {
+            try await verify()
+            verified = true
+            return .available
+        } catch {
+            verified = false
+            return Self.classify(error)
+        }
+    }
+
+    @discardableResult
+    func check(reportSuccess: Bool = false) async -> Bool {
+        guard !showingAlert else { return false }
+        let result = await status(confirm: reportSuccess)
+        switch result {
+        case .available:
+            if reportSuccess { confirmed() }
+            return true
+        case .unconfirmed:
+            let answer = show(L10n.accessUnknown, L10n.accessUnknownDetail, [L10n.requestAccess, L10n.troubleshoot, L10n.later])
+            if answer == .alertFirstButtonReturn {
+                // Don't capture behind the system's permission dialog.
+                await check(reportSuccess: true)
+            } else if answer == .alertSecondButtonReturn {
+                recovery()
+            }
+        case .busy: break
+        default: presentError(result)
+        }
+        return false
+    }
+
+    func captureFailed(_ error: Error) {
+        verified = false
+        presentError(Self.classify(error))
+    }
+
+    private func presentError(_ result: Result) {
+        switch result {
+        case .denied:
+            let choice = show(L10n.accessDenied, L10n.accessDeniedDetail, [L10n.openSettings, L10n.troubleshoot, L10n.cancel])
+            if choice == .alertFirstButtonReturn {
+                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+            } else if choice == .alertSecondButtonReturn { recovery() }
+        case .failure(let detail):
+            show(L10n.serviceError, detail)
+        default: break
+        }
+    }
+
+    @discardableResult
+    private func show(_ title: String, _ text: String, _ buttons: [String] = [L10n.ok]) -> NSApplication.ModalResponse {
+        showingAlert = true
+        defer { showingAlert = false }
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = text
+        for button in buttons { alert.addButton(withTitle: button) }
+        return alert.runModal()
+    }
+}

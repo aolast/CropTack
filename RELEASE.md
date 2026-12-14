@@ -1,0 +1,73 @@
+# CropTack 发布与更新
+
+## 版本与应用身份
+
+首个发行版本为 **0.1.0**，构建号为 **38**，标签为 `v0.1.0`。版本和构建号均从 [Info.plist](Info.plist) 读取。后续更新同步修改版本记录，构建号持续递增。本机更新按构建号判断新旧。
+
+源码默认使用 `org.croptack.CropTack`。公开版使用 `Application Support/CropTack`，预发布版保留原有应用身份与 `Application Support/Snapin`。跨身份切换需手动安装，系统权限、偏好和可选组件独立。不要同时运行两个版本。
+
+有旧开发安装的维护者可以在未跟踪的 `.local/bundle-id` 中保留原标识。开发签名的主应用和 OCR 包从同一配置取值。`make local`、`make https-preview` 和 `DISTRIBUTION=1` 使用公开标识。预发布版 OCR 协议和辅助程序文件名保留兼容性。
+
+先运行 `make source`，再解压到空目录执行 `make local test-localizations`，确认无私有配置也能构建。发布源码前检查文件列表和敏感内容，确认许可证及第三方声明齐全。源码包只包含允许的文件，Git 提交前还需要单独审查暂存区。公开源码和发布带签名的 DMG 可独立进行。
+
+## 本机安装
+
+`make dmg` 使用本机 Apple Development 身份，输出 `.build/packages/CropTack-<版本>-Local.dmg`。这是本机测试包。打开镜像后可把 CropTack 拖到「应用程序」。切换位置前先关闭旧进程，避免运行两个实例争用快捷键。当前工作区的应用路径为 `.build/CropTack.app`。
+
+默认构建不包含 Sparkle，不主动请求网络更新。设置 → 通用 → 打开本机更新目录，将同一签名身份、更高构建号的完整 `CropTack.app` 放在 `~/Library/Application Support/CropTack/Updates/`，无需放 DMG。启动 8 秒后和之后每 24 小时检查一次，支持手动检查与关闭自动检查。只有在没有截图、贴图、延时任务或弹窗，且用户确认后才安装。应用复制到当前安装目录旁边的私有临时目录，复核代码签名要求、嵌套代码、包标识和版本，再交换目录并重启。若打开失败则尝试交换回旧版。原安装目录必须可写。
+
+### 保持更新前后的签名身份一致
+
+切换到开发者签名前，先按照 [Apple 证书请求步骤](https://developer.apple.com/help/account/certificates/create-a-certificate-signing-request/) 在本机创建 CSR，然后去 [开发者网站](https://developer.apple.com/account/resources/certificates/add) 申请 Apple Development 证书，安装到生成 CSR 的登录钥匙串。私钥留在本机。若已有其他机器创建的有效身份，可用 Xcode 在自己的设备间迁移签名身份。
+
+- `security find-identity -v -p codesigning` 检查本机可用身份。默认 `make build` 使用唯一的 Apple Development 身份。多张证书时可用 `make build SIGN_IDENTITY=<证书指纹>`。保持同一团队和应用标识。更新前退出旧进程，`make run` 打开应用。
+- `make local` 仅用于临时测试，输出在 .build/local，不覆盖正式版本。它采用临时签名，修改二进制后身份会改变。不要交替启动两个版本。
+- 如果升级后系统开关已开启但仍拒绝，请先退出 CropTack，移除系统设置里 CropTack 的旧屏幕录制条目，或运行 `tccutil reset ScreenCapture org.croptack.CropTack`。该命令只重置 CropTack 的屏幕录制记录，不会授予新权限。打开签名后的应用并按系统提示授权。无需每次更新都重置。参考 [Apple 的签名要求说明](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements/) 和 [权限重置说明](https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos)。
+
+## 按需安装与更新 OCR
+
+新装的 CropTack 直接使用系统 Vision。兼容组件可以在应用运行期间独立更新。主程序里的截图、贴图、选字布局和交互代码，或组件通信协议的变化，仍需整包更新并重启。请勿直接替换应用包内的资源，参见 [Apple 代码签名指南](https://developer.apple.com/library/archive/technotes/tn2206/_index.html)。
+
+1. 使用与主应用相同的签名证书运行 `make ocr-packs OCR_BUILD=1`。后续版本递增组件构建号。每个组件携带自己的模型、字典、辅助程序、依赖库和许可文件。默认构建的主应用不链接这些库。
+2. 从 `.build/packages/` 将 `CropTack-MLX.snapocr` 或 `CropTack-ONNX.snapocr` 放入 `~/Library/Application Support/CropTack/Updates/`。前者提供 MLX，后者同时提供 CPU 和 Core ML。本机安装只需对应的一个压缩包，无需 JSON。
+3. 在「文字识别引擎」中选择待安装的引擎。已安装且正在使用的引擎可以点「更新当前 OCR 组件…」。程序将组件解压到私有临时目录，校验签名与协议并用合成图试运行，等当前识别完成后切换。安装位置为 `~/Library/Application Support/CropTack/OCR/v1/`。安装后可自行移走更新目录的压缩包。
+4. 有效组件拒绝同版和降级。损坏的组件可用同一版本修复。更换签名证书后，需要用新证书重新签发配套组件。临时签名构建仅用于 Vision 测试。用 `make test-ocr-packs` 验证隔离安装、免重启升级、损坏包拒绝、修复和模拟下载。
+
+### 可选的 HTTPS 组件源
+
+在构建主应用时传入 `OCR_BASE_URL=https://example.invalid/ocr/`，替换示例域名为自己的服务地址。每个组件需要在这个目录下提供同名的 `.json` 和 `.snapocr`，例如 `CropTack-MLX.json` 和 `CropTack-MLX.snapocr`。JSON 记录构建号、字节数和 SHA-256。客户端优先使用本机包，缺少本机包或没有新版时才查询此地址。下载限制大小，拒绝重定向，并复核下载内容和代码签名。安装失败保留原版本。识别图像不上传。
+
+该地址与下文的整包更新地址相互独立。默认留空，不对外发布。模拟响应只覆盖客户端逻辑。正式上线前还需单独验证组件的 Developer ID 签名、公证、实际托管和完整安装流程。当前主应用的公证脚本不负责外置组件。
+
+## GitHub Releases 分发
+
+仅提供 Apple Silicon 版，最低 macOS 15.2。打包脚本检查主程序只含 arm64。默认主程序使用系统 Vision，可选组件单独验证。现阶段不准备 Mac App Store 版本。
+
+参考 [Apple 公证流程](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)。与本机签名分别构建。保持 Bundle ID 稳定，每次发布增加 Info.plist 中的 CFBundleVersion。
+
+1. 在登录钥匙串中配置包含私钥的 Developer ID Application 身份。用 `security find-identity -v -p codesigning` 检查。有多张同类证书时传入 `SIGN_IDENTITY=<SHA1>`。
+2. 使用 `xcrun notarytool store-credentials CropTack-notary`，按本机交互提示配置凭据。已有凭据可将其名称单独写入 `.local/notary-profile`。显式设置的 `NOTARY_PROFILE` 优先于本地文件，未指定时使用 `CropTack-notary`。运行 `bash Tools/notarize.sh --check-profile` 可向 Apple 验证凭据，不上传应用。密码、私钥或令牌只保存在钥匙串或专用密钥存储中。
+3. 运行 `make test` 和 `make experience`。用 `make distribution` 生成带时间戳和强化运行时的 Developer ID 构建，不提交公证。
+4. 明确准备提交 Apple 后，运行 `make notarize`。它会重新构建公开版本，提交应用归档，等待结果、装订并验证凭证，再创建签名 DMG，提交并装订镜像。任一阶段失败都要保留日志并排查。公证后的产物位于 `.build/packages/CropTack-<版本>-DeveloperID.dmg`。脚本不对外公开发布文件。
+5. 首次切换至 Developer ID 可能改变代码签名要求。本机更新器会拒绝不匹配的身份。更换身份应通过手动安装公开版完成，随后核对系统权限、快捷键和登录项。
+
+公证并装订成功后，脚本在同一目录生成 `CropTack-<版本>-arm64.dmg` 和对应的 `.dmg.sha256`。在干净的 Mac 上验证下载、首次启动、授权与升级后，再将这两个文件作为同一版本的 GitHub Release 附件。用 `shasum -a 256 -c CropTack-<版本>-arm64.dmg.sha256` 校验。Local 包、未装订的中间产物和未经独立验证的 OCR 组件不进入发布附件。
+
+### 标签发布
+
+签名和 Apple 公证在维护者的 Mac 上完成。GitHub 只接收最终 DMG、校验文件和项目源码，不需要配置 Apple 私钥或公证凭据。当前 [暂存脚本](Tools/stage-release.sh) 仅允许写入私有仓库。变更可见性前复查项目内容、发布权限和脚本中的仓库限制。
+
+1. 在干净的发行提交上执行上述测试和公证，将同一提交推到 `main`。检查 DMG 与应用的版本、签名和装订状态。
+2. 运行 `bash Tools/stage-release.sh`。脚本检查远端提交、镜像校验值、装订和 Gatekeeper 结果，将两份文件上传到目标为完整提交 SHA 的草稿。检查草稿，保持未发布状态。
+3. 确认后执行脚本输出的两条命令，创建并推送对应的版本标签。仅新建的 `v数字.数字.数字` 标签触发 [发布工作流](.github/workflows/release.yml)。分支推送、PR 和标签删除不触发发布作业。
+4. Ubuntu 作业核对版本、变更记录、草稿提交和附件清单，下载两份文件并重新计算 SHA-256，通过后发布。此步骤只做一致性校验。签名和公证验证仍由本机负责。核对发布页和下载后的校验值。
+
+缺少草稿或校验失败时作业会停止。若仅是附件上传失败，修正同一提交的草稿并重跑失败作业。若需要修改源码，递增版本并使用新标签。已发布的标签和镜像保持不变。
+
+## HTTPS 更新渠道
+
+在确定生产地址之前保持本机模式。可选的网络构建使用 [Sparkle](https://sparkle-project.org/documentation/) 的更新器，依赖与校验值固定在 Tools/sparkle.sh。默认不创建密钥或上传文件。
+
+- 运行 `make .build/sparkle/.checked` 安装构建依赖。准备正式发布时按 Sparkle 官方指南使用 `.build/sparkle/bin/generate_keys`，保留更新签名私钥，只将公钥作为 `ED_PUBLIC_KEY` 传入。它与 Apple 开发者签名是两套密钥。
+- 传入 `FEED_URL=https://你的发布域名/appcast.xml` 和 `ED_PUBLIC_KEY=你的公钥`。使用 `make https-preview` 测试临时构建，使用 `make notarize` 构建并提交正式包。不要让临时构建替换本机正式应用。
+- 在单独的发布目录放置已公证的 DMG，用 `.build/sparkle/bin/generate_appcast` 创建更新元数据，并按官方流程在自己的 HTTPS 托管服务发布更新文件与签名信息。此渠道替换本机目录检查，需从低版本到新版本进行实机升级验证。

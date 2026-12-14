@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>CropTack</title>
+  <defs>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="12" stdDeviation="11" flood-color="#101120" flood-opacity=".24"/>
+    </filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="#1B1C29" filter="url(#shadow)"/>
+  <path d="M504 304 H390 A86 86 0 0 0 304 390 V634 A86 86 0 0 0 390 720 H634 A86 86 0 0 0 720 634 V520"
+        fill="none" stroke="#FAF9F5" stroke-width="96" stroke-linecap="round"/>
+  <circle cx="696" cy="328" r="104" fill="#FF673D"/>
+</svg>

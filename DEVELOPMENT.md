@@ -1,0 +1,86 @@
+# CropTack 开发指南
+
+[使用说明](GUIDE.md) · [窗口与弹窗清单](WINDOWS.md) · [签名与发布](RELEASE.md) · [验证范围](ROADMAP.md) · [性能记录](PERFORMANCE.md)
+
+## 构建
+
+首次参与开发，推荐从 `make local` 开始。项目入口是 Makefile，使用 Swift 和 AppKit。构建前不需要创建 Xcode 工程，也不需要申请签名证书。启动命令为 `open .build/local/CropTack.app`。
+
+在 Apple Silicon Mac 上安装包含 Swift 6.2 或更高版本、Clang、Python 3 及 macOS 26 或更高版本 SDK 的 Command Line Tools。`make build` 和 `make dmg` 只构建主应用，无需下载 PP-OCR 模型或运行库。
+
+`make ocr-packs OCR_BUILD=1` 单独生成签名组件。`make test` 覆盖全部引擎，`make test-ocr-packs` 在隔离目录验证组件安装与热更新。这些目标首次运行需要 uv 或预先在 .build/mlx-env 准备好带 numpy、onnx 的 Python 3.12 环境，并下载模型、ONNX Runtime 1.22.0 和 MLX Metal 0.32.5 的 macOS 15 arm64 运行库。版本和校验和见 Tools 目录。
+
+| 目标 | 用途 |
+| --- | --- |
+| `make check-source` | 检查源码清单、版本、文档链接和常见敏感内容 |
+| `make source` | 在 `.build/packages/` 生成源码包与 SHA-256，不下载模型，不需要签名身份 |
+| `make local` | 临时签名的 Vision 预览版，输出到 `.build/local/CropTack.app` |
+| `make build` | Apple Development 签名的本机版，默认输出到 `.build/CropTack.app` |
+| `make build APP=.build/stage/CropTack.app` | 单独构建待验证副本，保留当前应用路径 |
+| `make dmg` | 在 `.build/packages/` 生成本机安装镜像 |
+| `make ocr-packs OCR_BUILD=1` | 生成 MLX、ONNX 两个独立组件以及下载清单 |
+
+若当前运行的是工作区内的应用，优先在独立路径构建验证，避免直接覆盖。签名身份、证书变更和权限记录处理见[发布指南](RELEASE.md)。`.build/` 中包括生成文件、运行库、缓存、旧版备份和测试产物，当前运行的应用也可能位于其中。
+
+## 代码入口
+
+| 模块 | 入口和职责 |
+| --- | --- |
+| 应用与权限 | `Sources/main.swift` 连接菜单、快捷键和贴图生命周期。`ScreenAccess.swift` 检查屏幕录制权限 |
+| 截图 | `Capture.swift` 管理快照、会话和结果分发。`SelectionView.swift` 处理鼠标、键盘、选区和标注。`SizeEditor.swift` 处理尺寸标签和固定尺寸面板。`CaptureGeometry.swift` 负责像素换算和裁剪 |
+| 智能选区 | `RegionMap.swift` 建立灰度图和分隔线索引。`CircleDetector.swift` 检查圆形外缘，`CurveTrace.swift` 追踪封闭轮廓，`Elements.swift` 合并候选并排序 |
+| 贴图 | `Pin.swift` 管理窗口、缩放和识别任务。`PinView.swift` 负责显示、拖动和选字。`PinShadow.swift` 负责投影 |
+| 扫码 | `Barcodes.swift` 集中自动检测条件、图案筛查和 Vision 调用。`ScanLens.swift` 映射原图坐标、复用标记和处理选择。`ScanStrip.swift` 展示操作条 |
+| OCR | `Reader.swift` 串行调度 Vision 和可选进程。`Paddle.swift` 负责预处理和解码。`TextLayout.swift`、`TextTable.swift` 负责选字和表格 |
+| 独立组件 | `OCRWorker.swift` 与 `Native/OCRChannel.h` 定义进程通信。`OCRPack.swift` 校验并切换版本。`OCRDownload.swift`、`OCRInstaller.swift` 负责可选下载和安装 |
+| 长截图 | `WindowSource.swift` 采集指定窗口。`Scrolling.swift` 管理会话和预览。`Stitch.swift` 检测重叠并拼接 |
+| 编辑与导出 | `Canvas.swift`、`Markup.swift` 维护可撤销标注，选区与贴图共用 `CaptureTools.swift`。`PinEditing.swift` 在原贴图的滚动视图中显示草稿。`Transfer.swift` 处理复制、PNG、文件拖出和限时恢复 |
+
+坐标换算需区分 AppKit 左下角原点、图像左上角原点和显示器全局坐标。重复截图只保存范围及轮廓。导出和识别读取已应用的图像，操作条、光标、阴影和扫码标记留在显示层。
+
+## OCR 运行方式
+
+PP-OCRv6 使用官方 [检测模型](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx) 和 [识别模型](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx)。CPU 和 Core ML 通过 ONNX Runtime 推理，CPU 线程池限制为两线程并关闭空转。MLX 使用同一套权重的混合精度版本和动态尺寸输入。Core ML 版本使用固定画布，在系统缓存目录下保存转换后的模型，不写入截图。检测输入最长边限制在 960 像素，识别单行最长 960 像素。默认按需加载，CPU 和 Core ML 空闲约 30 秒后卸载，MLX 约 12 秒。切换引擎时卸载旧模型。运行失败会尝试回退到 Vision。所有引擎共用串行后台任务。退出截图会话后释放屏幕快照。
+
+## 新增界面文案
+
+使用原生 Bundle 资源。每个 `Resources/<语言>.lproj/Localizable.strings` 都用带引号的 lowerCamelCase 键，每行一项。同步新增翻译后运行 `make check-localizations`，构建会生成 Swift 访问器，例如 `L10n.copyImage` 和 `L10n.selectText(engine.name)`。单个字符串参数用 `%@`，多个或重复参数用 `%1$@`、`%2$@`，译文可调整顺序。不要拼接句子。涉及数量变化时应使用系统复数规则并扩展校验器。
+
+权限用途放在各语言的 `InfoPlist.strings`，英文回退同时写入 Info.plist。新增语言时复制 en.lproj、翻译两个表，并在 AppLanguage 中注册选项、补充语言测试。切换后仍显示的窗口需刷新现有控件的文案，避免缓存翻译结果。构建检查键、空值、格式参数和常见硬编码。用 `make test-localizations` 单独测试资源加载、英语回退及格式替换，不修改系统偏好。
+
+生成器会检查源码中引用的键。缺少翻译会中止构建，未使用的文案会提示清理。不要手改 `.build/L10n.swift`。
+
+## 回归测试
+
+`make test` 用生成的样图和独立剪贴板测试四个引擎的选区、复制、移动和关闭。还会测试语言资源、快捷键冲突和事件分发、浮层初始尺寸与动画设置。权限测试用注入的检测函数模拟预检、验证成功、拒绝和其他错误。窗口采集测试只使用测试进程自己的合成窗口，不读取其他应用。测试包含实际 ScreenCaptureKit 采集到预览再输出的完整流程、逐像素长图比对、裁剪遮挡后的 OCR、PNG 往返、快捷键冲突、缩放后选字和限时恢复。
+
+| 命令 | 覆盖范围 |
+| --- | --- |
+| `make check-localizations` | 校验中英文资源和格式参数，生成 Swift 访问器 |
+| `make test-localizations` | 语言选择、系统语言回退和格式化 |
+| `make test-barcodes` | 扫码筛查、二维码和条码、缩放、取消、切换与复制 |
+| `.build/check pin-drag` | 合成密集文字贴图，检查四边、行间、跨行选字、锁定、缩放和识别期间的拖动 |
+| `.build/check pin-perf` | 使用 Apple Vision 识别 21 张相同中英文贴图，记录首次和连续建窗、识别、CPU 时间与进程峰值内存 |
+| `make test-ux` | 扫码、截图工具栏、阴影、选区微调和表格 |
+| `.build/check size-ui inspect -interfaceLanguage zh-Hans` | 用合成图检查尺寸输入、焦点、键盘操作及靠边布局，英语使用 en |
+| `.build/check panels inspect -interfaceLanguage zh-Hans` | 仅使用合成图复查原地文字、快捷键冲突、长图面板和分段文件，英语使用 en |
+| `.build/check panels font-perf` | 检查截图和贴图文字框的字体、字号、焦点和撤销，记录字体菜单构建延迟和 CPU 时间 |
+| `.build/check marks` | 验证各标注的选择、缩放、线段端点、专属设置、重叠选择、方向键微调、副本撤销与重做、遮挡优先级和贴图再编辑。附加 `inspect` 只记录合成测试窗口 |
+| `.build/check wheel-ui` | 用合成事件验证工具栏参数、连续撤销、方向及惯性，附加 `inspect` 查看合成图 |
+| `.build/check nudge-perf` | 在同一选区内模拟按住方向键，记录首步与后续 20 步的延迟、CPU 时间和进程峰值内存 |
+| `.build/check wheel-perf` | 画一支箭头并连续滚动线宽 21 次，记录首次、连续操作及 CPU 和峰值内存 |
+| `.build/check mark-perf` | 在与文字相同的合成图上记录创建箭头和连续拖动的延迟、CPU 时间及峰值内存 |
+| `.build/check text-perf` | 同一张 2× 合成图上验证文字输入和拖动，记录延迟、CPU 时间和峰值内存 |
+| `.build/check toolbar-perf` | 合成截图中创建并提交工具栏 21 次 |
+| `.build/check scroll-perf` | 同一组 21 帧合成聊天内容的拼接耗时，加 `preview` 测试展开预览 |
+| `.build/check size-perf` | 同一张 2× 合成图上打开尺寸输入 21 次，依次输出显示提交耗时、进程 CPU 时间和峰值常驻内存 |
+| `make test` | 完整回归，含四种 OCR 引擎、快捷键、权限、长图拼接和编辑导出 |
+| `make test-ocr-packs` | 在隔离目录构建两版签名组件，验证安装、热更新、错误恢复和模拟 HTTPS 响应 |
+| `make experience` | 合成聊天、网页和 PDF 场景，以及多张贴图的资源占用 |
+| `make bench` | 常规及密集样图的 OCR 对照。统计口径见[性能记录](PERFORMANCE.md) |
+
+`Tests/main.swift` 是常规测试入口，`Tests/Localization.swift` 使用独立的语言测试包。其余 `Tests/*.swift` 自动加入测试程序。仅添加文件不会自动执行新测试函数，需从测试入口调用。
+
+运行窗口测试需要有图形会话的 Mac。构建后可运行 `.build/check barcodes inspect -interfaceLanguage zh-Hans` 检查合成窗口，英文使用 `en`。对照整包更新时运行 `.build/check update-test 旧版路径/CropTack.app 新版路径/CropTack.app`，需具备相同签名身份且构建号递增。
+
+性能对照使用相同样图和引擎，分别记录首次与连续操作、CPU 时间和内存。区分测试进程、辅助进程和窗口服务。快速贴图测试不会等到所有后台任务完成，自动扫码需要另测。

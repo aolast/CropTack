@@ -1,0 +1,161 @@
+import AppKit
+
+@MainActor
+private func parameterEvent(_ target: NSView, x: Int32 = 0, y: Int32, precise: Bool = false,
+                            fast: Bool = false, inertia: Bool = false) -> NSEvent {
+    let p = target.convert(CGPoint(x: target.bounds.midX, y: target.bounds.midY), to: nil)
+    let screen = target.window!.convertPoint(toScreen: p)
+    let cg = CGEvent(scrollWheelEvent2Source: nil, units: precise ? .pixel : .line,
+                     wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0)!
+    cg.location = CGPoint(x: screen.x, y: NSScreen.screens[0].frame.height - screen.y)
+    cg.flags = fast ? .maskShift : []
+    if inertia { cg.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 2) }
+    return NSEvent(cgEvent: cg)!
+}
+
+@MainActor
+func testParameterWheel() async {
+    let panel = KeyPanel(CGRect(x: 120, y: 170, width: 660, height: 390))
+    defer { panel.close() }
+    let image = rgbaContext(1320,780)!.makeImage()!
+    let view = SelectionView(panel.contentView!.bounds, image: image) { _,_ in }
+    panel.contentView = view
+    view.configure(.area, candidates: [], precise: true)
+    panel.makeKeyAndOrderFront(nil)
+    func mouse(_ type: NSEvent.EventType, _ x: Int, _ y: Int) -> NSEvent {
+        NSEvent.mouseEvent(with: type, location: CGPoint(x:x,y:y), modifierFlags: [], timestamp: 0,
+            windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+    }
+    view.mouseDown(with: mouse(.leftMouseDown,60,110))
+    view.mouseUp(with: mouse(.leftMouseUp,600,340))
+    let bar = view.subviews.compactMap { $0 as? CaptureTools }.first!
+    bar.testButton(L10n.arrow).performClick(nil)
+    let canvas = view.subviews.compactMap { $0 as? Canvas }.first!
+    let empty = canvas.model
+    func draw(_ tool: Tool) {
+        canvas.model = empty
+        canvas.tool = tool
+        canvas.stroke = 5
+        canvas.opacity = 0.32
+        canvas.mouseDown(with: mouse(.leftMouseDown,150,270))
+        canvas.mouseUp(with: mouse(.leftMouseUp,420,180))
+    }
+    func control(_ tools: CaptureTools, _ title: String) -> NSView {
+        let children = tools.subviews.flatMap(\.subviews)
+        return (children + children.flatMap(\.subviews)).first { $0.toolTip == title && !$0.isHiddenOrHasHiddenAncestor }!
+    }
+    func wheel(_ target: NSView, y: Int32 = 1, precise: Bool = false, fast: Bool = false) {
+        target.scrollWheel(with: parameterEvent(target, y:y, precise:precise, fast:fast))
+    }
+    draw(.arrow)
+    let width = control(bar,L10n.scrollStroke)
+    let nudge = CommandLine.arguments.contains("nudge-perf")
+    if nudge || CommandLine.arguments.contains("wheel-perf") {
+        let original = canvas.selectedMark!
+        var wall = [Double](), cpu = [Double]()
+        panel.displayIfNeeded()
+        CATransaction.flush()
+        for i in 0...20 {
+            autoreleasepool {
+                let event = nudge ? NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                    windowNumber: panel.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
+                    isARepeat: i > 0, keyCode: 124)! : parameterEvent(width, y:1)
+                let start = CACurrentMediaTime(), ticks = clock()
+                if nudge { view.keyDown(with: event) } else { width.scrollWheel(with: event) }
+                panel.displayIfNeeded()
+                CATransaction.flush()
+                wall.append((CACurrentMediaTime()-start)*1000)
+                cpu.append(Double(clock()-ticks)*1000/Double(CLOCKS_PER_SEC))
+            }
+        }
+        if nudge {
+            check(canvas.selectedMark == original.moved(dx: 21, dy: 0), "benchmark applies every nudge")
+        } else { check(canvas.selectedMark?.width == 26, "benchmark applies every wheel step") }
+        for series in [wall,cpu] {
+            let warm = series.dropFirst().sorted()
+            print("first p50 p95 ms",series[0],warm[9],warm[18])
+        }
+        var usage = rusage()
+        getrusage(RUSAGE_SELF, &usage)
+        print("peak RSS MiB",usage.ru_maxrss/1048576)
+        return
+    }
+    let first = canvas.selectedMark!
+    let viewport = bar.testButton(L10n.arrow).superview!
+    let origin = viewport.bounds.origin
+    wheel(width)
+    wheel(control(bar,L10n.pixels("5")))
+    check(canvas.selectedMark?.width == 7 && viewport.bounds.origin == origin, "vertical wheel adjusts stroke without paging")
+    await inspect(panel,"wheel-width")
+    wheel(width,fast:true)
+    check(canvas.selectedMark?.width == 12, "coarse wheel step")
+    canvas.history(redo:false)
+    check(canvas.model.state.marks == [first] && canvas.selectedMark == first && canvas.stroke == 5, "undo one wheel burst")
+    canvas.history(redo:true)
+    check(canvas.model.state.marks[0].width == 12, "redo wheel burst")
+    wheel(width)
+    canvas.color = .systemGreen
+    canvas.restyle()
+    wheel(width)
+    canvas.history(redo:false)
+    check(canvas.selectedMark?.width == 13 && canvas.selectedMark?.color == .systemGreen, "color click splits history")
+    draw(.line)
+    wheel(width)
+    wheel(width,y:-1)
+    canvas.history(redo:false)
+    check(canvas.model.state.marks.isEmpty, "reversed wheel leaves no empty undo step")
+    draw(.ellipse)
+    wheel(width,y:8,precise:true)
+    check(canvas.selectedMark?.width == 5,"tiny trackpad motion ignored")
+    wheel(width,y:10,precise:true)
+    check(canvas.selectedMark?.width == 6,"trackpad threshold")
+    let coast = parameterEvent(width,y:90,precise:true,inertia:true)
+    check(!coast.momentumPhase.isEmpty, "synthetic momentum event")
+    width.scrollWheel(with:coast)
+    check(canvas.selectedMark?.width == 6 && viewport.bounds.origin == origin, "ignore inertial tail")
+    width.scrollWheel(with: parameterEvent(width,x:-30,y:1,precise:true))
+    check(canvas.selectedMark?.width == 6 && viewport.bounds.origin != origin, "horizontal scroll still browses")
+    draw(.box)
+    for _ in 0..<8 { wheel(width, y:-1) }
+    check(canvas.selectedMark?.width == 1, "lower bound")
+    for _ in 0..<8 { wheel(width, fast:true) }
+    check(canvas.selectedMark?.width == 32, "upper bound")
+    draw(.highlight)
+    wheel(control(bar,L10n.scrollParameter))
+    check(canvas.selectedMark?.opacity == 0.33, "highlight opacity")
+    for tool in [Tool.mosaic,.blur] {
+        draw(tool)
+        wheel(control(bar,L10n.scrollParameter),y:-1)
+        check(canvas.selectedMark?.width == 4.5, "filter pixels")
+    }
+    draw(.number)
+    wheel(control(bar,L10n.scrollParameter))
+    wheel(control(bar,L10n.scrollNumber))
+    check(canvas.selectedMark?.text == "2" && canvas.selectedMark?.width == 5.2, "independent number and diameter")
+    canvas.history(redo:false)
+    check(canvas.model.state.marks.first?.text == "1" && canvas.model.state.marks.first?.width == 5.2,
+          "parameter switch separates undo groups")
+    canvas.history(redo:false)
+    check(canvas.model.state.marks.first?.width == 5, "second undo restores diameter")
+    draw(.text)
+    let field = control(bar,L10n.textSizeHint)
+    let editor = canvas.input!
+    editor.insertText("CropTack", replacementRange:NSRange(location:NSNotFound,length:0))
+    let start = canvas.textFont.size
+    wheel(field)
+    check(canvas.textFont.size == start+1 && panel.firstResponder === editor, "live font size preserves typing")
+    canvas.finishText()
+    wheel(field, y:-1)
+    check(canvas.selectedMark?.textFont.size == start, "committed text size")
+    let pin = Pin(image:canvas.model.render()!,frame:view.selection,postpone:true,document:canvas.model)
+    defer { pin.close() }
+    pin.edit()
+    let editing = pin.editing!
+    editing.canvas.tool = .box
+    let frame = pin.frame
+    editing.canvas.stroke = 5
+    let old = editing.canvas.stroke
+    wheel(control(editing.tools,L10n.scrollStroke))
+    check(editing.canvas.stroke == old+1 && pin.frame == frame && pin.alphaValue == 1, "pin toolbar isolated from pin zoom")
+    print("Wheel controls, precise input, inertia, grouped undo, live typing and pin routing PASS")
+}

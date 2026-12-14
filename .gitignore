@@ -1,0 +1,43 @@
+.build/
+.DS_Store
+
+# Local signing material
+*.certSigningRequest
+*.p12
+*.pfx
+*.key
+*.p8
+*.mobileprovision
+*.provisionprofile
+.env
+.env.*
+__pycache__/
+*.py[cod]
+
+# Private workspace files and signing material
+/.local/
+/AGENTS.md
+*.csr
+*.cer
+*.crt
+*.pem
+*.der
+*.keychain*
+*.entitlements.local
+.netrc
+
+# Built apps, model weights, packages and test output
+*.app/
+*.dSYM/
+*.dmg
+*.dmg.sha256
+*.snapocr
+*.onnx
+*.metallib
+*.dylib
+*.o
+*.tar.gz
+*.zip
+*.log
+/.venv/
+/DerivedData/

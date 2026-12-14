@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>CropTack</string>
+	<key>CFBundleIconFile</key>
+	<string>CropTack.icns</string>
+	<key>CFBundleIdentifier</key>
+	<string>org.croptack.CropTack</string>
+	<key>CFBundleName</key>
+	<string>CropTack</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>38</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>15.2</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>CropTack captures the area you select to pin it on your screen or copy it to the clipboard on this Mac.</string>
+</dict>
+</plist>
