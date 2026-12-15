@@ -1,16 +1,17 @@
 #!/bin/bash
 # Run on the signing Mac after make notarize, from a clean, pushed checkout.
 set -euo pipefail
+export GH_HOST=github.com
 repo=aolast/CropTack
+if [[ $(gh api "repos/$repo" --jq '.id') != 1495987929 ]]; then
+    echo "Unexpected release repository. Check the GitHub destination." >&2
+    exit 1
+fi
 version=$(plutil -extract CFBundleShortVersionString raw Info.plist)
 tag=v$version
 commit=$(git rev-parse HEAD)
 if [[ -n $(git status --porcelain) || $(gh api "repos/$repo/commits/main" --jq '.sha') != "$commit" ]]; then
     echo "Push the clean release commit to $repo main first." >&2
-    exit 1
-fi
-if [[ $(gh repo view "$repo" --json visibility --jq .visibility) != PRIVATE ]]; then
-    echo "Review the release process before publishing outside the private repository." >&2
     exit 1
 fi
 GITHUB_REF="refs/tags/$tag" python3 Tools/source.py --check

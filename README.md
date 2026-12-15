@@ -2,7 +2,7 @@
 
 # CropTack
 
-[English](README.en.md) · [使用手册](GUIDE.md) · [版本记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md)
+[English](README.en.md) · [使用手册](GUIDE.md) · [版本记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md) · [安全报告](SECURITY.md)
 
 把截图钉在屏幕上，像选普通文字一样拖选图中文字，按 **⌘C** 复制。
 

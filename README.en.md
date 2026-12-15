@@ -2,7 +2,7 @@
 
 # CropTack
 
-[简体中文](README.md) · [User guide in Chinese](GUIDE.md) · [Contributing](CONTRIBUTING.md)
+[简体中文](README.md) · [User guide in Chinese](GUIDE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Pin screenshots above other windows, select text directly in the image, and press **⌘C** to copy it. CropTack is a native menu bar app for Apple Silicon Macs running macOS 15.2 or later. It supports English and Simplified Chinese.
 
