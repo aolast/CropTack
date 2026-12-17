@@ -105,7 +105,7 @@ class Pin: KeyPanel {
     }
 
     @objc private func viewportChanged() {
-        if !zooming { positionLens() }
+        if !zooming { positionLens(); picture.refreshLinks() }
         guard !hasOpaqueImage, !zooming else { return }
         lift?.update(self)
     }
@@ -119,7 +119,7 @@ class Pin: KeyPanel {
     }
 
     override func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {
-        if place == .out { lens?.dismiss() }
+        if place == .out { lens?.dismiss(); picture.hideLinks() }
         super.order(place,relativeTo:otherWin)
         syncShadow()
     }
@@ -253,6 +253,7 @@ class Pin: KeyPanel {
     }
 
     override func close() {
+        picture.hideLinks()
         lens?.dismiss()
         feedback?.hide()
         feedback = nil
@@ -279,14 +280,16 @@ class Pin: KeyPanel {
         case .magnify:
             zoomAroundPointer(1 + event.magnification, at: event.locationInWindow)
             return
-        case .flagsChanged where editing == nil && !locked && (event.keyCode == 58 || event.keyCode == 61):
+        case .flagsChanged where editing == nil && (picture.hasLinks || (!locked && [58, 61].contains(event.keyCode))):
             invalidateCursorRects(for: picture)
+            picture.refreshLinks()
         case .leftMouseDown where event.clickCount == 2 && editing == nil && lens?.active != true:
             close()
             return
         case .rightMouseDown:
             if editing != nil { super.sendEvent(event); return }
             if lens?.active == true { lens?.dismiss(); return }
+            picture.hideLinks()
             showMenu(event)
             return
         case .keyDown:
@@ -480,7 +483,12 @@ class Pin: KeyPanel {
         let view = ScanLens(host:scroll,area:scroll.bounds,automatic:automatic,board:board)
         lens = view
         positionLens()
-        view.finished = { [weak self] _ in self?.lens = nil }
+        if !automatic { picture.hideLinks() }
+        view.activated = { [weak self] in self?.picture.hideLinks() }
+        view.finished = { [weak self] outcome in
+            self?.lens = nil
+            if outcome == .dismissed { self?.picture.refreshLinks() }
+        }
         view.start { [weak self] in
             guard let self, !automatic || (isVisible && picture.selectedText.isEmpty && !ignoresMouseEvents) else { return nil }
             return bitmap
@@ -559,6 +567,7 @@ class Pin: KeyPanel {
         }
         zooming = false
         positionLens()
+        picture.refreshLinks()
         syncShadow()
         if previousScale != scale && lens?.active != true { showFeedback(scale) }
     }

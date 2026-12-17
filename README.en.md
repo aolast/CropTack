@@ -35,6 +35,7 @@ Select any preview for the 1440 × 900 MP4. These recordings use CropTack’s na
 | Capture and pin | ⌃⌥A, drag to select, then press Return |
 | Capture to clipboard | ⌃⌥S, drag to select, then press Return |
 | Copy text or a table | Select text and press ⌘C, or use ⇧⌘C for a table |
+| Open a link in a pin | Hover to check the URL, ⌘-click to open it, or drag to select text |
 | Move a pin | Drag an edge or a gap between lines, or Option-drag anywhere |
 | Zoom or change opacity | Scroll to zoom, Control-scroll to change opacity |
 | Edit a pin | ⌘E opens the inline annotation tools |
@@ -56,6 +57,6 @@ The preview uses ad hoc signing and Apple Vision. It requires no signing certifi
 
 ## Privacy and licensing
 
-Capture, OCR, table extraction and code recognition run locally. In releases with online installation, choose a PP-OCRv6 small engine from Text Recognition Engine and confirm the download. CropTack installs it automatically. Opening a scanned link hands it to your browser.
+Capture, OCR, table extraction and code recognition run locally. In releases with online installation, choose a PP-OCRv6 small engine from Text Recognition Engine and confirm the download. CropTack installs it automatically. Opening a link from a pin or a scan result sends it to your default browser.
 
 CropTack is licensed under [Apache-2.0](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for optional dependencies.

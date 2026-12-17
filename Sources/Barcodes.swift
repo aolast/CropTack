@@ -19,8 +19,7 @@ struct ScannedCode: Sendable {
     var website: URL? {
         guard !value.contains(where: { $0.isWhitespace || $0.isNewline }),
             let url = URL(string: value, encodingInvalidCharacters: false),
-            let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
-            url.host?.isEmpty == false, url.user == nil, url.password == nil
+            url.isWebLink
         else { return nil }
         return url
     }

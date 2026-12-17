@@ -7,12 +7,34 @@ final class PinView: NSView {
         // Keep the original mouseDown only while the button is held.
         case pending(CGPoint, CGPoint, NSEvent?)
         case select(TextLayout.Position)
+        case link(TextLayout.Position, TextLink, CGPoint)
         case export(String?)
     }
     private var selectedRects = [CGRect]()
     private var gesture: Gesture?
     private let highlight = CAShapeLayer()
-    private(set) var layoutText: TextLayout?
+    private var linkTracking: NSTrackingArea?
+    private var linkStrip: LinkStrip?
+    private(set) var layoutText: TextLayout? {
+        didSet {
+            linkStrip?.hide()
+            linkStrip = nil
+            if hasLinks != (linkTracking != nil) {
+                if let linkTracking { removeTrackingArea(linkTracking) }
+                linkTracking = nil
+                if hasLinks {
+                    let area = NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect,
+                        .mouseEnteredAndExited, .mouseMoved], owner: self)
+                    addTrackingArea(area)
+                    linkTracking = area
+                }
+                window?.acceptsMouseMovedEvents = hasLinks
+            }
+            window?.invalidateCursorRects(for: self)
+            refreshLinks()
+        }
+    }
+    var hasLinks: Bool { layoutText?.links.isEmpty == false }
     private(set) var selectedText = ""
     private var recognizing = true
     var hasPendingDrag: Bool {
@@ -20,6 +42,7 @@ final class PinView: NSView {
         return false
     }
     var onNewGesture: (() -> Void)?
+    var openLink: (URL) -> Void = { NSWorkspace.shared.open($0) }
 
     init(image: CGImage, size: CGSize) {
         imageSize = size
@@ -38,6 +61,13 @@ final class PinView: NSView {
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        hideLinks()
+        if hasLinks { window?.acceptsMouseMovedEvents = false }
+        super.viewWillMove(toWindow: newWindow)
+        if hasLinks { newWindow?.acceptsMouseMovedEvents = true }
+    }
 
     // Single vector image, centered on the grab point. The white outline
     // keeps the black glyph legible on dark screenshots.
@@ -90,6 +120,50 @@ final class PinView: NSView {
             let area = line.hitArea.intersection(interior)
             if !area.isEmpty { addCursorRect(area, cursor: .iBeam) }
         }
+        guard opensLinks(NSEvent.modifierFlags) else { return }
+        for link in layoutText?.links ?? [] {
+            let area = link.rect.intersection(interior)
+            if !area.isEmpty { addCursorRect(area, cursor: .pointingHand) }
+        }
+    }
+
+    private func opensLinks(_ flags: NSEvent.ModifierFlags) -> Bool {
+        flags.intersection([.command, .control, .option, .shift]) == .command
+    }
+
+    private func link(at point: CGPoint) -> TextLink? {
+        layoutText?.links.first { $0.rect.contains(point) }
+    }
+
+    override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
+    override func mouseExited(with event: NSEvent) { hideLinks() }
+    override func mouseMoved(with event: NSEvent) {
+        updateLinks(at: event.locationInWindow, flags: event.modifierFlags)
+    }
+
+    func hideLinks() { linkStrip?.hide() }
+
+    // OCR may finish under a stationary pointer. Avoid showing a strip for
+    // a pin covered by another window at that location.
+    func refreshLinks() {
+        guard hasLinks, let window, window.isVisible else { return }
+        let mouse = NSEvent.mouseLocation
+        guard window.frame.contains(mouse),
+              NSWindow.windowNumber(at: mouse, belowWindowWithWindowNumber: 0) == window.windowNumber
+        else { hideLinks(); return }
+        updateLinks(at: window.convertPoint(fromScreen: mouse), flags: NSEvent.modifierFlags)
+    }
+
+    private func updateLinks(at location: CGPoint, flags: NSEvent.ModifierFlags) {
+        guard gesture == nil, let pin = window as? Pin, pin.isVisible, !pin.ignoresMouseEvents,
+              pin.lens?.active != true, let links = layoutText?.links, !links.isEmpty,
+              !flags.contains(.option), !flags.contains(.shift)
+        else { hideLinks(); return }
+        let point = convert(location, from: nil)
+        guard visibleRect.contains(point) else { hideLinks(); return }
+        let index = textInterior.contains(point) ? links.firstIndex { $0.rect.contains(point) } : nil
+        if linkStrip == nil { linkStrip = LinkStrip(links: links) }
+        linkStrip?.show(on: pin, links: links, index: index, command: opensLinks(flags), pointer: location)
     }
 
     func resetReading() {
@@ -97,12 +171,10 @@ final class PinView: NSView {
         gesture = nil
         layoutText = nil
         show("", [])
-        window?.invalidateCursorRects(for: self)
     }
     func finishReading(_ layout: TextLayout?) {
         recognizing = false
         layoutText = layout
-        window?.invalidateCursorRects(for: self)
         // Text selection can finish after release. Never start a window move then.
         if case let .pending(start, end, down) = gesture {
             gesture = nil
@@ -119,6 +191,7 @@ final class PinView: NSView {
         // WindowServer owns motion until release and may consume mouseUp.
         // Never combine its movement with app-side frame updates.
         gesture = nil
+        hideLinks()
         guard let pin = window as? Pin, !pin.locked else { return }
         pin.performDrag(with: down)
     }
@@ -139,6 +212,10 @@ final class PinView: NSView {
             return
         }
         let anchor = layoutText?.position(at: point)
+        if let anchor, opensLinks(event.modifierFlags), let link = link(at: point) {
+            gesture = .link(anchor, link, event.locationInWindow)
+            return
+        }
         if anchor != nil, selectedRects.contains(where: { $0.contains(point) }) {
             gesture = .export(selectedText)
             return
@@ -154,10 +231,13 @@ final class PinView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if event.type == .leftMouseDragged { hideLinks() }
         switch gesture {
         case let .pending(start, _, down):
             gesture = .pending(start, convert(event.locationInWindow, from: nil), down)
-        case let .select(anchor):
+        case let .link(anchor, _, _), let .select(anchor):
+            // Dragging back over the original link must not reactivate it.
+            gesture = .select(anchor)
             autoscroll(with: event)
             extend(from: anchor, to: convert(event.locationInWindow, from: nil))
         case let .export(text):
@@ -168,11 +248,26 @@ final class PinView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        defer {
+            if hasLinks { updateLinks(at: event.locationInWindow, flags: event.modifierFlags) }
+        }
         if case let .pending(start, _, _) = gesture {
             gesture = .pending(start, convert(event.locationInWindow, from: nil), nil)
             return
         }
         if case .export = gesture { show("", []) }
+        if case let .link(anchor, link, start) = gesture {
+            let end = event.locationInWindow
+            let point = convert(end, from: nil)
+            gesture = nil
+            if opensLinks(event.modifierFlags), hypot(end.x - start.x, end.y - start.y) < 3,
+               textInterior.contains(point), link.rect.contains(point) {
+                openLink(link.url)
+            } else {
+                extend(from: anchor, to: point)
+            }
+            return
+        }
         if case .select = gesture { mouseDragged(with: event) }
         gesture = nil
     }

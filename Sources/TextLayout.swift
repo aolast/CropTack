@@ -118,6 +118,7 @@ struct TextLayout: Sendable {
 
     let lines: [TextLine]
     let fragments: [TextLine]
+    let links: [TextLink]
 
     func filteringIcons(_ enabled: Bool) -> TextLayout {
         guard enabled, fragments.contains(where: \.likelyIcon) else { return self }
@@ -150,9 +151,14 @@ struct TextLayout: Sendable {
             start = end
         }
         self.lines = result
+        links = result.flatMap(TextLink.detect)
     }
 
-    private init(ordered: [TextLine], fragments: [TextLine]) { lines = ordered; self.fragments = fragments }
+    private init(ordered: [TextLine], fragments: [TextLine], links: [TextLink]) {
+        lines = ordered
+        self.fragments = fragments
+        self.links = links
+    }
     // Recursively split on vertical gutters shared by multiple lines.
     func columns() -> TextLayout {
         func ordered(_ rows: [TextLine], depth: Int) -> [TextLine] {
@@ -171,7 +177,7 @@ struct TextLayout: Sendable {
             return ordered(rows.filter { $0.rect.minX < split }, depth: depth + 1)
                 + ordered(rows.filter { $0.rect.minX >= split }, depth: depth + 1)
         }
-        return TextLayout(ordered: ordered(lines, depth: 0), fragments: fragments)
+        return TextLayout(ordered: ordered(lines, depth: 0), fragments: fragments, links: links)
     }
     var all: String { lines.map(\.text).joined(separator: "\n") }
 

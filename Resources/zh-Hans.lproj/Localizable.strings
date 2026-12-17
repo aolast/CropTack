@@ -22,6 +22,9 @@
 "fallback" = "已回退至 Apple Vision";
 "noText" = "%@ · 未识别到文字";
 "selectText" = "%@ · 拖选文字后按 ⌘C";
+"textLinkCount" = "识别到 %@ 个链接";
+"textLinkHint" = "⌘ + 单击打开链接";
+"textLinkOpen" = "单击打开链接";
 "readFailed" = "文字识别失败";
 "copySelection" = "复制所选文字";
 "copyAll" = "复制全部文字";

@@ -269,6 +269,102 @@ func testPinDragZones() {
     let tiny = TextLine(text: "x", rect: CGRect(x: 0, y: 0, width: 4, height: 6), boxes: [nil])
     check(tiny.hitArea.height == tiny.rect.height, "no extra narrowing of tiny text")
     print("Pin rim, dense rows, crossing, lock, thumbnail and zoom PASS")
+
+    func fragment(_ text: String, x: Int = 0) -> TextLine {
+        TextLine(text: text, rect: CGRect(x: x, y: 39, width: text.count * 10, height: 18),
+                 boxes: Array(repeating: nil, count: text.count))
+    }
+    let address = "https://example.com"
+    let mixed = TextLayout(lines: [fragment("👋🏻看：https://example.com/a?q=1。 www.example.org")])
+    check(mixed.links.count == 2 && mixed.links[0].url.absoluteString == address + "/a?q=1"
+          && mixed.links[1].url.host == "www.example.org", "websites within prose, punctuation and bare domains")
+    check(mixed.links[0].rect.minX == 30 && mixed.links[0].rect.maxX == 30 + CGFloat((address + "/a?q=1").count * 10),
+          "link bounds count graphemes, excluding surrounding text")
+    for value in ["file:///tmp/test", "mailto:user@example.com", "ftp://example.com", "https://user@example.com"] {
+        check(TextLayout(lines: [fragment(value)]).links.isEmpty, "skip non-web URLs and credentials")
+    }
+    let web = TextLayout(lines: [fragment("https://"), fragment("example.com", x: 80)]).columns()
+    check(web.links.count == 1 && web.links[0].url.absoluteString == address, "detect after joining OCR fragments")
+    var opened = [String]()
+    pin.picture.openLink = { opened.append($0.absoluteString) }
+    pin.locked = false
+    pin.picture.resetReading()
+    mouse(.leftMouseDown, 50, 48, flags: .command)
+    pin.picture.finishReading(web)
+    mouse(.leftMouseUp, 50, 48, flags: .command)
+    func hover(_ x: Int, _ y: Int, flags: NSEvent.ModifierFlags = []) {
+        pin.picture.mouseMoved(with: NSEvent.mouseEvent(with: .mouseMoved, location: CGPoint(x: x, y: y),
+            modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: pin.windowNumber,
+            context: nil, eventNumber: 1, clickCount: 0, pressure: 0)!)
+    }
+    func strip() -> LinkStrip? { pin.childWindows?.compactMap { $0 as? LinkStrip }.first }
+    func labels() -> [String] {
+        strip()?.contentView?.subviews.compactMap { ($0 as? NSTextField)?.stringValue } ?? []
+    }
+    check(pin.picture.trackingAreas.contains { $0.options.contains(.activeAlways) }, "track links in inactive pins")
+    hover(50, 20)
+    guard let bar = strip() else { check(false, "show link strip on entry"); return }
+    check(labels() == [L10n.textLinkCount("1"), L10n.textLinkHint] && bar.ignoresMouseEvents
+          && bar.isVisible && !bar.frame.intersects(pin.frame), "passive link count and shortcut outside pin")
+    hover(50, 48)
+    check(strip() === bar && labels() == [address, L10n.textLinkHint], "immediate destination preview")
+    hover(50, 48, flags: .command)
+    check(labels() == [address, L10n.textLinkOpen], "armed link hint")
+    pin.picture.mouseExited(with: NSEvent())
+    check(strip() == nil && !bar.isVisible, "pointer exit hides link strip")
+    hover(50, 48)
+    mouse(.leftMouseDown, 50, 48)
+    mouse(.leftMouseUp, 50, 48)
+    mouse(.leftMouseDown, 50, 48, flags: .command)
+    mouse(.leftMouseUp, 50, 48)
+    check(opened.isEmpty, "plain clicks and releasing Command early do not navigate")
+    move(2, 48)
+    mouse(.leftMouseDown, 50, 48, flags: .option)
+    mouse(.leftMouseUp, 50, 48, flags: .option)
+    mouse(.leftMouseDown, 195, 48, flags: .command)
+    mouse(.leftMouseUp, 195, 48, flags: .command)
+    check(opened.isEmpty, "no navigation before recognition, on moves or in selection padding")
+    mouse(.leftMouseDown, 80, 48)
+    mouse(.leftMouseDragged, 150, 48)
+    check(strip() == nil, "no hint while selecting")
+    mouse(.leftMouseUp, 150, 48)
+    check(opened.isEmpty && pin.picture.selectedText == "example", "dragging inside a link selects text")
+    mouse(.leftMouseDown, 30, 48, flags: .command)
+    mouse(.leftMouseDragged, 140, 48, flags: .command)
+    mouse(.leftMouseUp, 30, 48, flags: .command)
+    check(opened.isEmpty, "returning to drag origin does not open a link")
+    pin.setZoom(2)
+    hover(370, 96)
+    check(labels() == [address, L10n.textLinkHint], "hover follows zoom")
+    mouse(.leftMouseDown, 370, 96, flags: .command)
+    check(opened.isEmpty, "wait for release")
+    mouse(.leftMouseUp, 370, 96, flags: .command)
+    check(opened == [address] && pin.picture.selectedText.isEmpty, "Command-click zoomed link once")
+    pin.picture.selectText()
+    mouse(.leftMouseDown, 370, 96, flags: .command)
+    mouse(.leftMouseUp, 370, 96, flags: .command)
+    check(opened == [address, address] && pin.picture.selectedText == address, "open a selected link without losing selection")
+    pin.picture.resetReading()
+    pin.picture.finishReading(layout)
+    check(strip() == nil && !pin.acceptsMouseMovedEvents, "no background tracking without links")
+    mouse(.leftMouseDown, 370, 96, flags: .command)
+    mouse(.leftMouseUp, 370, 96, flags: .command)
+    check(opened == [address, address], "new OCR replaces link targets")
+    pin.setZoom(1)
+    if let area = pin.screen?.visibleFrame {
+        pin.setFrameOrigin(CGPoint(x: area.midX - 120, y: area.minY + 1))
+    }
+    pin.picture.finishReading(TextLayout(lines: [fragment("a.com b.org")]))
+    hover(160, 48)
+    check(labels().first == L10n.textLinkCount("2") && strip()!.frame.minY > pin.frame.maxY,
+          "place count above a bottom-edge pin")
+    hover(20, 48)
+    check(labels().first?.contains("a.com") == true, "first destination")
+    hover(90, 48)
+    check(labels().first?.contains("b.org") == true, "second destination")
+    pin.orderOut(nil)
+    check(strip() == nil, "hide link strip with its pin")
+    print("OCR link detection, click and drag PASS")
 }
 
 @MainActor
