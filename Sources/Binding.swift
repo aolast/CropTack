@@ -35,7 +35,7 @@ final class ShortcutEditor: NSView {
             let label = NSTextField(labelWithString: command.title)
             label.frame = CGRect(x: 12, y: y+4, width: 210, height: 20)
             addSubview(label)
-            let binding = current.indices.contains(i) ? current[i] : Binding(code: command.code, modifiers: ShortcutPair.controlOption.modifiers)
+            let binding = current.indices.contains(i) ? current[i] : ShortcutPair.standard.binding(for: command)
             var row = [NSButton]()
             for (j, flag) in Binding.flags.enumerated() {
                 let b = NSButton(checkboxWithTitle: Binding.symbols[j], target: self, action: #selector(reset))

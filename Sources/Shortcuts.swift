@@ -10,20 +10,25 @@ enum CaptureShortcut: UInt32, CaseIterable {
 }
 
 enum ShortcutPair: String, CaseIterable {
-    case controlOption, controlShift, controlOptionShift
+    case standard, controlOption, controlShift, controlOptionShift
 
-    var modifiers: UInt32 {
-        switch self {
+    func binding(for command: CaptureShortcut) -> Binding {
+        let modifiers: UInt32 = switch self {
+        case .standard: command == .pin ? UInt32(optionKey) : UInt32(controlKey | optionKey)
         case .controlOption: UInt32(controlKey | optionKey)
         case .controlShift: UInt32(controlKey | shiftKey)
         case .controlOptionShift: UInt32(controlKey | optionKey | shiftKey)
         }
+        return Binding(code: command.code, modifiers: modifiers)
     }
+    var bindings: [Binding] { CaptureShortcut.allCases.map(binding(for:)) }
+
     var label: String {
         switch self {
-        case .controlOption: "Control + Option"
-        case .controlShift: "Control + Shift"
-        case .controlOptionShift: "Control + Option + Shift"
+        case .standard: L10n.defaultShortcutPair(binding(for: .pin).display, binding(for: .copy).display)
+        case .controlOption: L10n.shortcutPair("Control + Option")
+        case .controlShift: L10n.shortcutPair("Control + Shift")
+        case .controlOptionShift: L10n.shortcutPair("Control + Option + Shift")
         }
     }
 }
@@ -85,8 +90,7 @@ final class Shortcuts {
 
     // Switch both shortcuts together. A failure leaves the previous pair intact.
     func activate(_ pair: ShortcutPair) -> Bool {
-        let desired = CaptureShortcut.allCases.map { Binding(code: $0.code, modifiers: pair.modifiers) }
-        guard activate(desired) else { return false }
+        guard activate(pair.bindings) else { return false }
         active = pair
         log.notice("Registered global shortcuts: \(pair.rawValue, privacy: .public) A/S")
         return true

@@ -16,7 +16,8 @@ func testShortcuts() {
     // Reserve an S shortcut to exercise partial registration and rollback.
     let conflict = ShortcutPair.controlOptionShift
     var blocker: EventHotKeyRef?
-    let err = RegisterEventHotKey(CaptureShortcut.copy.code, conflict.modifiers,
+    let blocked = conflict.binding(for: .copy)
+    let err = RegisterEventHotKey(blocked.code, blocked.modifiers,
                                   EventHotKeyID(signature: 0x54455354, id: 10),
                                   GetApplicationEventTarget(), UInt32(kEventHotKeyExclusive), &blocker)
     guard err == noErr, let blocker else {
@@ -148,7 +149,7 @@ func test() async {
     }
     if CommandLine.arguments.contains("settings") {
         let panel = Settings(Updates())
-        panel.shortcutLabel = { L10n.keyTooltip("⌃⌥A","⌃⌥S") }
+        panel.shortcutLabel = { L10n.keyTooltip("⌥A","⌃⌥S") }
         for i in 0...4 { panel.show(page: i); await inspect(panel, "settings-\(i)") }
         panel.close()
         exit(0)
@@ -231,6 +232,8 @@ func test() async {
         print("Unknown test command. Run without arguments for quiet tests or use full for window tests.")
         exit(2)
     }
+    check(ShortcutPair.standard.bindings.map(\.display) == ["⌥A", "⌃⌥S"], "default pin and copy shortcuts")
+    check(ShortcutPair.controlOption.bindings.map(\.display) == ["⌃⌥A", "⌃⌥S"], "preserve Control + Option preset")
     do { try await testBarcodes(image) } catch { print(error); exit(1) }
     if CommandLine.arguments.contains("barcodes") { exit(0) }
     await testCaptureRecovery(image)

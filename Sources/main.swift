@@ -65,9 +65,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             status.button?.image = NSImage(systemSymbolName: "pin.square", accessibilityDescription: "CropTack")
         }
-        let preferred = prefs.string(forKey: "shortcutPair").flatMap(ShortcutPair.init)
+        let preferred = prefs.string(forKey: "shortcutPair").flatMap(ShortcutPair.init) ?? .standard
         let custom = prefs.data(forKey: "customKeys").flatMap { try? JSONDecoder().decode([Binding].self, from: $0) }
-        shortcuts.install(preferred: preferred ?? .controlOption, custom: custom)
+        shortcuts.install(preferred: preferred, custom: custom)
         installer.changed = { [weak self] in
             self?.refreshEngines()
             if self?.installer.installing == nil { self?.scheduleWarmup() }
@@ -83,7 +83,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         updates.restore = { [weak self] in
             self?.updating = false
-            self?.shortcuts.install(preferred: preferred ?? .controlOption, custom: custom)
+            self?.shortcuts.install(preferred: preferred, custom: custom)
             self?.refreshShortcuts()
         }
         updates.changed = { [weak self] in self?.settings?.refreshGeneral() }
@@ -135,7 +135,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
         for pair in ShortcutPair.allCases {
-            add(L10n.shortcutPair(pair.label), #selector(changeShortcuts(_:)), to: shortcutMenu).representedObject = pair.rawValue
+            add(pair.label, #selector(changeShortcuts(_:)), to: shortcutMenu).representedObject = pair.rawValue
         }
         add(L10n.keyCustom, #selector(customize), to: shortcutMenu)
         add(L10n.shortcuts, nil, icon: "keyboard").submenu = shortcutMenu
@@ -226,7 +226,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func changeShortcuts(_ sender: NSMenuItem) {
         guard let name = sender.representedObject as? String, let pair = ShortcutPair(rawValue: name) else { return }
         guard shortcuts.activate(pair) else {
-            failedKeys = CaptureShortcut.allCases.map { Binding(code: $0.code, modifiers: pair.modifiers) }
+            failedKeys = pair.bindings
             customize()
             return
         }

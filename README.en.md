@@ -32,7 +32,7 @@ Select any preview for the 1440 × 900 MP4. These recordings use CropTack’s na
 
 | Action | Default control |
 | --- | --- |
-| Capture and pin | ⌃⌥A, drag to select, then press Return |
+| Capture and pin | ⌥A (Option+A), drag to select, then press Return |
 | Capture to clipboard | ⌃⌥S, drag to select, then press Return |
 | Copy text or a table | Select text and press ⌘C, or use ⇧⌘C for a table |
 | Open a link in a pin | Hover to check the URL, ⌘-click to open it, or drag to select text |

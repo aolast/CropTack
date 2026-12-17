@@ -12,6 +12,8 @@ struct LocalizationTests {
         precondition(L10n.capturePin == (chinese ? "截图并贴图" : "Capture and Pin"))
         precondition(L10n.captureTimeout == (chinese ? "截图超时，请重新截图。" : "Screen capture timed out. Try again."))
         precondition(L10n.shortcutLabel("Action", "Key") == "Action    Key")
+        precondition(L10n.defaultShortcutPair("⌥A", "⌃⌥S") ==
+                     (chinese ? "默认（贴图 ⌥A，复制 ⌃⌥S）" : "Default (Pin ⌥A, Copy ⌃⌥S)"))
         precondition(L10n.quit.contains("CropTack") && L10n.optionsTitle.contains("CropTack"))
         let tooltip = L10n.keyTooltip("Ctrl+A", "Ctrl+S")
         precondition(tooltip.contains("Ctrl+A") && tooltip.contains("Ctrl+S"))

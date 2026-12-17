@@ -268,7 +268,11 @@ func testPanels(_ image: CGImage) async throws {
     let settings = Settings(Updates())
     defer { settings.close() }
     var activations = 0
-    settings.applyBindings = { _ in activations += 1; return 1 }
+    settings.applyBindings = { keys in
+        check(keys == ShortcutPair.standard.bindings, "editor starts with default shortcuts")
+        activations += 1
+        return 1
+    }
     settings.showKeys()
     let editor = settings.contentView!.subviews.flatMap(\.subviews).compactMap { $0 as? ShortcutEditor }.first!
     editor.commit()
@@ -276,6 +280,8 @@ func testPanels(_ image: CGImage) async throws {
           "conflict inline")
     await inspect(settings,"keys-conflict")
     let choices = editor.subviews.compactMap { $0 as? NSPopUpButton }
+    let controlKeys = editor.subviews.compactMap { $0 as? NSButton }.filter { $0.title == "⌃" }
+    controlKeys[1].state = controlKeys[0].state
     choices[1].selectItem(at: choices[0].indexOfSelectedItem)
     editor.commit()
     check(activations == 1 && editor.subviews.contains { ($0 as? NSTextField)?.stringValue == L10n.hotkeyInvalid },

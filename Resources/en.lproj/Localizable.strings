@@ -9,6 +9,7 @@
 "shortcutMissing" = "Shortcut unavailable";
 "shortcutLabel" = "%1$@    %2$@";
 "shortcutPair" = "%@ + A / S";
+"defaultShortcutPair" = "Default (Pin %1$@, Copy %2$@)";
 "shortcutTipMissing" = "CropTack · Global shortcuts unavailable";
 "shortcutConflict" = "Couldn’t register these shortcuts";
 "shortcutHelp" = "Another app may be using one of these shortcuts. Choose a different pair under Global Shortcuts.";
