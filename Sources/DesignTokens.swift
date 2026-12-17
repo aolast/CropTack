@@ -2,6 +2,11 @@ import AppKit
 
 /// AppKit points unless noted. Keep measurements here and the usage rules in DESIGN.md.
 enum DesignTokens {
+    enum CaptureGuide {
+        static let width: CGFloat = 1.5
+        static let opacity: CGFloat = 0.9
+    }
+
     enum Toolbar {
         static let target: CGFloat = 30
         static let wideTarget: CGFloat = 32

@@ -278,6 +278,37 @@ func testToolbar() async {
 }
 
 @MainActor
+private func testSelectionGuides(_ image: CGImage) {
+    for scale in [1, 2] {
+        let bounds = CGRect(x: 0, y: 0, width: image.width / scale, height: image.height / scale)
+        let host = CALayer()
+        let aids = SelectionAids(image: image, bounds: bounds, host: host)
+        aids.enabled = true
+        let guide = host.sublayers!.compactMap { $0 as? CAShapeLayer }.first { $0.lineDashPattern != nil }!
+        let glass = host.sublayers!.last!
+        let sample = glass.sublayers!.first!
+        let cursor = sample.sublayers!.last as! CAShapeLayer
+        check(guide.lineWidth == 1.5 && cursor.lineWidth == 1.5 &&
+              guide.strokeColor == AppColor.accent.color.withAlphaComponent(0.9).cgColor &&
+              cursor.strokeColor == guide.strokeColor, "capture and loupe share the accent guide at \(scale)x")
+        for (x, u) in [(bounds.midX, 68), (bounds.minX, 4), (bounds.maxX, 132)] {
+            for (y, v) in [(bounds.midY, 68), (bounds.minY, 4), (bounds.maxY, 132)] {
+                aids.update(CGPoint(x: x, y: y), selection: .zero, adjusting: true, showHandles: false)
+                check(!glass.isHidden && cursor.position == CGPoint(x: u, y: v),
+                      "loupe follows the sampled pixel at edges and corners")
+            }
+        }
+        let stroke = cursor.path!.copy(strokingWithWidth: cursor.lineWidth, lineCap: .butt, lineJoin: .miter, miterLimit: 10)
+        check(!stroke.contains(.zero) && stroke.contains(CGPoint(x: 4, y: 2)) &&
+              [-120.0, 120.0].allSatisfy { stroke.contains(CGPoint(x: $0, y: 0)) && stroke.contains(CGPoint(x: 0, y: $0)) },
+              "loupe arms reach all sides and leave the target pixel clear")
+        aids.enabled = false
+        aids.update(.zero, selection: .zero, adjusting: true, showHandles: false)
+        check(glass.isHidden && guide.path == nil, "disabling guides hides the loupe too")
+    }
+}
+
+@MainActor
 func testCaptureUX() async {
     let bounds = CGRect(x:0,y:0,width:640,height:400)
     let g = rgbaContext(1280,800)!
@@ -289,6 +320,7 @@ func testCaptureUX() async {
     g.setFillColor(gray:1,alpha:1)
     g.fillEllipse(in:CGRect(x:182,y:126,width:48,height:48))
     let image = g.makeImage()!
+    testSelectionGuides(image)
     var trace = CurveTrace()
     let map = RegionMap(image)!
     let seed = CGPoint(x:150,y:150)

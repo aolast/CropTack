@@ -39,6 +39,10 @@ Keep the capture or pinned image in view. People should be able to see the selec
 | Scan bar | Height 36, buttons 28 | Detail viewport 22–112. Preserve the main row on expansion. |
 | Scrolling capture | Width 274, collapsed height 174 | Expand up to 520 within the usable screen. Button height 24. |
 
+### Capture guides
+
+When drawing or resizing a selection, use 1.5 pt dashed crosshairs and thirds in the accent color at 90% opacity. Black or white strokes in the gaps keep the guides visible against similar colors. In the 17 × 17 pixel magnifier, solid lines of the same color meet the target box on all four sides. Leave the pixel inside clear. Near screen edges, move the crosshairs with the sampled pixel. G toggles both aids for this capture without changing the selection, exported image or undo history.
+
 ### Canvas guides
 
 Use thin accent outlines for selected marks, a dashed marquee with a light fill for selection and thin alignment guides while moving. Short end ticks show equal spacing. Use 1 pt lines and a 3 pt snapping distance, converting through pin zoom into image coordinates. Hold Control to hide guides and suspend snapping. Keep guides out of exports and undo history.

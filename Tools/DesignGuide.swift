@@ -44,6 +44,7 @@ enum DesignGuide {
         typealias Color = DesignTokens.Color
         typealias Font = DesignTokens.Font
         let values: [String: Any] = [
+            "guideWidth": DesignTokens.CaptureGuide.width, "guideOpacity": DesignTokens.CaptureGuide.opacity,
             "target": Bar.target, "wideTarget": Bar.wideTarget, "pitch": Bar.pitch,
             "bar": Bar.height, "disk": Bar.disk, "optionRow": Bar.optionRow, "selectionGap": Bar.selectionGap,
             "valueWidth": Bar.valueWidth, "stepWidth": Bar.stepWidth, "optionHeight": Bar.optionHeight,

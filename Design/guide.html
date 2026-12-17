@@ -394,6 +394,10 @@ header .wrap{gap:clamp(18px,3vw,46px)}
     "参数区": "Tool options",
     "标注时追加 {0} pt。色板和图标一起等比适配窄屏，圆形保持正圆。": "Add {0} pt for annotation controls. Scale swatches and symbols together on narrow screens to keep circles round.",
     "选区提示": "Selection hints",
+    "像素放大镜": "Pixel magnifier",
+    "截图辅助线": "Capture guides",
+    "拖动选区时，{0} pt 虚线跟随指针。镜内同色实线指向当前像素，框内留空。按 G 临时切换两者。": "While dragging, {0} pt dashed lines follow the pointer. Matching solid lines in the magnifier point to the current pixel without covering it. Press G to toggle both aids for this capture.",
+    "在明暗背景上拖到屏幕四角，检查十字线是否对准坐标对应的像素。切换主题色，再按 G 隐藏和恢复辅助线与放大镜。": "Drag to each screen corner on light and dark backgrounds. Check that the crosshairs point to the pixel at the displayed coordinates. Change the accent, then press G to hide and restore the guides and magnifier.",
     "尺寸跟随选区，操作说明避开工具和已选内容。": "Dimensions follow the selection. Keep instructions clear of tools and selected content.",
     "尺寸": "Dimensions",
     "操作提示": "Hint",
@@ -827,6 +831,8 @@ header .wrap{gap:clamp(18px,3vw,46px)}
   "errorRow" : 19,
   "errorTime" : 4,
   "field" : 32,
+  "guideOpacity" : 0.90000000000000002,
+  "guideWidth" : 1.5,
   "headingFont" : 13,
   "hint" : 24,
   "hintFont" : 12,
@@ -890,7 +896,7 @@ header .wrap{gap:clamp(18px,3vw,46px)}
 const $=selector=>document.querySelector(selector);
 const root=document.documentElement, t=JSON.parse($('#tokens').textContent);
 for(const [key,value] of Object.entries(t)){
-  const raw=['hover','pressed','selected','linkHover','linkPressed','linkPreview','secondary','disabled'].includes(key);
+  const raw=['hover','pressed','selected','linkHover','linkPressed','linkPreview','secondary','disabled','guideOpacity'].includes(key);
   root.style.setProperty('--'+key,key==='scanColor'?'rgb('+value.join(',')+')':raw?value:value+(key.endsWith('Time')?'s':'px'));
 }
 // The handbook is self-contained, including labels for previews and assistive technology.
@@ -1033,7 +1039,7 @@ function componentsForLanguage(){return {
     [tr('画布操作'),tr('⇧ 单击多选，⌥ 拖动复制。移动时细线标记边缘或中心对齐，带短横的线段表示相等间距。按住 ⌃ 暂停吸附。')],
     [tr('工具翻页'),tr('两端箭头只移动工具区。分隔线位于空隙中，撤销、重做和输出区保持原位。')],
     [tr('参数区'),tr('标注时追加 {0} pt。色板和图标一起等比适配窄屏，圆形保持正圆。',t.optionRow)]]],
- hint:[tr('选区提示'),tr('尺寸跟随选区，操作说明避开工具和已选内容。'),'FloatingSurface',[tr('尺寸'),tr('操作提示')],
+ hint:[tr('选区提示'),tr('尺寸跟随选区，操作说明避开工具和已选内容。'),'FloatingSurface',[tr('尺寸'),tr('操作提示'),tr('像素放大镜')],
    [[tr('尺寸高度'),'dimension'],[tr('提示高度'),'hint'],[tr('尺寸边距'),'dimensionPad'],[tr('提示边距'),'hintPad']],
    [[tr('优先级'),tr('先保证选区、工具栏与尺寸标签可见。普通提示在空间不足时隐藏。')],[tr('文字'),tr('尺寸使用等宽数字，提示使用系统中等字重。短提示不抢键盘焦点。')]]],
  size:[tr('尺寸编辑'),tr('保留当前选区，直接调整宽高、单位与锁定状态。'),'SizeEditor',[tr('内联'),tr('固定尺寸')],
@@ -1112,11 +1118,31 @@ function toolbar(){
  ${['undo','redo','close','save','copy','pin'].map((key,i)=>cell(key,[tr('撤销'),tr('重做'),tr('取消'),tr('保存'),tr('复制'),tr('贴图')][i],{static:true,sep:i===0||i===2,off:i<2})).join('')}</div>
  ${variant===1||chosen==='pen'?`<div class="palette">${swatches.map((c,i)=>`<button class="dot ${c===accent?'on':''}" style="background:${c}" data-swatch="${c}" aria-label="${[tr('红色'),tr('橙色'),tr('黄色'),tr('绿色'),tr('蓝色'),tr('紫色'),tr('白色'),tr('黑色')][i]}" aria-pressed="${c===accent}"></button>`).join('')}<span class="lineSample">${icon('picker')} ${sample}</span></div>`:''}</div>`;
 }
+function magnifier(){
+ const arms='M0 68H64M72 68H136M68 0V64M68 72V136M64 64h8v8h-8Z';
+ return `<svg role="img" aria-label="${tr('像素放大镜')}" width="296" height="168" viewBox="0 0 296 168">
+  <defs><pattern id="pixels" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 8V0H8" fill="none" stroke="#808080" opacity=".45"/></pattern></defs>
+  <g fill="none" stroke-width="${t.guideWidth}">
+   <path d="M0 72H296M76 0V168" stroke="black" opacity=".6"/>
+   <path d="M0 72H296M76 0V168" stroke="var(--accent)" opacity="${t.guideOpacity}" stroke-dasharray="5 3"/>
+  </g>
+  <g transform="translate(152 0)">
+   <rect width="144" height="168" rx="14" fill="#191919" stroke="#ffffff80"/>
+   <g transform="translate(4 4)">
+    <rect width="136" height="136" rx="10" fill="#f3f5f6"/>
+    <path d="M0 96H32V80H56V72H80V56H104V40H136V112H0Z" fill="#94b5ab"/>
+    <rect width="136" height="136" fill="url(#pixels)"/>
+    <path d="${arms}" fill="none" stroke="black" opacity=".6" stroke-width="${t.guideWidth+1}"/>
+    <path d="${arms}" fill="none" stroke="var(--accent)" opacity="${t.guideOpacity}" stroke-width="${t.guideWidth}"/>
+   </g>
+   <text x="72" y="158" text-anchor="middle" fill="white" font-size="12" font-family="monospace">X 560　 Y 208</text>
+  </g></svg>`;
+}
 function preview(){
  const v=variant;
  switch(page){
  case 'toolbar':return toolbar();
- case 'hint':return v?`<div class="glass hint">${tr('方向键移动 1 像素 · 回车确认')}</div>`:cropFrame();
+ case 'hint':return v===2?magnifier():v?`<div class="glass hint">${tr('方向键移动 1 像素 · 回车确认')}</div>`:cropFrame();
  case 'size':return v?`<div class="glass panel" style="width:352px;height:193px;gap:14px;padding:17px">
  <b style="font-size:var(--titleFont);align-self:flex-start">${tr('固定尺寸')}</b><div class="line"><span class="field">${tr('像素　　点')}</span>${tr('☐ 锁定比例')}</div>
  <div class="line" style="font-size:var(--panelSizeFont)"><span class="field" style="flex:1">960</span>×<span class="field" style="flex:1">540</span></div>
@@ -1568,6 +1594,7 @@ function interaction(){
    <h3>${tr('写出操作结果')}</h3><p>${tr('涉及损失、范围或相似动作时，写清动词与对象。「丢弃更改」比「确定」更容易预判结果。')}</p></article>
  </div>
  ${rows([[tr('同一符号，不同场景'),tr('链条放在宽高之间表示约束两者。移到设置面板，写「锁定比例」。↗ 离开地址后，配上「打开链接」。')],
+ [tr('截图辅助线'),tr('拖动选区时，{0} pt 虚线跟随指针。镜内同色实线指向当前像素，框内留空。按 G 临时切换两者。',t.guideWidth)],
  [tr('窄屏与辅助功能'),tr('先去掉重复装饰，保留单位、风险和恢复动作。图文按钮只有一个焦点，纯图标提供可访问名称和提示，切换项还要读出状态。')]])}
  ${section(tr('标注手势'))+rows([
  [tr('线段与箭头'),tr('按住 ⇧ 画线段、箭头或多边形时，十字光标跟随吸附端点。')],
@@ -1721,6 +1748,7 @@ function checksForLanguage(){return [
  [tr('图标与文字'),tr('遮住提示，能否说出每个动作的对象和后果？检查纯图标的名称、切换状态、图文按钮的单一焦点和窄屏下的动作文字。')],
  [tr('图形参数栏'),tr('数字和单位整体居中。移入数值框时箭头替换单位，移出后恢复单位，数字保持原位。点编号色块可展开色板。分别调节笔刷和效果。用白色标记、四位数和 AA 检查对比度与留白。切换填充再恢复边框，确认线宽未变。')],
  [tr('手势与边界'),tr('用鼠标和触控板检查常规、⇧、横滑、移出、反向及惯性。到达边界或编辑数字时，确认贴图和邻项不变。')],
+ [tr('截图辅助线'),tr('在明暗背景上拖到屏幕四角，检查十字线是否对准坐标对应的像素。切换主题色，再按 G 隐藏和恢复辅助线与放大镜。')],
  [tr('画布与选中项'),tr('在截图和贴图中切换 ⇧、⌥，核对静止指针下的预览。检查多选移动、取消、撤销以及导出图片中没有辅助线。')],
  [tr('单位与撤销'),tr('核对原图 px、逻辑 pt 和百分点。用 2× 下的 243 px 验证单位往返。连续滚动后一次撤销，切换目标分开撤销。')],
  [tr('交互和键盘'),tr('验证悬停、按下、选中、禁用、错误恢复、焦点返回、Tab 顺序、回车和 Esc。')],

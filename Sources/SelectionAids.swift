@@ -3,11 +3,13 @@ import AppKit
 // Helpers draw above the frozen background. Snapshot pixels alone are exported.
 @MainActor
 final class SelectionAids {
+    private typealias Guide = DesignTokens.CaptureGuide
     private let contrast = CAShapeLayer()
     private let cross = CAShapeLayer()
     private let grips = CAShapeLayer()
     private let glass = CALayer()
     private let sample = CALayer()
+    private let cursorContrast = CAShapeLayer()
     private let cursor = CAShapeLayer()
     private let label = CATextLayer()
     private let scale: CGFloat
@@ -25,13 +27,11 @@ final class SelectionAids {
             layer.contentsScale = scale
         }
         cross.frame = bounds
-        cross.strokeColor = NSColor.white.withAlphaComponent(0.76).cgColor
-        cross.lineWidth = 1/scale
+        cross.lineWidth = Guide.width
         cross.lineDashPattern = [5,3]
-        // Alternate dark and light dashes without a display-sized shadow pass.
+        // Keep a contrasting stroke in the gaps without a display-sized shadow pass.
         contrast.frame = bounds
-        contrast.lineWidth = 1/scale
-        contrast.strokeColor = NSColor.black.withAlphaComponent(0.6).cgColor
+        contrast.lineWidth = Guide.width
         contrast.fillColor = nil
         cross.fillColor = nil
         grips.frame = bounds
@@ -40,7 +40,7 @@ final class SelectionAids {
         grips.lineWidth = 1.5
         glass.bounds = CGRect(x:0,y:0,width:144,height:168)
         glass.backgroundColor = NSColor(white:0.075, alpha:0.94).cgColor
-        glass.cornerRadius = 18
+        glass.cornerRadius = 14
         glass.cornerCurve = .continuous
         glass.borderColor = NSColor.white.withAlphaComponent(0.5).cgColor
         glass.borderWidth = 1
@@ -51,7 +51,8 @@ final class SelectionAids {
         sample.magnificationFilter = .nearest
         sample.minificationFilter = .nearest
         sample.masksToBounds = true
-        sample.cornerRadius = 14
+        // Leave the centers of the four corner pixels visible.
+        sample.cornerRadius = 10
         sample.cornerCurve = .continuous
         glass.addSublayer(sample)
         let grid = CAShapeLayer()
@@ -66,12 +67,27 @@ final class SelectionAids {
         }
         grid.path = lines
         sample.addSublayer(grid)
-        cursor.frame = sample.bounds
-        cursor.contentsScale = scale
-        cursor.fillColor = nil
-        cursor.strokeColor = NSColor.systemOrange.cgColor
-        cursor.lineWidth = 2
-        sample.addSublayer(cursor)
+        // Move a single fixed reticle with the sampled pixel. The sample clips
+        // its arms when the target moves off center at a screen edge.
+        let reach = sample.bounds.width
+        let reticle = CGMutablePath()
+        reticle.addRect(CGRect(x: -4, y: -4, width: 8, height: 8))
+        for end in [-reach, reach] {
+            let edge: CGFloat = end < 0 ? -4 : 4
+            reticle.move(to: CGPoint(x: edge, y: 0))
+            reticle.addLine(to: CGPoint(x: end, y: 0))
+            reticle.move(to: CGPoint(x: 0, y: edge))
+            reticle.addLine(to: CGPoint(x: 0, y: end))
+        }
+        for layer in [cursorContrast, cursor] {
+            layer.bounds = reticle.boundingBox
+            layer.contentsScale = scale
+            layer.fillColor = nil
+            layer.path = reticle
+            sample.addSublayer(layer)
+        }
+        cursorContrast.lineWidth = Guide.width + 1
+        cursor.lineWidth = Guide.width
         label.frame = CGRect(x:2,y:5,width:140,height:17)
         label.contentsScale = scale
         label.font = NSFont.monospacedSystemFont(ofSize:12, weight:.medium)
@@ -82,7 +98,14 @@ final class SelectionAids {
         glass.isHidden = true
     }
 
-    func refreshAccent() { grips.strokeColor = AppColor.accent.color.cgColor }
+    func refreshAccent() {
+        let accent = AppColor.accent.color
+        grips.strokeColor = accent.cgColor
+        cross.strokeColor = accent.withAlphaComponent(Guide.opacity).cgColor
+        cursor.strokeColor = cross.strokeColor
+        contrast.strokeColor = AppColor.contrastingText(on: accent).withAlphaComponent(0.6).cgColor
+        cursorContrast.strokeColor = contrast.strokeColor
+    }
 
     @MainActor func update(_ point: CGPoint?, selection: CGRect, adjusting: Bool, showHandles: Bool) {
         CATransaction.begin()
@@ -124,7 +147,9 @@ final class SelectionAids {
         if last != origin {
             let left = max(0,min(image.width-17,x-8)), top = max(0,min(image.height-17,y-8))
             sample.contents = image.cropping(to: CGRect(x:left,y:top,width:17,height:17))
-            cursor.path = CGPath(rect:CGRect(x:(x-left)*8,y:(16-y+top)*8,width:8,height:8), transform:nil)
+            let column = x - left, row = 16 - (y - top)
+            cursor.position = CGPoint(x: column * 8 + 4, y: row * 8 + 4)
+            cursorContrast.position = cursor.position
             label.string = L10n.pixelCoordinates(String(x),String(y))
             last = origin
         }
