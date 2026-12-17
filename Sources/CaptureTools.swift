@@ -17,34 +17,48 @@ enum CaptureAction: Int, CaseIterable {
 }
 
 final class CaptureButton: NSButton {
-    var primary = false
-    var highlightedTool = false { didSet { updateFill() } }
+    let primary: Bool
+    var highlightedTool = false { didSet { if oldValue != highlightedTool { updateFill() } } }
     private var hovering = false
+    var highlightFrame: CGRect {
+        let side = min(26, bounds.width, bounds.height)
+        return CGRect(x: bounds.midX - side/2, y: bounds.midY - side/2, width: side, height: side)
+    }
     @objc private func updateFill() {
-        let color: NSColor =
-            primary
-            ? AppColor.accent.color
-            : highlightedTool
-                ? AppColor.accent.color.withAlphaComponent(0.52) : NSColor.white.withAlphaComponent(hovering ? 0.18 : 0)
-        if primary { contentTintColor = AppColor.accent.foreground }
-        layer?.backgroundColor = color.cgColor
-        layer?.borderWidth = hovering && isEnabled ? 1 : 0
-        layer?.borderColor = NSColor.white.withAlphaComponent(0.4).cgColor
+        contentTintColor = primary ? AppColor.accent.foreground : .labelColor
+        needsDisplay = true
     }
 
-    init(_ symbol: String, _ label: String, primary: Bool = false) {
-        super.init(frame: CGRect(x: 0, y: 0, width: 28, height: 29))
+    override func draw(_ dirtyRect: NSRect) {
+        // Keep the larger, rectangular hit target independent of the visible disk.
+        let disk = NSBezierPath(ovalIn: highlightFrame)
+        if primary || highlightedTool {
+            let accent = AppColor.accent.color
+            (primary ? accent : accent.withAlphaComponent(0.32)).setFill()
+            disk.fill()
+        }
+        if isEnabled && (hovering || isHighlighted) {
+            (contentTintColor ?? .labelColor).withAlphaComponent(isHighlighted ? 0.20 : 0.10).setFill()
+            disk.fill()
+        }
+        super.draw(dirtyRect)
+    }
+
+    convenience init(_ symbol: String, _ label: String, primary: Bool = false, pointSize: CGFloat = 14) {
+        self.init(image: FloatingSymbol.image(symbol, size: pointSize), label, primary: primary)
+    }
+
+    init(image: NSImage?, _ label: String, primary: Bool = false) {
         self.primary = primary
+        super.init(frame: CGRect(x: 0, y: 0, width: 28, height: 28))
         isBordered = false
         wantsLayer = true
-        layer?.cornerRadius = 7
-        layer?.cornerCurve = .continuous
-        image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
-        symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
+        clipsToBounds = true
+        self.image = image
         title = ""
         // AppKit resets the image position when the title changes.
         imagePosition = .imageOnly
-        contentTintColor = .white
+        contentTintColor = .labelColor
         toolTip = label
         setAccessibilityLabel(label)
         AppColor.accent.observe(self, #selector(updateFill))
@@ -55,12 +69,16 @@ final class CaptureButton: NSButton {
                 owner: self, userInfo: nil))
     }
     required init?(coder: NSCoder) { fatalError() }
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateFill()
+    }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseEntered(with event: NSEvent) { hovering = true; updateFill() }
     override func mouseExited(with event: NSEvent) { hovering = false; updateFill() }
 }
 
-final class CaptureTools: NSVisualEffectView {
+final class CaptureTools: FloatingSurface {
     var choose: ((CaptureAction) -> Void)?
     var drawTool: ((Tool) -> Void)?
     var frameStyle: ((ImageFrame) -> Void)?
@@ -70,22 +88,20 @@ final class CaptureTools: NSVisualEffectView {
     private let frameButton = CaptureButton("macwindow", L10n.frameMenu)
     private let deleteButton = CaptureButton("trash", L10n.deleteMark)
     private let custom = NSColorWell()
-    private var edits = [CaptureButton]()
     private let value = NSTextField(labelWithString: "")
     private let forPin: Bool
-    private static let buttonSize: CGFloat = 31
-    private static let rowInset: CGFloat = 8
-    private static let optionsHeight: CGFloat = 36
+    private static let buttonSize: CGFloat = 30
+    private static let rowInset: CGFloat = 3
+    private static let optionsHeight: CGFloat = 29
     private static let rowHeight = buttonSize + 2 * rowInset
     static let pinClearance = rowHeight + optionsHeight + 19
 
     // One clipped row. Scrolling only changes the viewport origin, never the
     // palette, output buttons, canvas, or the pin's own scroll position.
     private let viewport = NSView()
-    private let previous = CaptureButton("chevron.left", L10n.previousTools)
-    private let next = CaptureButton("chevron.right", L10n.nextTools)
+    private let previous = CaptureButton("chevron.left", L10n.previousTools, pointSize: 11)
+    private let next = CaptureButton("chevron.right", L10n.nextTools, pointSize: 11)
     private let buttonGap: CGFloat = 4
-    private let separatorWidth: CGFloat = 12
     private var pitch: CGFloat { Self.buttonSize + buttonGap }
     private var contentWidth: CGFloat = 0
     private var selectedTool: Tool?
@@ -93,7 +109,7 @@ final class CaptureTools: NSVisualEffectView {
     private var settle: Task<Void, Never>?
 
     private var drawing = [CaptureButton]()
-    private var actions = [CaptureButton]()
+    private var fixedGroups = [(separator: NSBox, buttons: [CaptureButton])]()
     private let undo = CaptureButton("arrow.uturn.backward", L10n.undo)
     private let redo = CaptureButton("arrow.uturn.forward", L10n.redo)
     private let palette = NSView()
@@ -109,34 +125,23 @@ final class CaptureTools: NSVisualEffectView {
     private var fontControls: FontControls?
     private var propertyButton: NSButton?
     private var numberButton: NSButton?
+    private var paletteAxis: CGFloat = 0
     private var paletteWidth: CGFloat = 353
     private var optionsX: CGFloat { sampleButton.frame.maxX + 8 }
     private var wheel = ParameterWheel()
     private let colors: [NSColor] = [
         .systemRed, .systemOrange, .systemYellow, .systemGreen, .systemBlue, .systemPurple, .white, .black,
     ]
-    private let separators = (0..<2).map { _ in NSBox() }
 
     // A pin commits to the existing image. A capture creates a new pin or copies.
     init(defaultAction: CaptureAction? = nil) {
         forPin = defaultAction == nil
-        super.init(frame: .zero)
-        material = .hudWindow
-        blendingMode = defaultAction == nil ? .behindWindow : .withinWindow
-        state = .active
-        appearance = NSAppearance(named: .darkAqua)
-        wantsLayer = true
-        layer?.cornerRadius = 13
-        layer?.cornerCurve = .continuous
-        layer?.masksToBounds = true
-        layer?.borderWidth = 1
-        layer?.borderColor = NSColor.white.withAlphaComponent(0.20).cgColor
+        super.init(radius: 18, withinWindow: defaultAction != nil)
         viewport.wantsLayer = true
         viewport.clipsToBounds = true
         addSubview(viewport)
         for b in [previous, next] {
-            b.setFrameSize(CGSize(width: 24, height: Self.buttonSize))
-            b.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
+            b.setFrameSize(CGSize(width: Self.buttonSize, height: Self.buttonSize))
             b.target = self
             b.action = #selector(page(_:))
             addSubview(b)
@@ -149,10 +154,11 @@ final class CaptureTools: NSVisualEffectView {
             drawing.append(b)
         }
         for b in [undo, redo] {
+            b.setFrameSize(CGSize(width: Self.buttonSize, height: Self.buttonSize))
             b.action = #selector(historyPressed(_:))
             b.isEnabled = false
         }
-        edits = [undo, redo, deleteButton, frameButton]
+        var edits = [deleteButton, frameButton]
         deleteButton.action = #selector(removeMark)
         frameButton.action = #selector(frameMenu)
         if defaultAction == nil {
@@ -168,33 +174,36 @@ final class CaptureTools: NSVisualEffectView {
         for b in drawing + edits {
             b.target = self
             b.frame = CGRect(x: contentWidth + buttonGap / 2, y: 0, width: Self.buttonSize, height: Self.buttonSize)
-            b.symbolConfiguration = .init(pointSize: 15, weight: .medium)
             viewport.addSubview(b)
             contentWidth += pitch
         }
-        let commands: [CaptureAction] = defaultAction == nil
-            ? [.cancel, .save, .copy] : [.cancel, .scan, .save, .copy, .pin]
+        let commands: [CaptureAction] = forPin ? [.cancel, .save, .copy] : [.cancel, .scan, .save, .copy, .pin]
+        var actions = [CaptureButton]()
         for action in commands {
             let (title, symbol) = action.presentation
             let b = CaptureButton(symbol, title, primary: action == defaultAction)
-            let width = action == .copy || action == .pin ? 36 : Self.buttonSize
+            let width = action == .copy || action == .pin ? 32 : Self.buttonSize
             b.setFrameSize(CGSize(width: width, height: Self.buttonSize))
             b.tag = action.rawValue
-            b.target = self
             b.action = #selector(press(_:))
             actions.append(b)
-            addSubview(b)
         }
         if defaultAction == nil {
             let b = CaptureButton("checkmark", L10n.done, primary: true)
-            b.setFrameSize(CGSize(width: 36, height: Self.buttonSize))
-            b.target = self
+            b.setFrameSize(CGSize(width: 32, height: Self.buttonSize))
             b.action = #selector(done)
             actions.append(b)
-            addSubview(b)
         }
-        for button in actions { button.symbolConfiguration = .init(pointSize: 15, weight: .medium) }
-        for line in separators { line.boxType = .separator; addSubview(line) }
+        for group in [[undo, redo], actions] {
+            let line = NSBox()
+            line.boxType = .separator
+            fixedGroups.append((line, group))
+            addSubview(line)
+            for button in group {
+                button.target = self
+                addSubview(button)
+            }
+        }
         palette.isHidden = true
         value.font = .monospacedSystemFont(ofSize: 13, weight: .medium)
         value.alignment = .center
@@ -204,13 +213,13 @@ final class CaptureTools: NSVisualEffectView {
     required init?(coder: NSCoder) { fatalError() }
     private func buildPalette() {
         custom.colorWellStyle = .minimal
-        custom.frame = CGRect(x: 202, y: 1, width: 24, height: 24)
+        custom.frame = CGRect(x: 189, y: 2, width: 22, height: 22)
         custom.toolTip = L10n.color
         custom.setAccessibilityLabel(L10n.color)
         custom.target = self
         custom.action = #selector(customColor)
         palette.addSubview(custom)
-        sampleButton.frame = CGRect(x: custom.frame.maxX + 4, y: 0, width: 28, height: 26)
+        sampleButton.frame = CGRect(x: custom.frame.maxX + 3, y: 0, width: 26, height: 26)
         sampleButton.target = self
         sampleButton.action = #selector(sampleColor)
         palette.addSubview(sampleButton)
@@ -220,12 +229,12 @@ final class CaptureTools: NSVisualEffectView {
             b.title = ""
             b.isBordered = false
             b.wantsLayer = true
-            b.layer?.cornerRadius = 9
+            b.layer?.cornerRadius = 8
             b.layer?.borderWidth = 1
             b.target = self
             b.action = #selector(stylePressed(_:))
             b.tag = i
-            b.frame = CGRect(x: i * 25, y: 4, width: 18, height: 18)
+            b.frame = CGRect(x: i * 24, y: 5, width: 16, height: 16)
             b.layer?.backgroundColor = color.cgColor
             b.toolTip = color.accessibilityName
             swatches.append(b)
@@ -244,17 +253,21 @@ final class CaptureTools: NSVisualEffectView {
             palette.addSubview(button)
         }
         paint.controlSize = .small
-        paint.frame = CGRect(x: optionsX + 68, y: 1, width: 104, height: 24)
+        paint.frame = CGRect(x: optionsX + 32 * CGFloat(shapeButtons.count) + 4, y: 1, width: 104, height: 24)
         paint.setAccessibilityLabel(L10n.shapeTool)
         palette.addSubview(paint)
     }
 
     private func layoutPalette() {
         let width = paletteWidth
-        let visible = min(width, bounds.width - 12)
-        let target = CGRect(x: floor((bounds.width - visible) / 2), y: palette.frame.minY, width: visible, height: 26)
+        // Never squeeze a circular swatch or highlight into an ellipse.
+        let visible = min(width, bounds.width - 18)
+        let height = 26 * visible / width
+        let target = CGRect(x: (bounds.width - visible) / 2, y: paletteAxis - height / 2,
+                            width: visible, height: height)
         if palette.frame != target { palette.frame = target }
-        if palette.bounds.width != width { palette.bounds.size.width = width }
+        let size = CGSize(width: width, height: 26)
+        if palette.bounds.size != size { palette.bounds.size = size }
     }
 
     private var showsOptions: Bool { !palette.isHidden || !value.isHidden }
@@ -421,7 +434,7 @@ final class CaptureTools: NSVisualEffectView {
     }
 
     private func ring(_ b: NSButton, _ selected: Bool) {
-        b.layer?.borderColor = NSColor.white.withAlphaComponent(selected ? 1 : 0.22).cgColor
+        b.layer?.borderColor = NSColor.labelColor.withAlphaComponent(selected ? 1 : 0.22).cgColor
         b.layer?.borderWidth = selected ? 2 : 1
         b.setAccessibilityValue(selected)
     }
@@ -613,37 +626,40 @@ final class CaptureTools: NSVisualEffectView {
 
     @discardableResult
     func place(near r: CGRect, within area: CGRect) -> CGRect {
-        let actionWidth = actions.reduce(CGFloat(0)) { $0 + $1.frame.width + buttonGap } - buttonGap
-        let fixedWidth = 2 * Self.rowInset + previous.frame.width + next.frame.width
-            + actionWidth + CGFloat(separators.count) * separatorWidth
-        let slots = max(1, min(forPin ? 11 : 9, floor((area.width - 10 - fixedWidth) / pitch)))
-        let rowWidth = fixedWidth + slots * pitch
+        // Give arrows, tools, history and output actions one common grid.
+        // Separators occupy the gap halfway between two centers.
+        let fixedCount = fixedGroups.reduce(2) { $0 + $1.buttons.count }
+        let inset = (Self.rowHeight - pitch) / 2
+        let capacity = Int(floor((area.width - 10 - 2 * inset) / pitch))
+        let slots = CGFloat(max(1, min(9, capacity - fixedCount)))
+        let rowWidth = 2 * inset + (CGFloat(fixedCount) + slots) * pitch
         let extra: CGFloat = showsOptions ? Self.optionsHeight : 0
         let height = Self.rowHeight + extra
         let below = r.minY - area.minY >= height + 10 || (area.maxY - r.maxY < height + 10 && r.minY - area.minY >= area.maxY - r.maxY)
-        let preferredX = forPin && r.width < rowWidth ? floor(r.midX - rowWidth / 2) : r.maxX - rowWidth
+        let preferredX = (r.midX - rowWidth / 2).rounded()
         let x = max(area.minX + 5, min(preferredX, area.maxX - rowWidth - 5))
         let y = below ? r.minY - height - 9 : r.maxY + 9
         let target = CGRect(x: x, y: max(area.minY + 5, min(y, area.maxY - height - 5)), width: rowWidth, height: height)
         frame = forPin ? CGRect(origin: .zero, size: target.size) : target
         let base = Self.rowInset + (below ? extra : 0)
-        previous.setFrameOrigin(CGPoint(x: Self.rowInset, y: base))
-        viewport.frame = CGRect(x: previous.frame.maxX, y: base, width: slots * pitch, height: Self.buttonSize)
+        var left = inset
+        func placeButton(_ button: NSButton) {
+            button.setFrameOrigin(CGPoint(x: left + (pitch - button.frame.width) / 2, y: base))
+            left += pitch
+        }
+        placeButton(previous)
+        viewport.frame = CGRect(x: left, y: base, width: slots * pitch, height: Self.buttonSize)
         scrollTools(to: viewport.bounds.minX)
         revealSelection()
-        next.setFrameOrigin(CGPoint(x: viewport.frame.maxX, y: base))
-        var left = next.frame.maxX
-        for (i, group) in [actions.dropLast(2), actions.suffix(2)].enumerated() {
-            separators[i].frame = CGRect(x: left + (separatorWidth - buttonGap) / 2 - 1, y: base + 5, width: 2, height: 21)
-            left += separatorWidth
-            for b in group {
-                b.setFrameOrigin(CGPoint(x: left, y: base))
-                left += b.frame.width + buttonGap
-            }
+        left += viewport.frame.width
+        placeButton(next)
+        for (line, group) in fixedGroups {
+            line.frame = CGRect(x: left - 1, y: base + 7, width: 2, height: 16)
+            for b in group { placeButton(b) }
         }
-        palette.frame.origin.y = below ? Self.rowInset : height - Self.rowInset - 26
+        paletteAxis = below ? Self.rowInset + 13 : height - Self.rowInset - 13
         layoutPalette()
-        value.frame = palette.frame.insetBy(dx: 0, dy: 4)
+        value.frame = CGRect(x: 0, y: paletteAxis - 9, width: rowWidth, height: 18)
         isHidden = false
         return target
     }

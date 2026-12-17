@@ -7,9 +7,8 @@ private final class OpenLinkButton: NSButton {
         super.init(frame: .zero)
         isBordered = false
         title = ""
-        image = NSImage(systemSymbolName: "arrow.up.right", accessibilityDescription: nil)
+        image = FloatingSymbol.image("arrow.up.right", weight: .semibold)
         imagePosition = .imageOnly
-        symbolConfiguration = .init(pointSize: 14, weight: .semibold)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited],
                                        owner: self, userInfo: nil))
     }
@@ -21,7 +20,7 @@ private final class OpenLinkButton: NSButton {
 
     override func draw(_ dirtyRect: NSRect) {
         if isEnabled {
-            let background = NSBezierPath(roundedRect: bounds, xRadius: 7, yRadius: 7)
+            let background = NSBezierPath(ovalIn: bounds)
             AppColor.accent.color.setFill()
             background.fill()
             if hovering || isHighlighted {
@@ -36,7 +35,9 @@ private final class OpenLinkButton: NSButton {
 // Hover is passive. A click on the recognized link pins the editor so the
 // pointer can cross other links and the gap between the two windows.
 final class LinkStrip: NSPanel, NSTextFieldDelegate {
-    private static let addressFont = NSFont.systemFont(ofSize: 13)
+    private static let addressFont = NSFont.systemFont(ofSize: 12.5)
+    private let icon = NSImageView()
+    private let invalid = NSTextField(labelWithString: "")
     private let destination = NSTextField()
     private let action = OpenLinkButton()
     private let focus = CAShapeLayer()
@@ -55,22 +56,17 @@ final class LinkStrip: NSPanel, NSTextFieldDelegate {
         isOpaque = false
         hasShadow = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        appearance = NSAppearance(named: .darkAqua)
-
-        let surface = contentView!
-        surface.wantsLayer = true
-        surface.layer?.cornerRadius = 11
-        surface.layer?.backgroundColor = NSColor(white: 0.10, alpha: 0.97).cgColor
-        let icon = NSImageView(frame: CGRect(x: 11, y: 11, width: 16, height: 16))
-        icon.image = NSImage(systemSymbolName: "link", accessibilityDescription: nil)
-        icon.contentTintColor = .white
+        let surface = FloatingSurface(radius: 17)
+        contentView = surface
+        icon.image = FloatingSymbol.image("link", size: 13)
+        icon.contentTintColor = .secondaryLabelColor
         surface.addSubview(icon)
 
         destination.isBordered = false
         destination.drawsBackground = false
         destination.focusRingType = .none
         destination.font = Self.addressFont
-        destination.textColor = .white
+        destination.textColor = .labelColor
         destination.usesSingleLineMode = true
         destination.delegate = self
         surface.addSubview(destination)
@@ -133,10 +129,13 @@ final class LinkStrip: NSPanel, NSTextFieldDelegate {
     private func layoutBar(on pin: Pin) {
         let space = (pin.screen?.visibleFrame ?? pin.frame).insetBy(dx: 5, dy: 5)
         let textWidth = ceil((addressText as NSString).size(withAttributes: [.font: Self.addressFont]).width)
-        let fieldStart: CGFloat = 33
-        let fieldEndInset: CGFloat = 38
-        let width = min(space.width, 480, max(160, fieldStart + textWidth + 6 + fieldEndInset))
-        let height: CGFloat = 38
+        let fieldStart: CGFloat = 32
+        let fieldEndInset = fieldStart
+        let errorWidth = invalid.superview == nil ? 0 : ceil(invalid.fittingSize.width) + 28
+        let width = min(space.width, 480, max(160, errorWidth, fieldStart + textWidth + 6 + fieldEndInset))
+        let extra: CGFloat = errorWidth > 0 ? 19 : 0
+        let rowHeight: CGFloat = 34
+        let height = rowHeight + extra
         let x = min(space.maxX - width, max(space.minX, anchor.midX - width / 2))
         let below = anchor.minY - height - 8
         let above = anchor.maxY + 8
@@ -150,8 +149,13 @@ final class LinkStrip: NSPanel, NSTextFieldDelegate {
         let target = CGRect(x: round(x), y: round(y), width: width, height: height)
         guard frame != target else { return }
         setFrame(target, display: false)
-        destination.frame = CGRect(x: fieldStart, y: 10, width: max(0, width - fieldStart - fieldEndInset), height: 18)
-        action.frame = CGRect(x: width - 33, y: 5, width: 28, height: 28)
+        invalid.frame = CGRect(x: 14, y: 6, width: width - 28, height: 16)
+        let axis = extra + rowHeight / 2
+        icon.frame = CGRect(x: 7, y: axis - 10, width: 20, height: 20)
+        let lineHeight = ceil(destination.fittingSize.height / 2) * 2
+        destination.frame = CGRect(x: fieldStart, y: axis - lineHeight / 2,
+                                   width: max(0, width - fieldStart - fieldEndInset), height: lineHeight)
+        action.frame = CGRect(x: width - 30, y: axis - 13, width: 26, height: 26)
     }
 
     private var addressText: String {
@@ -165,9 +169,18 @@ final class LinkStrip: NSPanel, NSTextFieldDelegate {
     private func updateAction() {
         let valid = !selected || address != nil
         action.isEnabled = selected && valid
-        action.contentTintColor = action.isEnabled ? AppColor.accent.foreground : .white
+        action.contentTintColor = action.isEnabled ? AppColor.accent.foreground : .secondaryLabelColor
         action.toolTip = valid ? L10n.openWebsite : L10n.invalidLink
-        destination.textColor = valid ? .white : .systemRed
+        destination.textColor = valid ? .labelColor : .systemRed
+        if valid {
+            invalid.removeFromSuperview()
+        } else if invalid.superview == nil {
+            invalid.stringValue = L10n.invalidLink
+            invalid.font = .systemFont(ofSize: 11.5, weight: .medium)
+            invalid.textColor = .systemRed
+            invalid.alignment = .center
+            contentView?.addSubview(invalid)
+        }
     }
 
     func controlTextDidChange(_ obj: Notification) {

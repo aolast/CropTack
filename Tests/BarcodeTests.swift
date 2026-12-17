@@ -120,8 +120,12 @@ func testBarcodes(_ ordinary: CGImage) async throws {
         strip.contentView?.subviews.compactMap { $0 as? NSButton }.first { $0.toolTip == title }
     }
     check(button(L10n.openWebsite) != nil, "link offers opening")
+    let collapsedHeight = strip.frame.height
+    check(collapsedHeight == 36, "compact action strip")
     button(L10n.showCode)?.performClick(nil)
-    check(strip.frame.height > 100, "expand in place")
+    let details = strip.contentView?.subviews.compactMap { $0 as? NSScrollView }.first
+    check(strip.frame.height > collapsedHeight && strip.frame.height < 100 &&
+          (details?.documentView as? NSTextView)?.string == link, "short code expands to its selectable text")
     await inspect(strip, "lens-detail")
     button(L10n.hideCode)?.performClick(nil)
     let box = auto.box(0)
@@ -144,6 +148,22 @@ func testBarcodes(_ ordinary: CGImage) async throws {
     _ = pin.performKeyEquivalent(with: key("b", 11))
     pin.sendEvent(key("", 53, []))
     check(pin.lens == nil && pin.isVisible, "escape cancels in flight without closing pin")
+    let recovery = ScanLens(host: pin.picture, area: pin.picture.bounds, automatic: false, board: board)
+    var attempts = 0
+    recovery.start {
+        attempts += 1
+        if attempts == 1 { throw WindowSource.Failure.changed }
+        return mix
+    }
+    _ = try await results("failed scan", recovery, 0)
+    let recoveryBar = pin.childWindows?.compactMap { $0 as? ScanStrip }.first
+    let retry = recoveryBar?.contentView?.subviews.compactMap { $0 as? NSButton }.first { $0.toolTip == L10n.retry }
+    check(retry != nil, "manual scan failure offers retry")
+    retry?.performClick(nil)
+    recovery.retry()
+    _ = try await results("retry scan", recovery, 2)
+    check(attempts == 2 && recovery.selected != nil, "retry once without replacing the lens")
+    recovery.dismiss()
     let frame = CGRect(x: 110, y: 120, width: 380, height: 320)
     let panel = KeyPanel(frame)
     defer { panel.close() }

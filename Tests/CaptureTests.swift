@@ -61,7 +61,19 @@ extension CaptureTools {
         let first = testButton(L10n.selectTool), last = testButton(pin ? L10n.fit : L10n.frameMenu)
         let previous = testButton(L10n.previousTools), next = testButton(L10n.nextTools)
         let output = testButton(pin ? L10n.done : L10n.pinResult)
-        let anchor = output.frame
+        let history = [testButton(L10n.undo), testButton(L10n.redo)]
+        let actions = [testButton(L10n.cancel), testButton(L10n.save), testButton(L10n.copyResult), output]
+        let fixed = history + actions
+        let anchors = fixed.map(\.frame)
+        let lines = subviews.compactMap { $0 as? NSBox }.sorted { $0.frame.minX < $1.frame.minX }
+        check(lines.count == 2 && next.frame.maxX < lines[0].frame.minX && lines[0].frame.maxX < history[0].frame.minX
+              && history[1].frame.maxX < lines[1].frame.minX && lines[1].frame.maxX < actions[0].frame.minX,
+              "history has its own section before the output actions")
+        check(zip(actions, actions.dropFirst()).allSatisfy { $0.frame.maxX < $1.frame.minX }, "output action order")
+        check(history.allSatisfy { !$0.isEnabled }, "history is disabled before editing")
+        func fixedVisible() -> Bool {
+            fixed.allSatisfy { $0.superview === self && !$0.isHidden && bounds.contains($0.frame) }
+        }
         let clip = first.superview!
         func visible(_ b: NSButton) -> Bool {
             let center = b.convert(CGPoint(x: b.bounds.midX, y: b.bounds.midY), to: superview)
@@ -73,6 +85,19 @@ extension CaptureTools {
             target.scrollWheel(with: NSEvent(cgEvent: cg)!)
         }
         let step = testButton(L10n.shapeTool).frame.minX - first.frame.minX
+        func checkGrid() {
+            let icons = (subviews + clip.subviews).compactMap { $0 as? CaptureButton }.filter {
+                $0.superview !== clip || clip.bounds.contains($0.frame)
+            }
+            let disks = icons.map { $0.convert($0.highlightFrame, to: self) }.sorted { $0.minX < $1.minX }
+            check(disks.count >= 9 && disks.allSatisfy {
+                $0.width == 26 && $0.height == 26 && $0.midY == previous.frame.midY
+            }, "one axis and round highlights throughout the toolbar")
+            check(disks.first!.minX == bounds.maxX - disks.last!.maxX && zip(disks, disks.dropFirst()).allSatisfy {
+                $1.midX - $0.midX == step
+            }, "uniform pitch through arrows, separators and output actions")
+        }
+        checkGrid()
         check(first.frame.width >= 30 && step - first.frame.width >= 4, "room between tool targets")
         check(frame.width <= 620 && !previous.isEnabled && next.isEnabled, "toolbar starts on first page")
         check(visible(first) && !visible(last), "first tool hit test")
@@ -84,16 +109,18 @@ extension CaptureTools {
         check(visible(first) && !previous.isEnabled, "clamp left")
         next.performClick(nil)
         check(visible(last) && !visible(first) && !next.isEnabled, "last tool reachable on second page")
+        checkGrid()
         wheel(last, 0, -1, precise: false)
-        check(visible(last) && output.frame == anchor, "clamp right and keep output stationary")
+        check(visible(last) && fixedVisible() && fixed.map(\.frame) == anchors, "keep history and output stationary")
         previous.performClick(nil)
         check(visible(first) && !previous.isEnabled, "previous page reaches start")
         let original = frame
         let narrow = CGRect(x: 0, y: 0, width: 360, height: 300)
         let small = place(near: CGRect(x: 10, y: 150, width: 170, height: 40), within: narrow)
         check(narrow.contains(small) && visible(first), "toolbar fits narrow display")
+        checkGrid()
         wheel(first, -5000, 0, precise: true)
-        check(visible(last) && bounds.contains(output.frame), "last page on narrow display")
+        check(visible(last) && fixedVisible(), "last page on narrow display")
         place(near: CGRect(x: original.minX, y: original.maxY + 9, width: original.width, height: 1),
               within: original.insetBy(dx: -20, dy: -20))
         check(visible(last) && !next.isEnabled, "clamp offset after widening")

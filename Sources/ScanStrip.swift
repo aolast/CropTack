@@ -9,7 +9,7 @@ private final class ScanButtonCell: NSButtonCell {
 
 final class ScanStrip: NSPanel {
     private weak var lens: ScanLens?
-    private let surface = NSView()
+    private let surface = FloatingSurface(radius: 18)
     private var expanded = false
     private var text: NSTextView?
     override var canBecomeKey: Bool { expanded }
@@ -28,20 +28,15 @@ final class ScanStrip: NSPanel {
         hidesOnDeactivate = false
         hasShadow = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        surface.wantsLayer = true
-        surface.layer?.cornerRadius = 21
-        surface.layer?.backgroundColor = NSColor(white: 0.085, alpha: 0.96).cgColor
-        surface.layer?.borderColor = NSColor.white.withAlphaComponent(0.18).cgColor
-        surface.layer?.borderWidth = 1
         contentView = surface
     }
 
     func configure(status: String) {
         guard let lens else { return }
-        surface.subviews.forEach { $0.removeFromSuperview() }
+        surface.controls.forEach { $0.removeFromSuperview() }
         surface.toolTip = nil
         text = nil
-        var x: CGFloat = 5
+        var x: CGFloat = 4
         func button(_ symbol: String, _ label: String, _ action: Selector, title: String = "", primary: Bool = false) {
             let b = NSButton()
             b.cell = ScanButtonCell(textCell: title)
@@ -49,21 +44,21 @@ final class ScanStrip: NSPanel {
             b.action = action
             b.setButtonType(.momentaryChange)
             b.isBordered = false
-            b.font = .systemFont(ofSize: 13, weight: .semibold)
+            b.font = .systemFont(ofSize: 12.5, weight: .semibold)
             b.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             b.imagePosition = title.isEmpty ? .imageOnly : .imageLeft
             b.symbolConfiguration = .init(pointSize: 13, weight: .semibold)
-            b.contentTintColor = primary ? .black : .white
+            b.contentTintColor = primary ? .black : .labelColor
             b.lineBreakMode = .byTruncatingTail
             b.toolTip = label
             b.setAccessibilityLabel(label)
-            let width: CGFloat = title.isEmpty ? 32 : min(primary ? 232 : 315, b.fittingSize.width + 28)
+            let width: CGFloat = title.isEmpty ? 28 : min(primary ? 232 : 315, b.fittingSize.width + 28)
             if primary {
                 b.wantsLayer = true
-                b.layer?.cornerRadius = 16
+                b.layer?.cornerRadius = 14
                 b.layer?.backgroundColor = ScanLens.accent.cgColor
             }
-            b.frame = CGRect(x: x, y: 5, width: width, height: 32)
+            b.frame = CGRect(x: x, y: 4, width: width, height: 28)
             x += width + 2
             surface.addSubview(b)
         }
@@ -83,30 +78,45 @@ final class ScanStrip: NSPanel {
                 button("square.on.square", L10n.copyCodes, #selector(copyEveryCode))
             }
         } else {
-            button("viewfinder", status, #selector(dismissLens), title: status)
+            let message = NSTextField(labelWithString: status)
+            message.font = .systemFont(ofSize: 12.5, weight: .medium)
+            message.sizeToFit()
+            message.setFrameOrigin(CGPoint(x: 13, y: floor((36 - message.frame.height) / 2)))
+            surface.addSubview(message)
+            x = message.frame.maxX + 8
+            if !lens.isScanning {
+                button("arrow.clockwise", L10n.retry, #selector(retry), title: L10n.retry, primary: true)
+            }
             surface.toolTip = L10n.scanHint
         }
         button("xmark", L10n.close, #selector(dismissLens))
-        let width = max(expanded ? 320 : 0, x + 3)
-        for button in surface.subviews { button.frame.origin.x += (width - x - 3) / 2 }
-        setContentSize(NSSize(width: width, height: expanded ? 149 : 42))
+        let width = max(expanded ? 300 : 0, x + 2)
+        for control in surface.controls { control.frame.origin.x += floor((width - x - 2) / 2) }
+        var height: CGFloat = 36
         if expanded, let code = lens.selected {
             let scroll = NSTextView.scrollableTextView()
-            scroll.frame = CGRect(x: 12, y: 46, width: width - 24, height: 91)
+            let font = NSFont.systemFont(ofSize: 13)
+            let bounds = (code.value as NSString).boundingRect(
+                with: CGSize(width: width - 40, height: 112), options: .usesLineFragmentOrigin,
+                attributes: [.font: font])
+            let body = min(112, max(22, ceil(bounds.height) + 4))
+            scroll.frame = CGRect(x: 12, y: 42, width: width - 24, height: body)
+            height = scroll.frame.maxY + 10
             scroll.drawsBackground = false
             scroll.autohidesScrollers = true
             let field = scroll.documentView as! NSTextView
             field.drawsBackground = false
-            field.textColor = .white
+            field.textColor = .labelColor
             field.isEditable = false
             field.isSelectable = true
             field.isRichText = false
-            field.font = .systemFont(ofSize: 14)
+            field.font = font
             field.string = code.value
             field.setAccessibilityLabel(code.kind)
             text = field
             surface.addSubview(scroll)
         }
+        setContentSize(NSSize(width: width, height: height))
         invalidateShadow()
     }
 
@@ -136,6 +146,7 @@ final class ScanStrip: NSPanel {
         return lens?.handle(event) == true || super.performKeyEquivalent(with: event)
     }
     override func cancelOperation(_ sender: Any?) { lens?.dismiss() }
+    @objc private func retry() { lens?.retry() }
     @objc private func nextCode() { lens?.step(1) }
     @objc private func primary() {
         if lens?.selected?.website != nil { lens?.open() } else { lens?.copy() }

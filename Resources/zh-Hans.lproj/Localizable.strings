@@ -102,6 +102,7 @@
 "keyCustom" = "自定义…";
 "keyInstructions" = "请为两个动作设置不同的快捷键，至少包含 Control、Option 或 Command 中的一个键，搭配字母或数字。";
 "keyTooltip" = "CropTack · 贴图 %1$@ · 复制 %2$@";
+"scrollHeading" = "滚动截图";
 "longCapture" = "滚动截图…";
 "excludePins" = "排除 CropTack 窗口";
 "repeatCapture" = "重复上次区域";
@@ -113,6 +114,7 @@
 "pixelSize" = "%1$@ × %2$@ 像素";
 "scrollChoose" = "点击要滚动截图的窗口";
 "scrollArea" = "拖动框选一个滚动区域，请避开左右侧栏";
+"windowUnavailable" = "窗口已变化或关闭";
 "lostWindow" = "窗口已变化或关闭，请重新选择。";
 "scrolling" = "缓慢向上或向下滚动。蓝条显示当前位置。";
 "pause" = "暂停";

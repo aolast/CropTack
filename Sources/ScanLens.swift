@@ -15,6 +15,7 @@ final class ScanLens: NSView {
     private var strip: ScanStrip?
     private var badges = [NSButton]()
     private var failed = false
+    private var retrySource: (@MainActor () async throws -> CGImage?)?
     private(set) var active: Bool
     private(set) var codes = [ScannedCode]()
     private(set) var index = 0
@@ -44,6 +45,8 @@ final class ScanLens: NSView {
 
     func start(_ source: @escaping @MainActor () async throws -> CGImage?) {
         let auto = !active
+        failed = false
+        if !auto { retrySource = source }
         job = Task(priority: auto ? .utility : .userInitiated) { [weak self] in
             do {
                 if auto { try await Task.sleep(for: AutomaticScan.delay) }
@@ -53,6 +56,7 @@ final class ScanLens: NSView {
                 guard !Task.isCancelled, let self else { return }
                 pixels = CGSize(width: image.width, height: image.height)
                 codes = result
+                if !result.isEmpty { retrySource = nil }
             } catch {
                 guard !Task.isCancelled else { return }
                 self?.failed = true
@@ -74,6 +78,11 @@ final class ScanLens: NSView {
         if active { refreshStrip() }
     }
 
+    func retry() {
+        guard active, !isScanning, codes.isEmpty, let retrySource else { return }
+        start(retrySource)
+    }
+
     func dismiss() { finish(active ? .dismissed : .discarded) }
 
     func finish(_ outcome: Outcome) {
@@ -85,6 +94,7 @@ final class ScanLens: NSView {
         let callback = finished
         finished = nil
         activated = nil
+        retrySource = nil
         sourceImage = nil
         callback?(outcome)
     }

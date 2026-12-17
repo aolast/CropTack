@@ -131,7 +131,7 @@ final class Updates {
             let reason = error.localizedDescription
             report = { L10n.updateFailure(reason) }
             changed()
-            PinFeedback.notify(L10n.updateFailure(reason))
+            PinFeedback.notify(L10n.updateFailure(reason), kind: .error)
         }
     }
 

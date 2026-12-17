@@ -110,6 +110,8 @@ private func testZoomEdges() async {
     do {
         let target = TargetWindow(id:CGWindowID(pin.windowNumber),pid:getpid(),frame:pin.frame)
         let source = try await WindowSource(target,area:pin.frame)
+        // Including the external HUD scales the pin and its child into one image.
+        source.config.includeChildWindows = false
         let image = try await source.take()
         let w = image.width, h = image.height
         let sample = rgbaContext(w,h)!
@@ -327,6 +329,15 @@ func testPinDragZones() {
     else { check(false, "show destination and arrow over the URL"); return }
     check(field.stringValue == address && !field.isEditable && bar.ignoresMouseEvents && !arrow.isEnabled
           && bar.isVisible && !bar.frame.intersects(pin.frame), "passive preview outside pin")
+    func checkLinkAlignment() {
+        let icon = views.compactMap { $0 as? NSImageView }.first!
+        check(icon.frame.midY == field.frame.midY && field.frame.midY == arrow.frame.midY,
+              "link symbol, address and arrow share the same center")
+        check(icon.frame.midX == bar.frame.width - arrow.frame.midX && field.frame.midX == bar.frame.width / 2,
+              "symmetric link controls after resizing")
+    }
+    checkLinkAlignment()
+    check(bar.frame.height == 34, "compact link preview")
     let previewWidth = bar.frame.width
     check(previewWidth < 240 && field.frame.width >= field.intrinsicContentSize.width
           && bar.contentView?.layer?.borderWidth == 0, "compact, borderless URL preview")
@@ -344,6 +355,7 @@ func testPinDragZones() {
     pin.picture.mouseExited(with: NSEvent())
     check(bar.selected && !bar.ignoresMouseEvents && field.isEditable && arrow.isEnabled && opened.isEmpty,
           "click selects a persistent editor across the gap")
+    checkLinkAlignment()
     check(bar.frame.width == previewWidth && arrow.contentTintColor == AppColor.accent.foreground && !arrow.isBordered,
           "arrow contrast follows the accent without resizing the strip")
     func arrowBackground() -> NSColor {
@@ -363,7 +375,11 @@ func testPinDragZones() {
     guard let editor = field.currentEditor() as? NSTextView else { check(false, "URL input has focus"); return }
     editor.selectAll(nil)
     editor.insertText("file:///tmp/not-a-website", replacementRange: editor.selectedRange())
+    checkLinkAlignment()
     check(!arrow.isEnabled && arrow.toolTip == L10n.invalidLink, "disable arrow for non-web URLs")
+    check(bar.frame.height > 34 && bar.contentView!.subviews.contains {
+        ($0 as? NSTextField)?.stringValue == L10n.invalidLink
+    }, "explain invalid address in the editor")
     arrow.mouseEntered(with: NSEvent())
     check(arrowBackground().alphaComponent == 0, "invalid URL has no accent or hover affordance")
     arrow.mouseExited(with: NSEvent())
@@ -371,7 +387,7 @@ func testPinDragZones() {
     check(opened.isEmpty && bar.selected, "invalid URL stays editable")
     editor.selectAll(nil)
     editor.insertText("https://a.co", replacementRange: editor.selectedRange())
-    check(bar.frame.width < previewWidth && field.currentEditor() === editor, "short edits shrink without losing focus")
+    check(bar.frame.height == 34 && bar.frame.width < previewWidth && field.currentEditor() === editor, "short edits shrink without losing focus")
     let corrected = "https://example.org/fixed--path?q=" + String(repeating: "a", count: 100)
     editor.selectAll(nil)
     editor.insertText(corrected, replacementRange: editor.selectedRange())

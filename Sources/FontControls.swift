@@ -69,10 +69,10 @@ final class FontControls: NSView {
         family.frame = CGRect(x: 0, y: 1, width: 86, height: 24)
         family.cell = FamilyCell(textCell: "")
         family.isBordered = false
-        family.contentTintColor = .white
+        family.contentTintColor = .labelColor
         family.wantsLayer = true
-        family.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.13).cgColor
-        family.layer?.cornerRadius = 6
+        family.layer?.backgroundColor = NSColor.gray.withAlphaComponent(0.18).cgColor
+        family.layer?.cornerRadius = 10
         family.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
         family.imagePosition = .imageTrailing
         family.symbolConfiguration = .init(pointSize: 10, weight: .semibold)
@@ -85,9 +85,8 @@ final class FontControls: NSView {
         addSubview(family)
         for (i, style) in TextStyle.allCases.enumerated() {
             let (icon, title) = style.presentation
-            let button = CaptureButton(icon, title)
+            let button = CaptureButton(icon, title, pointSize: 13)
             button.frame = CGRect(x: 92 + 30*i, y: 0, width: 26, height: 26)
-            button.symbolConfiguration = .init(pointSize: 13, weight: .medium)
             button.target = self
             button.action = #selector(toggleStyle(_:))
             button.tag = i

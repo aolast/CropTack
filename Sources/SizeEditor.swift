@@ -2,8 +2,8 @@ import AppKit
 
 // One pair of fields and one conversion path for both entry points. The
 // inline editor replaces the dimension label, without creating a new window.
-final class SizeEditor: NSVisualEffectView, NSTextFieldDelegate {
-    static let inlineHeight: CGFloat = 42
+final class SizeEditor: FloatingSurface, NSTextFieldDelegate {
+    static let inlineHeight: CGFloat = 38
     private let widthField = NSTextField()
     private let heightField = NSTextField()
     private let note = NSTextField(labelWithString: "")
@@ -25,15 +25,7 @@ final class SizeEditor: NSVisualEffectView, NSTextFieldDelegate {
         let labels = inline ? [L10n.pixelAbbreviation, L10n.pointAbbreviation] : [L10n.pixelUnit, L10n.pointUnit]
         units = NSSegmentedControl(labels: labels, trackingMode: .selectOne, target: nil, action: nil)
         let extent = inline ? CGSize(width: 356, height: Self.inlineHeight) : CGSize(width: 352, height: 193)
-        super.init(frame: CGRect(origin: .zero, size: extent))
-        material = .hudWindow
-        state = .active
-        blendingMode = .withinWindow
-        appearance = NSAppearance(named: .darkAqua)
-        wantsLayer = true
-        layer?.cornerRadius = inline ? 12 : 18
-        layer?.cornerCurve = .continuous
-        layer?.masksToBounds = true
+        super.init(frame: CGRect(origin: .zero, size: extent), radius: inline ? 19 : 22, withinWindow: true)
         units.selectedSegment = 0
         units.setAccessibilityLabel(L10n.sizeUnits)
         units.setToolTip(L10n.pixelUnit, forSegment: 0)
@@ -44,7 +36,7 @@ final class SizeEditor: NSVisualEffectView, NSTextFieldDelegate {
         for (i, field) in [widthField, heightField].enumerated() {
             field.font = .monospacedDigitSystemFont(ofSize: inline ? 13 : 15, weight: .medium)
             field.alignment = .center
-            field.integerValue = Int(i == 0 ? size.width : size.height)
+            field.stringValue = String(Int(i == 0 ? size.width : size.height))
             field.setAccessibilityLabel(i == 0 ? L10n.pixelWidth : L10n.pixelHeight)
             field.delegate = self
             field.nextKeyView = i == 0 ? heightField : widthField
@@ -59,16 +51,16 @@ final class SizeEditor: NSVisualEffectView, NSTextFieldDelegate {
         note.isHidden = inline
         addSubview(note)
         if inline {
-            widthField.frame = CGRect(x: 8, y: 9, width: 66, height: 24)
-            times.frame = CGRect(x: 74, y: 11, width: 18, height: 19)
-            heightField.frame = CGRect(x: 92, y: 9, width: 66, height: 24)
+            widthField.frame = CGRect(x: 8, y: 7, width: 66, height: 24)
+            times.frame = CGRect(x: 74, y: 9, width: 18, height: 19)
+            heightField.frame = CGRect(x: 92, y: 7, width: 66, height: 24)
             for field in [widthField, heightField] { field.bezelStyle = .roundedBezel }
             units.controlSize = .small
-            units.frame = CGRect(x: 193, y: 9, width: 65, height: 24)
+            units.frame = CGRect(x: 193, y: 7, width: 65, height: 24)
             func icon(_ symbol: String, _ label: String, _ x: CGFloat, _ action: Selector,
                       primary: Bool = false) -> CaptureButton {
                 let button = CaptureButton(symbol, label, primary: primary)
-                button.setFrameOrigin(CGPoint(x: x, y: 7))
+                button.setFrameOrigin(CGPoint(x: x, y: 5))
                 button.target = self
                 button.action = action
                 addSubview(button)
@@ -124,7 +116,7 @@ final class SizeEditor: NSVisualEffectView, NSTextFieldDelegate {
 
     private func updateSizeLock(_ button: CaptureButton) {
         let label = locksSize ? L10n.unlockDimensions : L10n.lockDimensions
-        button.image = NSImage(systemSymbolName: locksSize ? "lock.fill" : "lock.open", accessibilityDescription: label)
+        button.image = FloatingSymbol.image(locksSize ? "lock.fill" : "lock.open")
         button.toolTip = label
         button.setAccessibilityLabel(label)
         button.highlightedTool = locksSize
@@ -175,7 +167,7 @@ final class SizeEditor: NSVisualEffectView, NSTextFieldDelegate {
                 let extra: CGFloat = 22
                 let y = max(0, frame.minY - extra)
                 frame = CGRect(x: frame.minX, y: y, width: frame.width, height: frame.height + extra)
-                for item in subviews where item !== note { item.frame.origin.y += extra }
+                for item in controls where item !== note { item.frame.origin.y += extra }
                 note.isHidden = false
             }
             return

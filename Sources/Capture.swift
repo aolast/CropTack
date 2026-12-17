@@ -285,7 +285,7 @@ final class Capture {
                 }
             } catch is WindowSource.Failure {
                 guard token == generation else { return }
-                PinFeedback.notify(L10n.lostWindow) { [weak self] in
+                PinFeedback.notify(L10n.windowUnavailable) { [weak self] in
                     Task {
                         await self?.begin(pin: action == .pin, access: access, mode: scroll ? .scroll : .window,
                                           toolbar: true, completion: completion)

@@ -85,9 +85,9 @@ final class SelectionView: NSView {
     private var precise = false
     private var waiting = false
     private var scale: CGFloat { CGFloat(snapshot.width) / bounds.width }
-    private let hint = NSTextField(labelWithString: "")
+    private let hint = SelectionLabel(digits: false)
     private var displayedSize = CGSize.zero
-    private let dimensions = NSTextField(labelWithString: "")
+    private let dimensions = SelectionLabel(digits: true)
 
     private var smart = false
     private var regions: RegionMap?
@@ -147,16 +147,9 @@ final class SelectionView: NSView {
         self.mode = mode
         self.candidates = candidates
         self.precise = precise
-        for label in [hint, dimensions] {
-            label.textColor = .white
-            label.backgroundColor = NSColor.black.withAlphaComponent(0.82)
-            label.drawsBackground = true
-            label.wantsLayer = true
-            label.layer?.cornerRadius = 9
-            label.layer?.masksToBounds = true
-            label.font = .monospacedSystemFont(ofSize: 13, weight: .medium)
-            label.alignment = .center
-            addSubview(label)
+        if hint.superview == nil {
+            addSubview(hint)
+            addSubview(dimensions)
         }
         dimensions.isHidden = true
         dimensions.toolTip = L10n.editSize
@@ -187,8 +180,7 @@ final class SelectionView: NSView {
     }
     func renderFailed() {
         hint.stringValue = L10n.renderError
-        hint.isHidden = false
-        positionHint()
+        positionHint(important: true)
     }
     func choose(_ action: CaptureAction) {
         guard loadingWindow == nil || action == .cancel else { return }
@@ -289,23 +281,34 @@ final class SelectionView: NSView {
         } else if waiting { hint.stringValue = mode == .scroll ? L10n.fineHelp : L10n.preciseHelp }
         else if mode == .scroll { hint.stringValue = localWindow.isNull ? L10n.scrollChoose : L10n.scrollArea }
         else { hint.stringValue = mode == .window ? L10n.windowHelp : (smart ? L10n.smartHelp : L10n.quickHelp) }
-        hint.sizeToFit()
-        let w = min(bounds.width-12,hint.frame.width + 26)
-        hint.frame = CGRect(x: bounds.midX - w/2, y: 40, width: w, height: 30)
-        positionHint()
+        positionHint(important: loadingWindow != nil)
     }
 
-    private func positionHint() {
+    private func positionHint(important: Bool = false) {
         guard sizePanel == nil else { return }
-        hint.isHidden = false
-        guard waiting && mode != .scroll else { return }
-        let bar = tools?.frame.insetBy(dx:-6,dy:-6) ?? .zero
-        for y in [CGFloat(40),bounds.maxY-72,CGFloat(8),bounds.maxY-38] {
-            hint.frame.origin.y = y
-            if !hint.frame.intersects(selection) && !hint.frame.intersects(bar) &&
-                !hint.frame.intersects(dimensions.frame) { return }
+        let bar = tools.flatMap { $0.isHidden ? nil : $0.frame.insetBy(dx: -6, dy: -6) } ?? .zero
+        let top = bounds.maxY - hint.frame.height
+        let selected = previewRect
+        var fallback: CGRect?
+        let x = floor(bounds.midX - hint.frame.width / 2)
+        for y in [CGFloat(40), top - 40, 8, top - 8] {
+            let candidate = CGRect(origin: CGPoint(x: x, y: y), size: hint.frame.size)
+            if candidate.intersects(bar) ||
+                (!dimensions.isHidden && candidate.intersects(dimensions.frame)) { continue }
+            if candidate.intersects(selected) {
+                if fallback == nil { fallback = candidate }
+                continue
+            }
+            if hint.frame != candidate { hint.frame = candidate }
+            hint.isHidden = false
+            return
         }
-        hint.isHidden = true
+        if let fallback, important || !waiting || mode == .scroll {
+            hint.frame = fallback
+            hint.isHidden = false
+        } else {
+            hint.isHidden = true
+        }
     }
 
     // MARK: - Hover and element detection
@@ -667,7 +670,7 @@ final class SelectionView: NSView {
                 tools.frame.origin.y = y
             } else {
                 let top = tools.frame.maxY + 5
-                dimensions.frame.origin.y = top + 24 <= bounds.maxY ? top : max(0, tools.frame.minY - 29)
+                dimensions.frame.origin.y = top + dimensions.frame.height <= bounds.maxY ? top : max(0, tools.frame.minY - dimensions.frame.height - 5)
             }
         }
         positionHint()
@@ -709,6 +712,7 @@ final class SelectionView: NSView {
                     guard !Task.isCancelled, let self else { return }
                     loadingWindow = nil
                     hint.stringValue = L10n.lostWindow
+                    positionHint(important: true)
                     NSSound.beep()
                 }
             }
@@ -791,16 +795,15 @@ final class SelectionView: NSView {
             if displayedSize != pixels {
                 displayedSize = pixels
                 dimensions.stringValue = L10n.pixelSize(String(Int(pixels.width)), String(Int(pixels.height)))
-                dimensions.setFrameSize(CGSize(width:dimensions.fittingSize.width+16,height:24))
             }
             let w = dimensions.frame.width
             let above = selection.maxY + 7
-            let below = selection.minY - 7 - 24
-            let y = above + SizeEditor.inlineHeight <= bounds.maxY || below < SizeEditor.inlineHeight - 24
-                ? min(bounds.maxY - 24, above) : below
+            let below = selection.minY - 7 - dimensions.frame.height
+            let y = above + SizeEditor.inlineHeight <= bounds.maxY || below < SizeEditor.inlineHeight - dimensions.frame.height
+                ? min(bounds.maxY - dimensions.frame.height, above) : below
             dimensions.setFrameOrigin(CGPoint(x: min(selection.minX, bounds.maxX - w), y: y))
-            hint.frame.origin.y = selection.contains(CGPoint(x: bounds.midX, y: 55)) ? bounds.maxY-78 : 40
         }
+        positionHint()
     }
     override func mouseUp(with event: NSEvent) {
         if sizePanel != nil || canvas != nil || loadingWindow != nil { return }

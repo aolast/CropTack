@@ -82,7 +82,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let settings, settings.isVisible {
                 settings.accessConfirmed = true
                 settings.show(page: 0)
-            } else { PinFeedback.notify(L10n.accessOK) }
+            } else { PinFeedback.notify(L10n.accessOK, kind: .success) }
         }
         access.recovery = { [weak self] in self?.settingsWindow().showRecovery() }
         updates.start()
@@ -291,7 +291,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let image = NSImage(pasteboard: .general),
               let bitmap = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
               let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main
-        else { PinFeedback.notify(L10n.noImage); return }
+        else { PinFeedback.notify(L10n.noImage, kind: .info); return }
         let size = CGSize(width: CGFloat(bitmap.width)/screen.backingScaleFactor, height: CGFloat(bitmap.height)/screen.backingScaleFactor)
         pin(bitmap, CGRect(x: screen.visibleFrame.midX-size.width/2, y: screen.visibleFrame.midY-size.height/2, width: size.width, height: size.height))
     }

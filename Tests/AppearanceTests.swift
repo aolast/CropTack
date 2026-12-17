@@ -1,7 +1,52 @@
 import AppKit
 
 @MainActor
+private func checkFloatingSymbols() {
+    let symbols = Tool.allCases.map(\.icon) + CaptureAction.allCases.map { $0.presentation.symbol }
+        + ShapeStyle.Kind.allCases.map(\.icon)
+    let controls = ["lock.fill", "lock.open", "eyedropper", "checkmark", "plus", "minus", "link", "trash",
+                    "macwindow", "arrow.uturn.backward", "arrow.uturn.forward", "minus.magnifyingglass",
+                    "plus.magnifyingglass", "arrow.down.right.and.arrow.up.left"]
+    var images = (symbols + controls).map { ($0, FloatingSymbol.image($0)!) }
+    for name in TextStyle.allCases.map({ $0.presentation.icon }) + ["link"] {
+        images.append((name, FloatingSymbol.image(name, size: 13)!))
+    }
+    for name in ["chevron.left", "chevron.right"] {
+        images.append((name, FloatingSymbol.image(name, size: 11)!))
+    }
+    images.append(("open link", FloatingSymbol.image("arrow.up.right", weight: .semibold)!))
+    for (name, image) in images {
+        check(image.isTemplate && image.size == CGSize(width: 20, height: 20), "toolbar template \(name)")
+        let g = rgbaContext(40, 40)!
+        g.scaleBy(x: 2, y: 2)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: g, flipped: false)
+        image.draw(in: CGRect(origin: .zero, size: image.size))
+        NSGraphicsContext.restoreGraphicsState()
+
+        // Check the final rendered pixels, independently of the button frame.
+        let bitmap = NSBitmapImageRep(cgImage: g.makeImage()!)
+        var bounds = CGRect.null
+        var weight: CGFloat = 0, xMoment: CGFloat = 0, yMoment: CGFloat = 0
+        for y in 0..<40 {
+            for x in 0..<40 {
+                let alpha = bitmap.colorAt(x: x, y: y)!.alphaComponent
+                weight += alpha
+                xMoment += (CGFloat(x) + 0.5) * alpha
+                yMoment += (CGFloat(y) + 0.5) * alpha
+                if alpha > 0.25 { bounds = bounds.union(CGRect(x: x, y: y, width: 1, height: 1)) }
+            }
+        }
+        check(weight > 0 && !bounds.isNull, "visible ink for \(name)")
+        let x = (bounds.midX + xMoment / weight) / 2
+        let y = (bounds.midY + yMoment / weight) / 2
+        check(hypot(x - 20, y - 20) <= 1, "optical center within one Retina pixel for \(name)")
+    }
+}
+
+@MainActor
 func testAppearance() {
+    checkFloatingSymbols()
     let prefs = UserDefaults.standard
     let keys = ["themeColor", "themeColorRGB", "iconDotColor", "iconDotColorRGB"]
     let previous = keys.map { prefs.object(forKey: $0) }
@@ -40,7 +85,14 @@ func testAppearance() {
     let bright = NSColor(srgbRed: 1, green: 0.75, blue: 0.25, alpha: 1)
     pick(theme, bright)
     check(status.needsDisplay && dot.well.color == bright && AppColor.dot.color == bright, "live linked icon")
-    check(action.layer?.backgroundColor == bright.cgColor && action.contentTintColor == .black, "live toolbar contrast")
+    action.setFrameSize(CGSize(width: 32, height: 30))
+    let bitmap = action.bitmapImageRepForCachingDisplay(in: action.bounds)!
+    action.cacheDisplay(in: action.bounds, to: bitmap)
+    let tint = bitmap.colorAt(x: bitmap.pixelsWide / 5, y: bitmap.pixelsHigh / 2)!.usingColorSpace(.sRGB)!
+    check(abs(tint.greenComponent - 0.75) < 0.03 && abs(tint.blueComponent - 0.25) < 0.03 &&
+          action.contentTintColor == .black, "live toolbar contrast")
+    check(bitmap.colorAt(x: bitmap.pixelsWide / 7, y: bitmap.pixelsHigh / 7)!.alphaComponent < 0.1,
+          "the corners of the rectangular target are outside the circular highlight")
     check(AppColor(.themeColor).color == bright && AppColor(.iconDotColor).mode == .theme, "restore after launch")
     let dark = NSColor(srgbRed: 0.15, green: 0.04, blue: 0.32, alpha: 1)
     pick(dot, dark)

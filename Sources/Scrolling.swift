@@ -4,8 +4,9 @@ import AppKit
 final class Scrolling: NSObject, NSWindowDelegate {
     private let source: WindowSource
     private let stitcher = Stitcher()
-    private let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 284, height: 174),
-                                styleMask: [.titled, .closable, .nonactivatingPanel], backing: .buffered, defer: false)
+    private let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 274, height: 174),
+                                styleMask: [.titled, .closable, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
+    private let heading = NSTextField(labelWithString: L10n.scrollHeading)
     private let preview = NSImageView()
     private let position = NSView()
     private var statusText: () -> String = { L10n.scrolling }
@@ -39,15 +40,22 @@ final class Scrolling: NSObject, NSWindowDelegate {
         super.init()
     }
 
-    private func button(_ name: String, _ action: Selector) -> NSButton {
-        NSButton(title: name, target: self, action: action)
+    private func button(_ name: String, _ action: Selector) -> FloatingButton {
+        FloatingButton(name, target: self, action: action)
     }
     @objc private func refreshAccent() {
         position.layer?.backgroundColor = AppColor.accent.color.cgColor
-        pinButton.bezelColor = AppColor.accent.color
     }
     func begin() {
+        pinButton.primary = true
         panel.delegate = self
+        panel.titlebarAppearsTransparent = true
+        panel.titleVisibility = .hidden
+        heading.font = .systemFont(ofSize: 13, weight: .semibold)
+        heading.alignment = .center
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.contentView = FloatingSurface(radius: 22)
         panel.title = L10n.longCapture
         panel.hidesOnDeactivate = false
         panel.animationBehavior = .none
@@ -61,10 +69,9 @@ final class Scrolling: NSObject, NSWindowDelegate {
         size.font = .monospacedDigitSystemFont(ofSize: 13, weight: .medium)
         position.wantsLayer = true
         position.layer?.cornerRadius = 2
-        let controls: [NSView] = [preview, size, status, position, pinButton, copyButton,
+        let controls: [NSView] = [heading, preview, size, status, position, pinButton, copyButton,
                                   saveButton, nextButton, pauseButton, undoButton, expandButton]
         for view in controls {
-            (view as? NSButton)?.controlSize = .small
             panel.contentView?.addSubview(view)
         }
         AppColor.accent.observe(self, #selector(refreshAccent))
@@ -94,7 +101,7 @@ final class Scrolling: NSObject, NSWindowDelegate {
         let space = NSScreen.screens.first { $0.frame.intersects(source.area) }?.visibleFrame ?? source.area
         let maxHeight = panel.contentRect(forFrameRect: space).height
         let h: CGFloat = expanded ? min(520, maxHeight) : 174
-        let sizeRect = CGRect(x: 0, y: 0, width: 284, height: h)
+        let sizeRect = CGRect(x: 0, y: 0, width: 274, height: h)
         let panelSize = panel.frameRect(forContentRect: sizeRect).size
         var target = Self.placement(size: panelSize, around: source.area, in: space)
         if !initial {
@@ -106,17 +113,19 @@ final class Scrolling: NSObject, NSWindowDelegate {
         preview.isHidden = !expanded
         position.isHidden = !expanded || preview.image == nil
         nextButton.isHidden = !expanded
-        let rows = [[pinButton, copyButton, saveButton], [pauseButton, undoButton], [expandButton], [nextButton]]
-        for (i, items) in rows.enumerated() {
-            let width = (264 - 6 * (items.count - 1)) / items.count
-            for (j, button) in items.enumerated() {
-                button.frame = CGRect(x: 10 + j * (width + 6), y: 7+i*34, width: width, height: 30)
-            }
-        }
-        let y: CGFloat = expanded ? 145 : 109
-        status.frame = CGRect(x: 12, y: y, width: 260, height: expanded ? 54 : 36)
-        size.frame = CGRect(x: 12, y: status.frame.maxY, width: 260, height: 22)
-        preview.frame = CGRect(x: 16, y: 226, width: 252, height: max(1, h-238))
+        // Leave room for the longer localized Save PNG title.
+        pinButton.frame = CGRect(x: 10, y: 8, width: 72, height: 24)
+        copyButton.frame = CGRect(x: 88, y: 8, width: 72, height: 24)
+        saveButton.frame = CGRect(x: 166, y: 8, width: 98, height: 24)
+        pauseButton.frame = CGRect(x: 10, y: 36, width: 124, height: 24)
+        undoButton.frame = CGRect(x: 140, y: 36, width: 124, height: 24)
+        expandButton.frame = CGRect(x: 10, y: 64, width: 254, height: 24)
+        nextButton.frame = CGRect(x: 10, y: 92, width: 254, height: 24)
+        heading.frame = CGRect(x: 70, y: h - 25, width: 134, height: 18)
+        let y: CGFloat = expanded ? 122 : 94
+        status.frame = CGRect(x: 12, y: y, width: 250, height: expanded ? 52 : 32)
+        size.frame = CGRect(x: 12, y: status.frame.maxY, width: 250, height: 19)
+        preview.frame = CGRect(x: 16, y: 196, width: 242, height: max(1, h-232))
         refresh()
     }
 
@@ -139,6 +148,7 @@ final class Scrolling: NSObject, NSWindowDelegate {
     }
     func refreshLanguage() {
         panel.title = L10n.longCapture
+        heading.stringValue = L10n.scrollHeading
         undoButton.title = L10n.backStep
         pinButton.title = L10n.pinResult
         copyButton.title = L10n.copyResult
@@ -155,6 +165,7 @@ final class Scrolling: NSObject, NSWindowDelegate {
         pauseButton.title = paused ? L10n.resume : L10n.pause
         pauseButton.isEnabled = !unavailable && !saving && !limited && height > 0
         undoButton.isEnabled = !saving && canUndo
+        if nextButton.primary != limited { nextButton.primary = limited }
         nextButton.isEnabled = !saving && height > 0 && !unavailable
         for b in [pinButton, copyButton, saveButton] { b.isEnabled = !saving && height > 0 }
     }

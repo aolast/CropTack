@@ -2,10 +2,32 @@ import AppKit
 
 // A separate child stays legible even when the pin itself is almost transparent.
 final class PinFeedback: NSPanel {
+    enum Notice {
+        case success, info, warning, error
+
+        var presentation: (symbol: String, color: NSColor, seconds: Double) {
+            switch self {
+            case .success: ("checkmark.circle.fill", .systemGreen, 1.5)
+            case .info: ("info.circle.fill", .systemBlue, 2.5)
+            case .warning: ("exclamationmark.triangle.fill", .systemOrange, 4)
+            case .error: ("xmark.circle.fill", .systemRed, 4)
+            }
+        }
+    }
+
     private let label = NSTextField(labelWithString: "")
+    private let icon = NSImageView()
+    private var symbol = ""
     private var dismiss: Task<Void, Never>?
-    init() {
-        super.init(contentRect: CGRect(x: 0, y: 0, width: 140, height: 32),
+    private static var notice: PinFeedback?
+    private var retry: (() -> Void)?
+    private var hovering = false
+    private var deadline: TimeInterval?
+    private var remaining: TimeInterval = 0
+    override var canBecomeKey: Bool { retry != nil }
+
+    init(height: CGFloat = 28) {
+        super.init(contentRect: CGRect(x: 0, y: 0, width: 112, height: height),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         animationBehavior = .none
@@ -13,81 +35,146 @@ final class PinFeedback: NSPanel {
         backgroundColor = .clear
         isOpaque = false
         hidesOnDeactivate = false
-        hasShadow = false
+        hasShadow = height != 28
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        let view = contentView!
-        view.wantsLayer = true
-        view.layer?.backgroundColor = NSColor(white: 0.08, alpha: 0.9).cgColor
-        view.layer?.cornerRadius = 16
-        view.layer?.borderWidth = 1
-        view.layer?.borderColor = NSColor.white.withAlphaComponent(0.2).cgColor
-        label.textColor = .white
-        label.font = .monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
+        let view = FloatingSurface(radius: height / 2)
+        contentView = view
+        icon.frame = CGRect(x: 9, y: 6, width: 16, height: 16)
+        icon.symbolConfiguration = .init(pointSize: 13, weight: .semibold)
+        icon.setAccessibilityElement(false)
+        view.addSubview(icon)
+        label.font = .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
         label.alignment = .center
-        label.frame = CGRect(x: 0, y: 7, width: 140, height: 18)
+        label.wantsLayer = true
         view.addSubview(label)
     }
-    private static var notice: PinFeedback?
-    private var retry: (() -> Void)?
+
+    private func setSymbol(_ name: String, color: NSColor) {
+        guard name != symbol else { return }
+        symbol = name
+        icon.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+        icon.contentTintColor = color
+    }
 
     static func dismissNotice() { notice?.hide() }
 
-    // One short-lived, non-key notice. Only recovery actions accept clicks.
-    static func notify(_ text: String, near owner: NSWindow? = nil, retry: (() -> Void)? = nil) {
+    // Only recovery actions accept clicks. Never move focus on presentation.
+    static func notify(_ text: String, kind: Notice = .warning, near owner: NSWindow? = nil,
+                       retry: (() -> Void)? = nil) {
         notice?.hide()
         guard let space = (owner?.screen ?? NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
             ?? NSScreen.main)?.visibleFrame else { return }
-        let panel = PinFeedback()
+        let style = kind.presentation
+        let panel = PinFeedback(height: retry == nil ? 30 : 36)
         notice = panel
         panel.level = .popUpMenu
         panel.retry = retry
+        panel.setSymbol(style.symbol, color: style.color)
+        panel.label.font = .systemFont(ofSize: 12.5, weight: .medium)
         panel.label.stringValue = text
-        panel.label.font = .systemFont(ofSize: 13, weight: .medium)
-        let button = NSButton(title: L10n.reselectWindow, target: panel, action: #selector(again))
-        button.sizeToFit()
-        let extra = retry == nil ? 0 : button.frame.width + 12
-        let w = min(space.width - extra - 48, 500, ceil(panel.label.intrinsicContentSize.width))
         panel.label.maximumNumberOfLines = 0
         panel.label.lineBreakMode = .byWordWrapping
-        let h = max(22, panel.label.cell!.cellSize(forBounds: CGRect(x: 0, y: 0, width: w, height: 300)).height)
-        let size = CGSize(width: w + extra + 36, height: h + 20)
-        panel.setContentSize(size)
-        panel.label.frame = CGRect(x: 18, y: 10, width: w, height: h)
+        var end: CGFloat = 12
+        var retryButton: FloatingButton?
         if retry != nil {
             panel.ignoresMouseEvents = false
-            button.setFrameOrigin(CGPoint(x: w+26, y: floor((size.height-button.frame.height)/2)))
+            let button = FloatingButton(L10n.reselectWindow, target: panel, action: #selector(again))
+            button.primary = true
+            button.setFrameSize(CGSize(width: ceil(button.fittingSize.width) + 20, height: 26))
+            retryButton = button
+            button.keyEquivalent = "\r"
             panel.contentView?.addSubview(button)
+            panel.initialFirstResponder = button
+            end = button.frame.width + 13
+            panel.contentView?.addTrackingArea(NSTrackingArea(
+                rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited],
+                owner: panel, userInfo: nil))
+        }
+        // Measure with the same wrapping cell for both passes. Intrinsic width
+        // can omit line-fragment padding and wrap the final character alone.
+        let cell = panel.label.cell!
+        let limit = min(500, space.width - 48 - end)
+        let natural = cell.cellSize(forBounds: CGRect(x: 0, y: 0, width: 4096, height: 4096))
+        let w = min(limit, ceil(natural.width))
+        let h = ceil(cell.cellSize(forBounds: CGRect(x: 0, y: 0, width: w, height: 4096)).height)
+        let size = CGSize(width: 32 + w + end, height: max(panel.frame.height, h + 12))
+        panel.setContentSize(size)
+        panel.icon.frame = CGRect(x: 10, y: floor(size.height/2)-8, width: 16, height: 16)
+        panel.label.frame = CGRect(x: 32, y: floor((size.height-h)/2), width: w, height: h)
+        if let button = retryButton {
+            button.setFrameOrigin(CGPoint(x: w+40, y: floor((size.height-button.frame.height)/2)))
         }
         let anchor = owner?.frame ?? space
         let x = min(space.maxX-size.width, max(space.minX, anchor.midX-size.width/2))
         let y = min(space.maxY-size.height, max(space.minY, anchor.minY + 28))
         panel.setFrameOrigin(CGPoint(x: floor(x), y: floor(y)))
         panel.orderFrontRegardless()
-        panel.dismiss = Task { [weak panel] in
-            do { try await Task.sleep(for: .seconds(retry == nil ? 2 : 6)) } catch { return }
-            panel?.hide()
+        panel.remaining = retry == nil ? style.seconds : 6
+        panel.updateDismissal()
+    }
+
+    private func updateDismissal() {
+        let now = ProcessInfo.processInfo.systemUptime
+        if hovering || isKeyWindow {
+            if let deadline { remaining = max(0.01, deadline - now) }
+            deadline = nil
+            dismiss?.cancel()
+            dismiss = nil
+        } else if dismiss == nil && remaining > 0 {
+            scheduleDismissal(after: remaining)
         }
     }
+
+    override func mouseEntered(with event: NSEvent) { hovering = true; updateDismissal() }
+    override func mouseExited(with event: NSEvent) { hovering = false; updateDismissal() }
+    override func becomeKey() { super.becomeKey(); updateDismissal() }
+    override func resignKey() { super.resignKey(); updateDismissal() }
+    override func cancelOperation(_ sender: Any?) { hide() }
+
     @objc private func again() {
         let action = retry
         hide()
         action?()
     }
 
-    func show(_ text: String, on owner: Pin) {
-        dismiss?.cancel()
-        label.stringValue = text
+    func show(_ text: String, on owner: Pin, symbol: String = "plus.magnifyingglass") {
+        setSymbol(symbol, color: .labelColor)
+        if label.stringValue != text {
+            label.stringValue = text
+            let size = label.fittingSize
+            let width = ceil(size.width) + 40
+            if frame.width != width { setContentSize(CGSize(width: width, height: 28)) }
+            let target = CGRect(x: 29, y: floor((28-size.height)/2), width: width-40, height: size.height)
+            if label.frame != target { label.frame = target }
+        }
         let space = owner.screen?.visibleFrame ?? owner.frame
         let x = min(space.maxX-frame.width, max(space.minX, owner.frame.midX - frame.width/2))
-        let y = min(space.maxY-frame.height, max(space.minY, owner.frame.minY + (owner.frame.height > 65 ? 12 : -38)))
-        setFrameOrigin(CGPoint(x: round(x), y: round(y)))
+        let below = owner.frame.minY - frame.height - 8
+        let above = owner.frame.maxY + 8
+        let y = below >= space.minY ? below : above + frame.height <= space.maxY ? above :
+            min(space.maxY-frame.height, max(space.minY, owner.frame.minY + 12))
+        let origin = CGPoint(x: round(x), y: round(y))
+        if frame.origin != origin { setFrameOrigin(origin) }
         if parent == nil { owner.addChildWindow(self, ordered: .above) }
+        scheduleDismissal(after: 0.8)
+    }
+
+    private func scheduleDismissal(after delay: TimeInterval) {
+        // A burst of wheel events only extends the deadline of the existing task.
+        deadline = ProcessInfo.processInfo.systemUptime + delay
+        guard dismiss == nil else { return }
         dismiss = Task { [weak self] in
-            do { try await Task.sleep(for: .milliseconds(720)) } catch { return }
-            self?.hide()
+            while let deadline = self?.deadline {
+                let delay = deadline - ProcessInfo.processInfo.systemUptime
+                guard delay > 0 else { self?.hide(); return }
+                do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+            }
         }
     }
+
     func hide() {
+        deadline = nil
+        remaining = 0
         dismiss?.cancel()
         dismiss = nil
         parent?.removeChildWindow(self)

@@ -165,7 +165,7 @@ class Pin: KeyPanel {
         return table
     }
     @objc func copyTable() {
-        guard let table = detectedTable() else { PinFeedback.notify(L10n.tableMissing, near: self); return }
+        guard let table = detectedTable() else { PinFeedback.notify(L10n.tableMissing, kind: .info, near: self); return }
         let text = table.tsv
         board.clearContents()
         board.setString(text, forType: .string)
@@ -249,10 +249,16 @@ class Pin: KeyPanel {
     // MARK: - Window lifetime and events
 
     private func showFeedback(_ value: CGFloat, opacity: Bool = false) {
-        guard isVisible, !UserDefaults.standard.bool(forKey: "disableHUD") else { return }
-        if feedback == nil { feedback = PinFeedback() }
+        guard !UserDefaults.standard.bool(forKey: "disableHUD") else { return }
         let percent = Double(value).formatted(.percent.precision(.fractionLength(0)))
-        feedback?.show(opacity ? L10n.alphaHUD(percent) : L10n.zoomHUD(percent), on: self)
+        showHUD(opacity ? L10n.alphaHUD(percent) : L10n.zoomHUD(percent),
+                symbol: opacity ? "circle.lefthalf.filled" : "plus.magnifyingglass")
+    }
+
+    private func showHUD(_ text: String, symbol: String) {
+        guard isVisible else { return }
+        if feedback == nil { feedback = PinFeedback() }
+        feedback?.show(text, on: self, symbol: symbol)
     }
 
     override func close() {
@@ -625,7 +631,7 @@ class Pin: KeyPanel {
         if action == .cancel { cancelEditing(); return }
         guard action == .copy || action == .save else { return }
         editing.canvas.finishText()
-        guard let image = editing.canvas.model.render() else { PinFeedback.notify(L10n.renderError, near: self); return }
+        guard let image = editing.canvas.model.render() else { PinFeedback.notify(L10n.renderError, kind: .error, near: self); return }
         if action == .copy { copyImage(image, to: board) } else { PNG.save(image, on: self) }
     }
 
@@ -652,7 +658,7 @@ class Pin: KeyPanel {
             cancelEditing()
             return
         }
-        guard let image = model.render() else { PinFeedback.notify(L10n.renderError, near: self); return }
+        guard let image = model.render() else { PinFeedback.notify(L10n.renderError, kind: .error, near: self); return }
         let origin = scroll.contentView.bounds.origin
         let height = frame.height
         session.detach()

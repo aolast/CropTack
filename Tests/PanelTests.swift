@@ -7,6 +7,22 @@ func testPanels(_ image: CGImage) async throws {
                   board: board, postpone: true)
     pin.makeKeyAndOrderFront(nil)
     defer { pin.close(); board.releaseGlobally() }
+    let hud = PinFeedback()
+    hud.show(L10n.zoomHUD("125%"), on: pin)
+    check(hud.frame.height == 28 && hud.ignoresMouseEvents && !hud.frame.intersects(pin.frame),
+          "compact HUD stays outside the image")
+    hud.hide()
+    func notice() -> PinFeedback? {
+        NSApp.windows.compactMap { $0 as? PinFeedback }.first { $0.isVisible }
+    }
+    PinFeedback.notify(L10n.accessOK, kind: .success)
+    check(notice()?.frame.height == 30 && notice()?.ignoresMouseEvents == true, "one-line passive notification")
+    var attempts = 0
+    PinFeedback.notify(L10n.windowUnavailable) { attempts += 1 }
+    let recovery = notice()
+    check(recovery?.frame.height == 36 && recovery?.isKeyWindow == false, "retry does not take focus")
+    recovery?.contentView?.subviews.compactMap { $0 as? NSButton }.first?.performClick(nil)
+    check(attempts == 1 && notice() == nil, "retry dismisses only the active notification")
     pin.edit()
     let canvas = pin.editing!.canvas
     func mouse(_ p: CGPoint, count: Int = 1) {

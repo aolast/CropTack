@@ -11,7 +11,7 @@ enum Tool: Int, CaseIterable {
         case .line: ("line.diagonal", L10n.lineTool)
         case .arrow: ("arrow.up.right", L10n.arrow)
         case .pen: ("pencil.tip", L10n.pen)
-        case .text: ("textformat", L10n.textTool)
+        case .text: ("character.cursor.ibeam", L10n.textTool)
         case .highlight: ("highlighter", L10n.highlight)
         case .number: ("1.circle", L10n.number)
         case .redact: ("lock.rectangle.fill", L10n.redact)

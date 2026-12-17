@@ -103,6 +103,7 @@
 "keyCustom" = "Customize…";
 "keyInstructions" = "Use distinct shortcuts with Control, Option or Command and a letter or digit.";
 "keyTooltip" = "CropTack · Pin %1$@ · Copy %2$@";
+"scrollHeading" = "Scrolling Capture";
 "longCapture" = "Scrolling Capture…";
 "excludePins" = "Exclude CropTack Windows";
 "repeatCapture" = "Capture Last Area Again";
@@ -114,6 +115,7 @@
 "pixelSize" = "%1$@ × %2$@ px";
 "scrollChoose" = "Click the window you want to scroll";
 "scrollArea" = "Drag to select one scrolling area. Leave out sidebars.";
+"windowUnavailable" = "Window changed or closed";
 "lostWindow" = "Window changed or closed. Choose the window again.";
 "scrolling" = "Scroll slowly up or down. The blue bar shows your position in the capture.";
 "pause" = "Pause";

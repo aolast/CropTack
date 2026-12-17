@@ -40,7 +40,7 @@ final class SelectionAids {
         grips.lineWidth = 1.5
         glass.bounds = CGRect(x:0,y:0,width:144,height:168)
         glass.backgroundColor = NSColor(white:0.075, alpha:0.94).cgColor
-        glass.cornerRadius = 13
+        glass.cornerRadius = 18
         glass.cornerCurve = .continuous
         glass.borderColor = NSColor.white.withAlphaComponent(0.5).cgColor
         glass.borderWidth = 1
@@ -51,7 +51,8 @@ final class SelectionAids {
         sample.magnificationFilter = .nearest
         sample.minificationFilter = .nearest
         sample.masksToBounds = true
-        sample.cornerRadius = 9
+        sample.cornerRadius = 14
+        sample.cornerCurve = .continuous
         glass.addSublayer(sample)
         let grid = CAShapeLayer()
         grid.frame = sample.bounds
