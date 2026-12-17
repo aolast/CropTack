@@ -16,7 +16,6 @@ __pycache__/
 
 # Private workspace files and signing material
 /.local/
-/AGENTS.md
 *.csr
 *.cer
 *.crt

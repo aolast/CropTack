@@ -13,7 +13,7 @@ import tempfile
 
 
 ROOT_FILES = """
-.gitignore .swift-format Makefile Info.plist LICENSE README.md README.en.md
+.gitignore .swift-format AGENTS.md Makefile Info.plist LICENSE README.md README.en.md
 CHANGELOG.md CONTRIBUTING.md DEVELOPMENT.md GUIDE.md PERFORMANCE.md PRIVACY.md SECURITY.md
 RELEASE.md ROADMAP.md THIRD_PARTY_NOTICES.md WINDOWS.md .github/workflows/release.yml
 """.split()
