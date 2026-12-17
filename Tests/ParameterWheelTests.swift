@@ -21,7 +21,7 @@ func testParameterWheel() async {
     let view = SelectionView(panel.contentView!.bounds, image: image) { _,_ in }
     panel.contentView = view
     view.configure(.area, candidates: [], precise: true)
-    panel.makeKeyAndOrderFront(nil)
+    if !quietTests { panel.makeKeyAndOrderFront(nil) }
     func mouse(_ type: NSEvent.EventType, _ x: Int, _ y: Int) -> NSEvent {
         NSEvent.mouseEvent(with: type, location: CGPoint(x:x,y:y), modifierFlags: [], timestamp: 0,
             windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
@@ -147,6 +147,7 @@ func testParameterWheel() async {
     canvas.finishText()
     wheel(field, y:-1)
     check(canvas.selectedMark?.textFont.size == start, "committed text size")
+    guard !quietTests else { return }
     let pin = Pin(image:canvas.model.render()!,frame:view.selection,postpone:true,document:canvas.model)
     defer { pin.close() }
     pin.edit()

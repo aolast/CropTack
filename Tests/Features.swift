@@ -159,7 +159,7 @@ func testFeatures(_ image: CGImage, size: CGSize) async {
     let empty = try! await Reader.shared.recognize(blank.makeImage()!, size: size, engine: .vision)
     check(empty.lines.isEmpty, "no text reused from prior image")
     testFineSelection(image, size)
-    await testLongWheel()
+    if !quietTests { await testLongWheel() }
     var model = Markup(image)
     check(pixelsEqual(model.render()!, image), "unchanged image render")
     let mask = Mark(tool: .redact, points: [CGPoint(x: 0, y: 120), CGPoint(x: 960, y: 280)])
@@ -185,15 +185,17 @@ func testFeatures(_ image: CGImage, size: CGSize) async {
         m.change { $0.marks.append(Mark(tool: style, points: [CGPoint(x: 20, y: 120), CGPoint(x: 200, y: 250)], text: "1")) }
         check(!pixelsEqual(m.render()!, image), "visible annotation \(style)")
     }
-    let pin = Pin(image: image, frame: CGRect(origin: .zero, size: size))
-    pin.edit()
-    check(pin.editing?.canvas.bounds.size.width == 960, "edit in original pixels")
-    await inspect(pin, "inline")
-    pin.editing?.canvas.model = model
-    pin.applyEditing()
-    check(pin.editing == nil && pin.picture.selectedText.isEmpty && pin.picture.layoutText == nil, "reset OCR on apply")
-    check(pixelsEqual(pin.bitmap, rendered), "pin matches export")
-    pin.close()
+    if !quietTests {
+        let pin = Pin(image: image, frame: CGRect(origin: .zero, size: size))
+        pin.edit()
+        check(pin.editing?.canvas.bounds.size.width == 960, "edit in original pixels")
+        await inspect(pin, "inline")
+        pin.editing?.canvas.model = model
+        pin.applyEditing()
+        check(pin.editing == nil && pin.picture.selectedText.isEmpty && pin.picture.layoutText == nil, "reset OCR on apply")
+        check(pixelsEqual(pin.bitmap, rendered), "pin matches export")
+        pin.close()
+    }
     let cache = Recovery()
     cache.keep(rendered, .zero, duration: .milliseconds(30))
     check(cache.last != nil, "restore available")
@@ -210,8 +212,9 @@ func testFeatures(_ image: CGImage, size: CGSize) async {
     let layout = try! await Reader.shared.strips(long.makeImage()!, size: CGSize(width: 480, height: 1280), engine: .vision, dense: false)
     check(layout.all.components(separatedBy: "Snapin").count == 3 && layout.lines.count == 4, "long OCR strip overlap")
     print("Markup, crop, redaction, PNG, recovery, columns and strip OCR PASS")
-    await testWindow(image, size: size)
     await testTextPage()
+    guard !quietTests else { return }
+    await testWindow(image, size: size)
     await liveScrollTest()
 }
 
@@ -527,6 +530,7 @@ private func testFragmentSelection() {
     let columns = TextLayout(lines: [fragment("右", 150, 11), fragment("左", 12)])
     check(columns.all == "左\n右" && columns.columns().all == columns.all,
           "large gutters remain separate in left-to-right order")
+    guard !quietTests else { return }
     let board = NSPasteboard.withUniqueName()
     let frame = CGRect(x: 150, y: 180, width: 270, height: 48)
     let pin = Pin(image: rgbaContext(540, 96)!.makeImage()!, frame: frame, board: board)

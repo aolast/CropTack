@@ -49,7 +49,7 @@ GitHub 发行版使用下述在线组件源。开发或离线安装时可使用�
 
 1. 在登录钥匙串中配置包含私钥的 Developer ID Application 身份。用 `security find-identity -v -p codesigning` 检查。有多张同类证书时传入 `SIGN_IDENTITY=<SHA1>`。
 2. 使用 `xcrun notarytool store-credentials CropTack-notary`，按本机交互提示配置凭据。已有凭据可将其名称单独写入 `.local/notary-profile`。显式设置的 `NOTARY_PROFILE` 优先于本地文件，未指定时使用 `CropTack-notary`。运行 `bash Tools/notarize.sh --check-profile` 可向 Apple 验证凭据，不上传应用。密码、私钥或令牌只保存在钥匙串或专用密钥存储中。
-3. 运行 `make test` 和 `make experience`。用 `make distribution` 生成带时间戳和强化运行时的 Developer ID 构建，不提交公证。
+3. 在可显示测试窗口的图形会话中运行 `make test-full` 和 `make experience`。用 `make distribution` 生成带时间戳和强化运行时的 Developer ID 构建，不提交公证。
 4. 明确准备提交 Apple 后，运行 `make notarize`。它会重新构建公开版本，用相同的 Developer ID 签名两个组件并在隔离目录测试安装。脚本将同一批签名文件打成 ZIP 提交 Apple，确认通过后记录组件校验值，随后提交应用归档，等待结果、装订并验证凭证，再创建签名 DMG，提交并装订镜像。任一阶段失败都要保留日志并排查。公证后的产物位于 `.build/packages/CropTack-<版本>-DeveloperID.dmg`。脚本不对外公开发布文件。
 5. 首次切换至 Developer ID 可能改变代码签名要求。本机更新器会拒绝不匹配的身份。更换身份应通过手动安装公开版完成，随后核对系统权限、快捷键和登录项。
 

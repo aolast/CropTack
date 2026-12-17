@@ -13,7 +13,7 @@ func testMarkLayers() async {
     let view = SelectionView(size, image: g.makeImage()!) { _,_ in }
     panel.contentView = view
     view.configure(.area, candidates: [], precise: true)
-    panel.makeKeyAndOrderFront(nil)
+    if !quietTests { panel.makeKeyAndOrderFront(nil) }
     func event(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat, flags: NSEvent.ModifierFlags = []) -> NSEvent {
         NSEvent.mouseEvent(with: type, location: CGPoint(x:x,y:y), modifierFlags: flags,
             timestamp: 0, windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
@@ -193,6 +193,7 @@ func testMarkLayers() async {
     await inspect(panel, "mark-number")
     drag(295, 258)
     await inspect(panel, "mark-arrow")
+    guard !quietTests else { return }
     let document = canvas.model
     let board = NSPasteboard.withUniqueName()
     defer { board.releaseGlobally() }

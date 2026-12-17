@@ -34,7 +34,7 @@ WEB = .build/sparkle/.checked
 WEB_FLAGS = -F .build/sparkle -framework Sparkle
 endif
 
-.PHONY: build test test-barcodes test-ux run bench local profile check-localizations test-localizations
+.PHONY: build test test-full test-barcodes test-ux run bench local profile check-localizations test-localizations
 build: $(BIN)
 check-localizations:
 	python3 Tools/localize.py
@@ -128,6 +128,8 @@ run: build
 	$(SWIFT) $(LIB_SOURCES) $(TEST_SOURCES) $(CHANNEL) -o .build/check
 test: test-localizations .build/check
 	.build/check
+test-full: test-localizations .build/check
+	.build/check full
 test-barcodes: .build/check
 	.build/check barcodes
 test-ux: .build/check

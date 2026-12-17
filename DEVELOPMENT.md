@@ -52,7 +52,9 @@ PP-OCRv6 使用官方 [检测模型](https://huggingface.co/PaddlePaddle/PP-OCRv
 
 ## 回归测试
 
-`make test` 用生成的样图和独立剪贴板测试四个引擎的选区、复制、移动和关闭。还会测试语言资源、快捷键冲突和事件分发、浮层初始尺寸与动画设置。权限测试用注入的检测函数模拟预检、验证成功、拒绝和其他错误。窗口采集测试只使用测试进程自己的合成窗口，不读取其他应用。测试包含实际 ScreenCaptureKit 采集到预览再输出的完整流程、逐像素长图比对、裁剪遮挡后的 OCR、PNG 往返、快捷键冲突、缩放后选字和限时恢复。
+日常开发和 Agent 协作默认运行 `make test`。无参数的 `.build/check` 也使用静默模式。测试使用合成图片、独立剪贴板和未显示的 AppKit 窗口，直接向控件发送合成事件，不激活应用、不注册全局快捷键。权限测试通过注入的检测函数模拟预检、验证成功、拒绝和其他错误。静默模式仍需 macOS 图形会话。
+
+无法静默验证的行为照常运行对应的窗口测试。完整回归用 `make test-full`，会显示合成窗口，检查快捷键冲突、焦点、贴图拖动和缩放后选字，并用 ScreenCaptureKit 采集测试进程自己的窗口，验证长图预览和输出。下表中的 `make test-ux`、`make test-barcodes`、`make experience` 和窗口交互类的 `.build/check` 子命令也会显示窗口。
 
 | 命令 | 覆盖范围 |
 | --- | --- |
@@ -74,12 +76,13 @@ PP-OCRv6 使用官方 [检测模型](https://huggingface.co/PaddlePaddle/PP-OCRv
 | `.build/check toolbar-perf` | 合成截图中创建并提交工具栏 21 次 |
 | `.build/check scroll-perf` | 同一组 21 帧合成聊天内容的拼接耗时，加 `preview` 测试展开预览 |
 | `.build/check size-perf` | 同一张 2× 合成图上打开尺寸输入 21 次，依次输出显示提交耗时、进程 CPU 时间和峰值常驻内存 |
-| `make test` | 完整回归，含四种 OCR 引擎、快捷键、权限、长图拼接和编辑导出 |
+| `make test` | 静默回归，含中英文资源、四种 OCR 引擎、扫码识别、选区、标注、长图拼接和 PNG 导出 |
+| `make test-full` | 完整回归，含可见窗口、键盘焦点、快捷键和实际窗口采集 |
 | `make test-ocr-packs` | 在隔离目录构建两版签名组件，验证安装、热更新、错误恢复和模拟 HTTPS 响应 |
 | `make experience` | 合成聊天、网页和 PDF 场景，以及多张贴图的资源占用 |
 | `make bench` | 常规及密集样图的 OCR 对照。统计口径见[性能记录](PERFORMANCE.md) |
 
-`Tests/main.swift` 是常规测试入口，`Tests/Localization.swift` 使用独立的语言测试包。其余 `Tests/*.swift` 自动加入测试程序。仅添加文件不会自动执行新测试函数，需从测试入口调用。
+`Tests/main.swift` 是常规测试入口，`Tests/Localization.swift` 使用独立的语言测试包。其余 `Tests/*.swift` 自动加入测试程序。仅添加文件不会自动执行新测试函数，需从测试入口调用。新增测试尽量使用未显示的窗口。将必须显示窗口、激活应用或注册全局快捷键的步骤放在 `if !quietTests` 内。
 
 运行窗口测试需要有图形会话的 Mac。构建后可运行 `.build/check barcodes inspect -interfaceLanguage zh-Hans` 检查合成窗口，英文使用 `en`。对照整包更新时运行 `.build/check update-test 旧版路径/CropTack.app 新版路径/CropTack.app`，需具备相同签名身份且构建号递增。
 

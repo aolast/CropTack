@@ -29,6 +29,7 @@ func testPinUX() {
     check(a.level == .normal,"unpin")
     a.toggleLevel()
     check(a.level == .floating,"repin")
+    guard !quietTests else { return }
     a.orderFrontRegardless(); b.orderFrontRegardless()
     let solo = SoloPins()
     solo.toggle(a,among:[a,b,hidden])

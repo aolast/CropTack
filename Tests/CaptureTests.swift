@@ -151,6 +151,7 @@ func testToolbar() async {
     check(view.markedDocument?.hex(at:CGPoint(x:660,y:160)) == "#000000","inline redaction")
     check(view.markedDocument?.hex(at:CGPoint(x:660,y:12)) == "#FFFFFF","no toolbar pixels")
     for action in CaptureAction.allCases {
+        if quietTests && action == .scan { continue } // The scan strip is a child window.
         button(action.title).performClick(nil)
         if action == .scan {
             check(view.lens?.active == true && view.markedDocument != nil, "scan the marked result in place")
@@ -235,6 +236,7 @@ func testCaptureUX() async {
     smart.keyDown(with:NSEvent.keyEvent(with:.keyDown,location:seed,modifierFlags:[],timestamp:0,
         windowNumber:panel.windowNumber,context:nil,characters:"r",charactersIgnoringModifiers:"r",isARepeat:false,keyCode:15)!)
     check(!smart.cropOutline.isEmpty && smart.selection.approximately(curve.rect),"hover concave shape and press R")
+    guard !quietTests else { return }
     panel.contentView = view
     panel.makeFirstResponder(view)
     panel.makeKeyAndOrderFront(nil)

@@ -2,6 +2,8 @@ import AppKit
 import ScreenCaptureKit
 import Carbon.HIToolbox
 
+// No arguments is the everyday suite. Only explicit commands may use the desktop.
+let quietTests = CommandLine.arguments.count == 1
 
 func check(_ value: Bool, _ message: String) {
     if !value { print("FAIL", message); exit(1) }
@@ -225,40 +227,57 @@ func test() async {
         for _ in 0..<(CommandLine.arguments.contains("extended") ? 6 : 3) { await testManyPins(image, size:size) }
         exit(0)
     }
+    guard quietTests || ["full", "ux", "barcodes"].contains(CommandLine.arguments[1]) else {
+        print("Unknown test command. Run without arguments for quiet tests or use full for window tests.")
+        exit(2)
+    }
     do { try await testBarcodes(image) } catch { print(error); exit(1) }
     if CommandLine.arguments.contains("barcodes") { exit(0) }
     await testToolbar()
     await testMarkLayers()
     await testParameterWheel()
-    do { try await testPanels(image) } catch { print(error); exit(1) }
-    await testInlineEditing()
-    await testPinShadow()
+    if !quietTests {
+        do { try await testPanels(image) } catch { print(error); exit(1) }
+        await testInlineEditing()
+        await testPinShadow()
+    }
     await testCaptureUX()
     check(LocalUpdate.folder(for: "test.Snapin").path.hasSuffix("/Snapin/Updates"), "preserve pre-release updates")
     check(LocalUpdate.folder(for: "org.croptack.CropTack").path.hasSuffix("/CropTack/Updates"), "separate public updates")
     testPinUX()
-    testPinDragZones()
+    if !quietTests { testPinDragZones() }
     do { try await testTableImage() } catch { print(error); exit(1) }
     if CommandLine.arguments.contains("ux") { exit(0) }
     await testSmartHover()
     await testElements()
-    testLanguagePicker(image)
-    testShortcuts()
+    if !quietTests {
+        testLanguagePicker(image)
+        testShortcuts()
+    }
     await testFeatures(image, size: size)
     do { try await testMLXRows() } catch { print(error); exit(1) }
     let panel = KeyPanel(CGRect(origin: .zero, size: size))
     var result: CGRect?
     let selector = SelectionView(panel.frame, image: image) { _, rect in result = rect }
     panel.contentView = selector
-    panel.makeKeyAndOrderFront(nil)
+    if !quietTests { panel.makeKeyAndOrderFront(nil) }
     check(panel.animationBehavior == .none, "no automatic pop animation")
     check(panel.frame.size == size && selector.bounds.size == size, "capture overlay at final size")
     check(selector.layer?.sublayers?.first?.contentsScale == 2, "retina content scale")
     check(selector.layer?.sublayers?.first?.frame == selector.bounds, "no initial rescaling")
     func drag(_ type: NSEvent.EventType, x: Int, y: Int) {
-        panel.sendEvent(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: y), modifierFlags: [],
-                       timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
-                       context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!)
+        let event = NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: y), modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+            context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+        if !quietTests { panel.sendEvent(event); return }
+        // A hidden panel does not dispatch mouse events to its content view.
+        switch type {
+        case .leftMouseDown: selector.mouseDown(with: event)
+        case .leftMouseDragged: selector.mouseDragged(with: event)
+        case .leftMouseUp: selector.mouseUp(with: event)
+        case .rightMouseDown: selector.rightMouseDown(with: event)
+        default: preconditionFailure("Unexpected selection event")
+        }
     }
     drag(.leftMouseDown, x: 410, y: 130)
     drag(.leftMouseDragged, x: 10, y: 70)
@@ -274,14 +293,40 @@ func test() async {
     }
     print("100 crops ms", (CACurrentMediaTime() - start) * 1000)
     for engine in Engine.allCases {
-        await testPin(image: image, size: size, engine: engine)
+        if quietTests {
+            do {
+                let layout = try await Reader.shared.recognize(image, size: size, engine: engine)
+                check(layout.all == "Snapin Hello World\n截图文字测试", "bilingual OCR \(engine)")
+                print(engine, "bilingual OCR PASS")
+            } catch { print(engine, error); exit(1) }
+        } else {
+            await testPin(image: image, size: size, engine: engine)
+        }
         await Reader.shared.unload()
     }
-    print("PASS")
+    print(quietTests ? "Quiet tests PASS. Run make test-full for visible window tests." : "PASS")
     exit(0)
 }
 
 let app = NSApplication.shared
-app.setActivationPolicy(.accessory)
+if quietTests {
+    // A command-line process normally starts prohibited. AppKit can return
+    // false for a redundant change, so check the effective policy instead.
+    if app.activationPolicy() != .prohibited { app.setActivationPolicy(.prohibited) }
+    check(app.activationPolicy() == .prohibited, "disable test app activation")
+    for name in [NSApplication.didBecomeActiveNotification, NSWindow.didBecomeKeyNotification,
+                 NSWindow.didChangeOcclusionStateNotification] {
+        _ = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { event in
+            let window = event.object as? NSWindow
+            MainActor.assumeIsolated {
+                if name == NSWindow.didChangeOcclusionStateNotification,
+                   let window, !window.occlusionState.contains(.visible) { return }
+                check(false, "Quiet tests must stay in the background (\(name.rawValue))")
+            }
+        }
+    }
+} else {
+    app.setActivationPolicy(.accessory)
+}
 Task { await test() }
 app.run()

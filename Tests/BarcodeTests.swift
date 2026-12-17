@@ -68,6 +68,7 @@ func testBarcodes(_ ordinary: CGImage) async throws {
     let blank = sheet(300, [])
     let empty = try await reader.scan(blank)
     check(empty.isEmpty, "blank barcode scan")
+    guard !quietTests else { return }
 
     let board = NSPasteboard.withUniqueName()
     defer { board.releaseGlobally() }
