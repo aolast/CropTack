@@ -26,6 +26,7 @@ fi
     [[ $(plutil -extract status raw submission.json) == Accepted ]]
     shasum -a 256 CropTack-{MLX,ONNX}.{json,snapocr} | cmp - accepted.sha256
 )
+python3 Tools/appcast.py check
 cd .build/packages
 ocr=(../distribution/ocr/CropTack-{MLX,ONNX}.{json,snapocr})
 python3 - "$file" <<'PY'
@@ -49,6 +50,10 @@ trap 'rm -f "$notes"' EXIT
     echo
     echo "Open **$file** and drag CropTack into Applications. Allow screen recording when prompted."
     echo
+    echo '从 0.3.0 及更早版本升级，请先手动安装一次。此后可在应用内检查更新。'
+    echo
+    echo 'On 0.3.0 or earlier, install this release manually once to enable in-app updates.'
+    echo
     echo '可选 OCR 引擎请在「文字识别引擎」菜单中选择并确认下载。CropTack 会自动安装，无需另行下载附件。'
     echo
     echo 'To add an OCR engine, choose it from the Text Recognition Engine menu and confirm the download. CropTack installs it automatically.'
@@ -64,5 +69,5 @@ trap 'rm -f "$notes"' EXIT
     echo '~~~'
 } > "$notes"
 gh release create "$tag" --repo "$repo" --draft --target "$commit" --title "CropTack $version" \
-    --notes-file "$notes" "$file" "$file.sha256" "${ocr[@]}"
+    --notes-file "$notes" "$file" "$file.sha256" appcast.xml "${ocr[@]}"
 echo "Review the draft, then run git tag $tag $commit && git push origin refs/tags/$tag"

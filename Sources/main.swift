@@ -139,7 +139,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         status.menu = menu
     }
 
-    @objc private func showUpdate() { settingsWindow().show(page: 4) }
+    @objc private func showUpdate() {
+        #if canImport(Sparkle)
+        updates.check()
+        #else
+        settingsWindow().show(page: 4)
+        #endif
+    }
     @objc private func preferences() { settingsWindow().show() }
 
     private func settingsWindow() -> Settings {
@@ -186,8 +192,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         func item(_ action: Selector) -> NSMenuItem? {
             (menu.items + extra.items + management.items).first { $0.action == action }
         }
-        item(#selector(showUpdate))?.isHidden = updates.available == nil
-        if let version = updates.available { item(#selector(showUpdate))?.title = L10n.availableUpdate(version) }
+        let update = item(#selector(showUpdate))
+        #if canImport(Sparkle)
+        update?.isEnabled = updates.canCheck
+        #else
+        update?.isHidden = updates.available == nil
+        #endif
+        update?.title = updates.available.map { L10n.availableUpdate($0) } ?? L10n.checkUpdates
         let hasVisible = pins.contains(where: \.isVisible)
         let canRecover = prefs.bool(forKey: "remember") && recovery.last != nil
         item(#selector(restoreInput))?.isHidden = !pins.contains(where: \.ignoresMouseEvents)

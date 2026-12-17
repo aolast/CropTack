@@ -194,10 +194,10 @@
 "updateFound" = "Install CropTack %@?";
 "updateInfo" = "CropTack will restart to finish installing the verified update.";
 "installUpdate" = "Install and Restart";
-"updateBusy" = "Finish capturing and close your pins before updating.";
+"updateBusy" = "Finish pending tasks and close pins and dialogs, then try updating again.";
 "currentVersion" = "No newer version was found.";
 "badUpdate" = "Couldn’t verify the update’s signature or bundle identity.";
-"updateWeb" = "Updates are checked through the configured release channel.";
+"updateWeb" = "Check GitHub for new releases. You choose when to install.";
 "settingsSubtitle" = "Capture, pin and select text";
 
 "interfaceLanguage" = "Language";

@@ -27,6 +27,8 @@ struct LocalizationTests {
         precondition(progress.contains("42%") && progress.contains("58 MB"))
         precondition(L10n.ocrRemoteDetail("github.com").contains("github.com"))
         precondition(L10n.ocrDownloadInstall == (chinese ? "下载并安装" : "Download and Install"))
+        precondition(L10n.updateWeb.contains("GitHub"))
+        precondition(L10n.availableUpdate("0.3.1").contains("0.3.1"))
         let purpose = bundle.object(forInfoDictionaryKey: "NSScreenCaptureUsageDescription") as? String
         precondition(purpose?.contains(chinese ? "读取屏幕" : "captures the area") == true)
         precondition(L10n.watchWindow("App 100%") == (chinese ? "实时观看「App 100%」" : "Watch Live from App 100%"))

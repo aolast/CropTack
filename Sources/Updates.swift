@@ -72,7 +72,7 @@ enum LocalUpdate {
 }
 
 @MainActor
-final class Updates {
+final class Updates: NSObject {
     private(set) var checking = false
     var changed: () -> Void = {}
     private(set) var available: String?
@@ -88,7 +88,8 @@ final class Updates {
     var suspend: () -> Void = {}
     var restore: () -> Void = {}
     #if canImport(Sparkle)
-    private let remote = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+    private lazy var remote = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: self, userDriverDelegate: self)
+    var canCheck: Bool { remote.updater.canCheckForUpdates }
     #endif
     var automatic: Bool {
         get {
@@ -108,7 +109,14 @@ final class Updates {
         }
     }
     func start() {
-        #if !canImport(Sparkle)
+        #if canImport(Sparkle)
+        // Preserve an explicit opt-out from the local updater, without resetting future choices.
+        let prefs = UserDefaults.standard
+        if prefs.object(forKey: "SUEnableAutomaticChecks") == nil && prefs.bool(forKey: "disableUpdateCheck") {
+            prefs.set(false, forKey: "SUEnableAutomaticChecks")
+        }
+        remote.startUpdater()
+        #else
         schedule?.cancel()
         guard automatic else { return }
         schedule = Task { [weak self] in
@@ -209,3 +217,34 @@ final class Updates {
         #endif
     }
 }
+
+#if canImport(Sparkle)
+extension Updates: SPUUpdaterDelegate, @preconcurrency SPUStandardUserDriverDelegate {
+    // Background checks announce the version in the menu. A click brings Sparkle forward.
+    var supportsGentleScheduledUpdateReminders: Bool { true }
+
+    func standardUserDriverShouldHandleShowingScheduledUpdate(_ update: SUAppcastItem,
+                                                              andInImmediateFocus immediateFocus: Bool) -> Bool {
+        false
+    }
+
+    func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem,
+                                                  state: SPUUserUpdateState) {
+        available = update.displayVersionString
+        changed()
+    }
+
+    func standardUserDriverWillFinishUpdateSession() {
+        available = nil
+        changed()
+    }
+
+    func updaterShouldRelaunchApplication(_ updater: SPUUpdater) -> Bool {
+        guard ready() else {
+            PinFeedback.notify(L10n.updateBusy, kind: .warning)
+            return false
+        }
+        return true
+    }
+}
+#endif

@@ -241,7 +241,7 @@ final class Settings: NSWindow {
                   on: status == .enabled || status == .requiresApproval)
             if status == .requiresApproval { buttons([(L10n.loginSettings,#selector(loginSettings))]) }
             #if canImport(Sparkle)
-            check("arrow.triangle.2.circlepath", L10n.autoCheck, "checkUpdates", L10n.updateWeb, on:updates.automatic)
+            check("arrow.triangle.2.circlepath", L10n.autoCheck, "checkUpdates", updates.available.map { L10n.availableUpdate($0) } ?? L10n.updateWeb, on:updates.automatic)
             buttons([(L10n.checkUpdates,#selector(checkVersion))])
             #else
             check("arrow.triangle.2.circlepath", L10n.autoCheck, "checkUpdates", updates.detail, on:updates.automatic)

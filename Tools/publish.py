@@ -7,20 +7,22 @@ import plistlib
 import re
 import subprocess
 
+import appcast
+
 
 def api(endpoint, *args):
     return subprocess.check_output(["gh", "api", endpoint, *args])
 
 
 def verify(assets, name, fetch):
-    expected = {name, name + ".sha256"}
+    expected = {name, name + ".sha256", "appcast.xml"}
     workers = ("CropTack-MLX", "CropTack-ONNX")
     expected.update(worker + ext for worker in workers for ext in (".json", ".snapocr"))
     if len(assets) != len(expected) or {a["name"] for a in assets} != expected:
-        raise SystemExit("Expected DMG, checksum and both OCR components with manifests")
+        raise SystemExit("Expected DMG, signed appcast, checksum and both OCR components with manifests")
     data = {}
     for asset in assets:
-        limit = 4096 if asset["name"].endswith((".json", ".sha256")) else 256 * 1024 * 1024
+        limit = 4096 if asset["name"].endswith((".json", ".sha256", ".xml")) else 256 * 1024 * 1024
         if asset["state"] != "uploaded" or not 0 < asset["size"] <= limit:
             raise SystemExit("Incomplete upload")
         content = fetch(asset["id"])
@@ -31,7 +33,9 @@ def verify(assets, name, fetch):
     if data[name + ".sha256"] != f"{digest}  {name}\n".encode():
         raise SystemExit("DMG checksum or filename mismatch")
     print(f"Verified {name}   {digest}")
-    build = int(plistlib.loads(Path("Info.plist").read_bytes())["CFBundleVersion"])
+    info = plistlib.loads(Path("Info.plist").read_bytes())
+    appcast.verify(info, data[name], data["appcast.xml"])
+    build = int(info["CFBundleVersion"])
     for worker in workers:
         archive = data[worker + ".snapocr"]
         manifest = json.loads(data[worker + ".json"])

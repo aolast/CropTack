@@ -140,6 +140,8 @@ Use **source px** for annotations regardless of canvas zoom and **pt** for inter
 
 ### Focus, dismissal and recovery
 
+- Background checks keep focus where it is. Show the available version in the menu and General settings. Keep Check for Updates keyboard accessible when automatic checks are off. Cancel keeps the current version. If pins or tasks block a restart, explain how to retry.
+
 - **Preview safely.** Hover reveals information and a click begins interaction. Link previews leave focus alone. Edit after selection and open only a valid URL with explicit confirmation. Keep the original drag target when moving across other controls.
 - **Route keys to the editor first.** Prioritize input methods, active text fields, local panels and then the canvas. Protect numeric drafts from scrolling. Return or Tab commits a toolbar field. Signal invalid values and restore the last valid value. Tab moves between size fields and invalid dimensions stay available for correction. Esc closes one layer and returns focus to the originating canvas or insertion point.
 - **Keep feedback near the result.** Show parameter changes in the preview and transient status in a HUD. Explain corrections in place and preserve recoverable input. Offer Undo or Retry where possible. Explain the scope of irreversible loss before proceeding and offer Cancel.

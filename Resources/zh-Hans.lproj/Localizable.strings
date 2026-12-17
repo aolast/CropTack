@@ -193,10 +193,10 @@
 "updateFound" = "安装 CropTack %@？";
 "updateInfo" = "CropTack 将重新启动以完成已验证的更新。";
 "installUpdate" = "安装并重启";
-"updateBusy" = "请先结束截图并关闭贴图，再安装更新。";
+"updateBusy" = "请先完成当前任务并关闭贴图和对话框，再重试更新。";
 "currentVersion" = "未发现更新版本。";
 "badUpdate" = "无法验证更新包的签名或应用身份。";
-"updateWeb" = "通过配置的发布渠道检查更新。";
+"updateWeb" = "从 GitHub 检查正式版，由你决定何时安装。";
 "settingsSubtitle" = "截图、贴图与选字";
 
 "interfaceLanguage" = "界面语言";

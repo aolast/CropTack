@@ -14,7 +14,7 @@
 
 `make dmg` 使用本机 Apple Development 身份，输出 `.build/packages/CropTack-<版本>-Local.dmg`。这是本机测试包。打开镜像后可把 CropTack 拖到「应用程序」。切换位置前先关闭旧进程，避免运行两个实例争用快捷键。当前工作区的应用路径为 `.build/CropTack.app`。
 
-默认构建不包含 Sparkle，不主动请求网络更新。设置 → 通用 → 打开本机更新目录，将同一签名身份、更高构建号的完整 `CropTack.app` 放在 `~/Library/Application Support/CropTack/Updates/`，无需放 DMG。启动 8 秒后和之后每 24 小时检查一次，支持手动检查与关闭自动检查。只有在没有截图、贴图、延时任务或弹窗，且用户确认后才安装。应用复制到当前安装目录旁边的私有临时目录，复核代码签名要求、嵌套代码、包标识和版本，再交换目录并重启。若打开失败则尝试交换回旧版。原安装目录必须可写。
+默认开发构建不包含 Sparkle，不主动请求网络更新。设置 → 通用 → 打开本机更新目录，将同一签名身份、更高构建号的完整 `CropTack.app` 放在 `~/Library/Application Support/CropTack/Updates/`，无需放 DMG。启动 8 秒后和之后每 24 小时检查一次，支持手动检查与关闭自动检查。只有在没有截图、贴图、延时任务或弹窗，且用户确认后才安装。应用复制到当前安装目录旁边的私有临时目录，复核代码签名要求、嵌套代码、包标识和版本，再交换目录并重启。若打开失败则尝试交换回旧版。原安装目录必须可写。
 
 ### 保持更新前后的签名身份一致
 
@@ -50,26 +50,26 @@ GitHub 发行版使用下述在线组件源。开发或离线安装时可使用�
 1. 在登录钥匙串中配置包含私钥的 Developer ID Application 身份。用 `security find-identity -v -p codesigning` 检查。有多张同类证书时传入 `SIGN_IDENTITY=<SHA1>`。
 2. 使用 `xcrun notarytool store-credentials CropTack-notary`，按本机交互提示配置凭据。已有凭据可将其名称单独写入 `.local/notary-profile`。显式设置的 `NOTARY_PROFILE` 优先于本地文件，未指定时使用 `CropTack-notary`。运行 `bash Tools/notarize.sh --check-profile` 可向 Apple 验证凭据，不上传应用。密码、私钥或令牌只保存在钥匙串或专用密钥存储中。
 3. 在可显示测试窗口的图形会话中运行 `make test-full` 和 `make experience`。用 `make distribution` 生成带时间戳和强化运行时的 Developer ID 构建，不提交公证。
-4. 明确准备提交 Apple 后，运行 `make notarize`。它会重新构建公开版本，用相同的 Developer ID 签名两个组件并在隔离目录测试安装。脚本将同一批签名文件打成 ZIP 提交 Apple，确认通过后记录组件校验值，随后提交应用归档，等待结果、装订并验证凭证，再创建签名 DMG，提交并装订镜像。任一阶段失败都要保留日志并排查。公证后的产物位于 `.build/packages/CropTack-<版本>-DeveloperID.dmg`。脚本不对外公开发布文件。
+4. 明确准备提交 Apple 后，运行 `make notarize`。它会重新构建公开版本，用相同的 Developer ID 签名两个组件并在隔离目录测试安装。脚本将同一批签名文件打成 ZIP 提交 Apple，确认通过后记录组件校验值，随后提交应用归档，等待结果、装订并验证凭证，再创建签名 DMG，提交并装订镜像。任一阶段失败都要保留日志并排查。公证后的产物位于 `.build/packages/CropTack-<版本>-DeveloperID.dmg`。装订后脚本还会签名最终的 arm64 分发镜像并生成 appcast.xml，详见下节。脚本不对外公开发布文件。
 5. 首次切换至 Developer ID 可能改变代码签名要求。本机更新器会拒绝不匹配的身份。更换身份应通过手动安装公开版完成，随后核对系统权限、快捷键和登录项。
 
 公证并装订成功后，脚本在同一目录生成 `CropTack-<版本>-arm64.dmg` 和对应的 `.dmg.sha256`。在干净的 Mac 上验证下载、首次启动、授权与升级后，再将这两个文件和 `.build/distribution/ocr/` 下的两个组件、两份清单一并发布。组件归档的固定格式不含装订票据，首次运行时需实测系统在线获取公证票据。用 `shasum -a 256 -c CropTack-<版本>-arm64.dmg.sha256` 校验。Local 包、未装订的中间产物和未经独立验证的 OCR 组件不进入发布附件。
 
 ### 标签发布
 
-签名和 Apple 公证在维护者的 Mac 上完成。GitHub 只接收最终 DMG、校验文件、两组 OCR 附件和项目源码，不需要配置 Apple 私钥或公证凭据。[暂存脚本](Tools/stage-release.sh) 和发布工作流都会核对官方仓库的数字 ID。维护独立发行版时，请同步修改脚本、工作流和 Sources/OCRDownload.swift 中的仓库 ID、仓库名及 Makefile 中的下载链接，并使用自己的签名身份。
+签名和 Apple 公证在维护者的 Mac 上完成。GitHub 只接收最终 DMG、签名更新清单、校验文件、两组 OCR 附件和项目源码，不需要配置 Apple 私钥或公证凭据。[暂存脚本](Tools/stage-release.sh) 和发布工作流都会核对官方仓库的数字 ID。维护独立发行版时，请同步修改脚本、工作流和 Sources/OCRDownload.swift 中的仓库 ID、仓库名及 Makefile 中的下载链接，并使用自己的签名身份。
 
 1. 在干净的发行提交上执行上述测试和公证，将同一提交推到 `main`。检查 DMG 与应用的版本、签名和装订状态。
-2. 运行 `bash Tools/stage-release.sh`。脚本检查远端提交、镜像校验值、装订和 Gatekeeper 结果，检查 OCR 下载地址、公证结果和文件校验值，将六份文件上传到目标为完整提交 SHA 的草稿。检查草稿，保持未发布状态。
+2. 运行 `bash Tools/stage-release.sh`。脚本检查远端提交、镜像校验值、装订和 Gatekeeper 结果，检查 OCR 下载地址、公证结果和文件校验值，将七份文件上传到目标为完整提交 SHA 的草稿。检查草稿，保持未发布状态。
 3. 确认后执行脚本输出的两条命令，创建并推送对应的版本标签。仅新建的 `v数字.数字.数字` 标签触发 [发布工作流](.github/workflows/release.yml)。分支推送、PR 和标签删除不触发发布作业。
-4. Ubuntu 作业核对版本、变更记录、草稿提交和附件清单，下载六份文件，检查组件构建号与大小并重新计算 SHA-256，通过后发布。此步骤只做一致性校验。签名和公证验证仍由本机负责。核对发布页和下载后的校验值，并在没有本机组件的 Mac 上选用 MLX、CPU 和 Core ML，验证下载及识别。
+4. Ubuntu 作业核对版本、变更记录、草稿提交和附件清单，下载七份文件，检查组件构建号与大小并重新计算 SHA-256，通过后发布。CI 还会用公钥验证更新清单和 DMG 的 Ed25519 签名、对应版本和下载地址。Apple 签名与公证验证由本机负责。核对发布页和下载后的校验值，并在没有本机组件的 Mac 上选用 MLX、CPU 和 Core ML，验证下载及识别。
 
 缺少草稿或校验失败时作业会停止。若仅是附件上传失败，修正同一提交的草稿并重跑失败作业。若需要修改源码，递增版本并使用新标签。已发布的标签和镜像保持不变。
 
 ## HTTPS 更新渠道
 
-在确定生产地址之前保持本机模式。可选的网络构建使用 [Sparkle](https://sparkle-project.org/documentation/) 的更新器，依赖与校验值固定在 Tools/sparkle.sh。默认不创建密钥或上传文件。
+从 0.3.1 起，正式包内置 [Sparkle](https://sparkle-project.org/documentation/)，默认检查 [GitHub 最新正式版清单](https://github.com/aolast/CropTack/releases/latest/download/appcast.xml)。0.3.0 及更早版本须先手动升级一次。后台检查只提示版本，用户确认后才下载更新。关闭自动检查仍可手动查询。
 
-- 运行 `make .build/sparkle/.checked` 安装构建依赖。准备正式发布时按 Sparkle 官方指南使用 `.build/sparkle/bin/generate_keys`，保留更新签名私钥，只将公钥作为 `ED_PUBLIC_KEY` 传入。它与 Apple 开发者签名是两套密钥。
-- 传入 `FEED_URL=https://你的发布域名/appcast.xml` 和 `ED_PUBLIC_KEY=你的公钥`。使用 `make https-preview` 测试临时构建，使用 `make notarize` 构建并提交正式包。不要让临时构建替换本机正式应用。
-- 在单独的发布目录放置已公证的 DMG，用 `.build/sparkle/bin/generate_appcast` 创建更新元数据，并按官方流程在自己的 HTTPS 托管服务发布更新文件与签名信息。此渠道替换本机目录检查，需从低版本到新版本进行实机升级验证。
+- [Tools/sparkle.sh](Tools/sparkle.sh) 固定框架版本与校验值。发布机需有 Node.js 18+ 以验证 Ed25519 签名，登录钥匙串中需保留以公开 Bundle ID 为账户名的 Sparkle 私钥。使用 `generate_keys --account org.croptack.CropTack -p` 核对公钥与 [Tools/appcast.py](Tools/appcast.py) 一致。妥善备份私钥，勿提交或上传。换机时迁移原密钥。更换密钥前请遵循 Sparkle 的密钥轮换流程。
+- `make notarize` 最后使用 `sign_update` 签署装订后的镜像和只含该版本的清单。用 `python3 Tools/appcast.py check` 复查。不得在签名后修改文件。每个正式版都须上传同名的 `appcast.xml`，其中的 DMG 链接固定指向该标签。发布后核对 latest 跳转、签名和版本比较结果。
+- 测试其他渠道时可用 `make https-preview FEED_URL=... ED_PUBLIC_KEY=...` 临时构建。不要覆盖已安装的正式应用。

@@ -739,6 +739,8 @@ header .wrap{gap:clamp(18px,3vw,46px)}
     "编号数字始终逐个调整，其他标记不随之改变。编号直径、马赛克色块和模糊半径每步 2 px，按住 ⇧ 每步 10 px。": "Change one number at a time without renumbering others. Badge diameter, mosaic block size and blur radius change by 2 px, or 10 px with Shift.",
     "键盘与焦点": "Keyboard focus",
     "先交给输入法和活动文本框，再交给局部面板和画布。Tab 在尺寸框间移动，Esc 逐层退出。被动预览和提示不抢焦点。": "Input methods and active text fields come first, then panels and the canvas. Tab moves between dimensions. Esc closes one layer at a time. Previews and hints leave focus alone.",
+    "应用更新": "App updates",
+    "后台检查更新不抢焦点。菜单栏和通用页显示可用版本，关闭自动检查后仍可用键盘选择「检查更新」。取消时保留当前版本，确认安装后若仍有贴图或未完成任务，提示用户处理后重试。": "Background checks keep focus where it is. Show the available version in the menu and General settings. Keep Check for Updates keyboard accessible when automatic checks are off. Cancel keeps the current version. If pins or tasks block a restart, explain how to retry.",
     "错误与恢复": "Error recovery",
     "地址有误时，保留输入并在地址下说明问题，修正后再启用打开操作。临时失败提供重试，重要且不可恢复的操作先说明影响。": "Keep invalid addresses editable and explain the issue below the field. Enable Open after correction. Offer Retry for temporary issues and explain irreversible consequences in advance.",
     "← 工具栏预览": "← Toolbar preview",
@@ -1592,6 +1594,7 @@ function interaction(){
  [tr('工具栏和贴图'),tr('滚动工具区只浏览工具。选画笔后，在画布上滚动调大小，按住 ⌘ 或 ⌃ 滚动调画笔不透明度。每格 1 px 或 1 个百分点，⇧ 加速 5 倍。松手后旧笔迹不自动选中，可继续覆盖绘制。其他工具下，贴图画面上普通滚动缩放，⌃ 滚动每格调整贴图透明度 5 个百分点。')],
  [tr('编号与效果'),tr('编号数字始终逐个调整，其他标记不随之改变。编号直径、马赛克色块和模糊半径每步 2 px，按住 ⇧ 每步 10 px。')],
  [tr('键盘与焦点'),tr('先交给输入法和活动文本框，再交给局部面板和画布。Tab 在尺寸框间移动，Esc 逐层退出。被动预览和提示不抢焦点。')],
+ [tr('应用更新'),tr('后台检查更新不抢焦点。菜单栏和通用页显示可用版本，关闭自动检查后仍可用键盘选择「检查更新」。取消时保留当前版本，确认安装后若仍有贴图或未完成任务，提示用户处理后重试。')],
  [tr('错误与恢复'),tr('地址有误时，保留输入并在地址下说明问题，修正后再启用打开操作。临时失败提供重试，重要且不可恢复的操作先说明影响。')]
  ])}
  <div class="section"><a href="#toolbar">${tr('← 工具栏预览')}</a><a href="#review">${tr('交互验收 →')}</a></div></div>`;

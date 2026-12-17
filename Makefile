@@ -1,11 +1,16 @@
 APP = .build/CropTack.app
+SPARKLE = .build/sparkle-2.11.0
 # Local development may retain a pre-release identity. Never carry it into distribution.
 PUBLIC_ID := $(shell plutil -extract CFBundleIdentifier raw Info.plist)
 ifeq ($(DISTRIBUTION),1)
 override APP_BUNDLE_ID := $(PUBLIC_ID)
 VERSION := $(shell plutil -extract CFBundleShortVersionString raw Info.plist)
 OCR_BASE_URL ?= https://github.com/aolast/CropTack/releases/download/v$(VERSION)/
-export OCR_BASE_URL
+FEED_URL ?= https://github.com/aolast/CropTack/releases/latest/download/appcast.xml
+ifndef ED_PUBLIC_KEY
+ED_PUBLIC_KEY := $(shell python3 Tools/appcast.py public-key)
+endif
+export OCR_BASE_URL FEED_URL ED_PUBLIC_KEY
 else
 APP_BUNDLE_ID ?= $(if $(wildcard .local/bundle-id),$(shell cat .local/bundle-id),$(PUBLIC_ID))
 endif
@@ -30,8 +35,8 @@ SOURCES = $(APP_SOURCES) .build/L10n.swift
 LIB_SOURCES = $(filter-out Sources/main.swift,$(SOURCES))
 
 ifneq ($(strip $(FEED_URL)),)
-WEB = .build/sparkle/.checked
-WEB_FLAGS = -F .build/sparkle -framework Sparkle
+WEB = $(SPARKLE)/.checked
+WEB_FLAGS = -F $(SPARKLE) -framework Sparkle
 endif
 
 .PHONY: build test test-full test-barcodes test-ux run bench local profile check-localizations test-localizations
@@ -94,7 +99,7 @@ test-ocr-packs: .build/check
 	xcrun swiftc -swift-version 6 -module-cache-path .build/cache $^ -o .build/draw-icon
 	.build/draw-icon .build/CropTack.iconset
 	iconutil -c icns .build/CropTack.iconset -o $@
-.build/sparkle/.checked: Tools/sparkle.sh
+$(SPARKLE)/.checked: Tools/sparkle.sh
 	bash Tools/sparkle.sh
 # Rebuild on channel changes in either direction, including a switch back to offline.
 .PHONY: force-configuration
@@ -115,11 +120,17 @@ $(BIN): .build/CropTack.icns Design/CropTack-menu.svg $(WEB) $(SOURCES) $(TABLES
 ifneq ($(strip $(FEED_URL)),)
 	@case "$$FEED_URL" in https://?*) ;; *) echo "HTTPS feed required"; exit 1;; esac
 	@printf '%s' "$$ED_PUBLIC_KEY" | grep -Eq '^[A-Za-z0-9+/]{43}=$$' || { echo "Set ED_PUBLIC_KEY"; exit 1; }
-	ditto .build/sparkle/Sparkle.framework $(CONTENTS)/Frameworks/Sparkle.framework
-	cp .build/sparkle/LICENSE $(CONTENTS)/Resources/Sparkle-LICENSE
+	ditto $(SPARKLE)/Sparkle.framework $(CONTENTS)/Frameworks/Sparkle.framework
+	cp $(SPARKLE)/LICENSE $(CONTENTS)/Resources/Sparkle-LICENSE
 	plutil -insert SUFeedURL -string "$$FEED_URL" $(CONTENTS)/Info.plist
 	plutil -insert SUPublicEDKey -string "$$ED_PUBLIC_KEY" $(CONTENTS)/Info.plist
 	plutil -insert SUEnableAutomaticChecks -bool YES $(CONTENTS)/Info.plist
+	plutil -insert SUAllowsAutomaticUpdates -bool NO $(CONTENTS)/Info.plist
+	plutil -insert SUVerifyUpdateBeforeExtraction -bool YES $(CONTENTS)/Info.plist
+	plutil -insert SURequireSignedFeed -bool YES $(CONTENTS)/Info.plist
+	plutil -insert SURequireFeedBundleIdentifier -bool YES $(CONTENTS)/Info.plist
+	plutil -insert SUSignedFeedFailureExpirationInterval -integer 0 $(CONTENTS)/Info.plist
+	plutil -insert SUAllowsPackageUpdates -bool NO $(CONTENTS)/Info.plist
 endif
 	cp -R Resources/*.lproj $(CONTENTS)/Resources/
 ifneq ($(strip $(OCR_BASE_URL)),)
@@ -175,6 +186,7 @@ notarize: distribution
 	$(MAKE) release-ocr DISTRIBUTION=1
 	bash Tools/notarize.sh --ocr
 	bash Tools/notarize.sh .build/distribution/CropTack.app
+	python3 Tools/appcast.py sign $(SPARKLE)/bin
 experience: .build/check
 	.build/check scenes
 	.build/check many

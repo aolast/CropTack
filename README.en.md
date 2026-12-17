@@ -10,6 +10,8 @@ Pin screenshots above other windows, select text directly in the image, and pres
 
 Open the arm64 DMG, drag CropTack into Applications, then grant screen recording access when prompted. Apple Vision works out of the box.
 
+On 0.3.0 or earlier, install the latest release manually once. Then use Check for Updates in the menu bar to find GitHub releases. You can turn off automatic checks in Settings → General.
+
 ## Demos
 
 Select any preview for the 1440 × 900 MP4. These recordings use CropTack’s native views with scripted input and sample data. The grid illustrates the actual tab-separated clipboard contents.
