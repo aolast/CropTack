@@ -108,7 +108,7 @@ function capture(rect,final=true) {
     photo.height = h*density;
   }
   const ctx = photo.getContext('2d');
-  ctx.scale(density,density);
+  ctx.setTransform(density,0,0,density,0,0);
   ctx.translate(-x,-y);
   ctx.drawImage($('#screen'),0,0,layout.W,layout.H);
   const n = layout.note;

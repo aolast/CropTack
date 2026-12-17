@@ -1,0 +1,66 @@
+// Start the local server as described in README.md, then run with Playwright.
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+
+async function checkCapture(page) {
+  const mismatch = await page.evaluate(() => {
+    const frame = document.querySelector('#selection');
+    const snap = document.querySelector('#snapshot');
+    const screen = document.querySelector('#screen');
+    const ratio = screen.width / screen.clientWidth;
+    const x = Math.round(parseFloat(frame.style.left) * ratio);
+    const y = Math.round(parseFloat(frame.style.top) * ratio);
+    const pixels = (canvas, x, y) => canvas.getContext('2d').getImageData(x, y, snap.width, snap.height).data;
+    const expected = pixels(screen, x, y);
+    return pixels(snap, 0, 0).findIndex((value, index) => value !== expected[index]);
+  });
+  assert.equal(mismatch, -1, 'Screenshot pixels must match the selected area');
+}
+
+async function check(browser, locale, width) {
+  const page = await browser.newPage({locale, viewport: {width, height:900}, reducedMotion:'reduce'});
+  page.setDefaultTimeout(10000);
+  // Keep the test independent of system clipboard permissions and contents.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async value => window.copied = value } });
+  });
+  await page.goto(process.env.SITE || 'http://127.0.0.1:8613/', {waitUntil:'commit'});
+  await page.waitForSelector('#size');
+  assert.equal(await page.locator('html').getAttribute('lang'), locale.startsWith('zh')?'zh-Hans':'en');
+  for (const action of ['#try','#try','#reset']) {
+    await page.click(action);
+    await checkCapture(page);
+  }
+  await page.keyboard.press('ArrowLeft');
+  await checkCapture(page);
+  const rect = await page.locator('#selection').boundingBox();
+  await page.mouse.move(rect.x+30,rect.y+35);
+  await page.mouse.down();
+  await page.mouse.move(rect.x+42,rect.y+10,{steps:12});
+  await page.mouse.up();
+  await checkCapture(page);
+  await page.click('#pin');
+  await checkCapture(page);
+  const word = page.locator('#words span').filter({hasText:'CT-'});
+  const r = await word.boundingBox();
+  await page.mouse.move(r.x+1,r.y+10);
+  await page.mouse.down();
+  await page.mouse.move(r.x+r.width-1,r.y+10,{steps:10});
+  await page.mouse.up();
+  await page.keyboard.press('Meta+c');
+  assert.equal(await page.evaluate(()=>window.copied),'CT-8274-9316');
+  await page.click('#insert');
+  assert.equal(await page.inputValue('#note'),'CT-8274-9316');
+  await page.close();
+  console.log(locale, width, 'PASS');
+}
+
+(async () => {
+  const browser = await chromium.launch({channel:'chrome'});
+  try {
+    await check(browser,'zh-CN',1440);
+    await check(browser,'en-US',390);
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

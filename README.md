@@ -25,3 +25,5 @@ The sample runs locally in the browser. It draws a fictitious hotel reservation 
 - `docs/desktop.css` follows the layout in `Sources/CaptureTools.swift` and `Sources/SelectionAids.swift`. Update matching labels from the app string tables when the native controls change.
 
 To check a release, try both locales on desktop and a narrow touchscreen. Pin with Return or the blue pin, select the booking number, copy and paste it into the note. Try a smaller rectangle around only the first few characters. Verify PNG size, arrow undo, editing with Command-E, scroll zoom, Control-scroll opacity and double-click to close. The browser demo illustrates a subset of the app. The videos show the native UI, including actual recognition and code scanning.
+
+For the automated screenshot and text-selection regression test, use Chrome and Playwright. With the preview running, run `SITE=http://127.0.0.1:8000/ node test.cjs`. The test substitutes a clipboard writer to avoid changing the system clipboard.
