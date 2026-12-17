@@ -165,13 +165,13 @@ final class Settings: NSWindow {
         body.addSubview(group)
         y -= 42
     }
-    private func hint(_ text: String) {
+    private func hint(_ text: String, height: CGFloat = 40) {
         let info = NSTextField(wrappingLabelWithString: text)
         info.font = DesignTokens.Font.caption
         info.textColor = .secondaryLabelColor
-        info.frame = CGRect(x:8,y:y-38,width:body.bounds.width-16,height:34)
+        info.frame = CGRect(x:8,y:y-height+2,width:body.bounds.width-16,height:height-2)
         body.addSubview(info)
-        y -= 40
+        y -= height
     }
     @objc func reload() {
         body.subviews.forEach { $0.removeFromSuperview() }
@@ -194,9 +194,10 @@ final class Settings: NSWindow {
         case .pins:
             check("square.on.square", L10n.pinGlow, "disableGlow", L10n.pinGlowHint)
             check("plus.magnifyingglass", L10n.hud, "disableHUD", L10n.wheelHint)
+            check("play.rectangle", L10n.liveHUD, "disableLiveHUD")
             check("clock.arrow.circlepath", L10n.remember, "remember")
-            hint(L10n.moveHint)
-            hint(L10n.dragHint)
+            hint(L10n.moveHint, height: 22)
+            hint(L10n.dragHint, height: 22)
         case .text:
             let engines = NSPopUpButton()
             for engine in Engine.allCases {

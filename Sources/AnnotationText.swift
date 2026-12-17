@@ -110,6 +110,7 @@ final class AnnotationText: NSTextView {
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if owner?.handleFontKey(event) == true { return true }
         let flags = event.modifierFlags.intersection([.command,.option,.control,.shift])
         guard flags == .command || flags == [.command,.shift] else { return false }
         if flags == .command, let style = TextStyle(rawValue: event.charactersIgnoringModifiers?.lowercased() ?? "") {

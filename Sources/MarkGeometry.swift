@@ -25,6 +25,7 @@ extension Mark {
             path.move(to: points[0])
             for i in 1..<(points.count - 1) {
                 let a = points[i], b = points[i+1]
+                if corners.contains(i) { path.addLine(to: b); continue }
                 path.addQuadCurve(to: CGPoint(x: (a.x+b.x)/2, y: (a.y+b.y)/2), control: a)
             }
             path.addLine(to: points.last!)
@@ -33,11 +34,34 @@ extension Mark {
         return path
     }
 
+    // Sweep an axis-aligned square between samples. Each hull winds in the
+    // same direction so reversals and overlaps never cut holes in the mask.
+    func squareBrushPath(radius: CGFloat) -> CGPath {
+        let path = CGMutablePath()
+        func stamp(_ p: CGPoint) -> CGRect {
+            CGRect(origin: p, size: .zero).insetBy(dx: -radius, dy: -radius)
+        }
+        if points.count == 1 { path.addRect(stamp(points[0])) }
+        for i in points.indices.dropFirst() {
+            var a = stamp(points[i-1]), b = stamp(points[i])
+            if a.minX > b.minX { swap(&a, &b) }
+            let rising = a.minY <= b.minY
+            path.move(to: a.origin)
+            path.addLine(to: rising ? CGPoint(x: a.maxX, y: a.minY) : b.origin)
+            path.addLine(to: CGPoint(x: b.maxX, y: b.minY))
+            path.addLine(to: CGPoint(x: b.maxX, y: b.maxY))
+            path.addLine(to: rising ? CGPoint(x: b.minX, y: b.maxY) : CGPoint(x: a.maxX, y: a.maxY))
+            path.addLine(to: CGPoint(x: a.minX, y: a.maxY))
+            path.closeSubpath()
+        }
+        return path
+    }
+
     // Avoid selecting the empty corners of a diagonal line or a curved path.
     func hits(_ p: CGPoint, tolerance: CGFloat, interior: Bool) -> Bool {
         let r = rect
-        let d = tolerance + (tool == .shape && shape.filled ? 0 : width / 2)
-        let pad = hasEndpoints ? width*5+d : d
+        let d = tolerance + (tool == .shape && shape.filled ? 0 : (brushSize ?? width) / 2)
+        let pad = hasEndpoints ? width*5+d : (brushSize == nil ? d : tolerance)
         guard r.insetBy(dx: -pad, dy: -pad).contains(p) else { return false }
         func near(_ a: CGPoint, _ b: CGPoint) -> Bool {
             let dx = b.x - a.x, dy = b.y - a.y
@@ -51,6 +75,12 @@ extension Mark {
             let x = (p.x - box.midX) / box.width, y = (p.y - box.midY) / box.height
             return x*x + y*y <= 0.25
         }
+        if brushSize != nil {
+            if usesSquareTip { return squareBrushPath(radius: d).contains(p) }
+            if points.count == 1 { return near(points[0], points[0]) }
+            for i in points.indices.dropFirst() where near(points[i-1], points[i]) { return true }
+            return false
+        }
         switch tool {
         case .arrow, .line:
             if line.route != .curve {
@@ -61,9 +91,6 @@ extension Mark {
                 if !(line.start != .none && atTip(points[0]) || line.end != .none && atTip(points.last!)) { return false }
             }
             return LineGeometry(line, points: points, width: width).hits(p, tolerance: tolerance)
-        case .pen:
-            for i in points.indices.dropFirst() where near(points[i-1], points[i]) { return true }
-            return false
         case .shape:
             let solid = interior || shape.filled || r.width <= 2*d || r.height <= 2*d
             switch shape.kind {
@@ -185,20 +212,42 @@ struct MarkDrag {
         return false
     }
 
-    func rect(to p: CGPoint, minimum: CGFloat) -> CGRect {
-        let dx = p.x - start.x, dy = p.y - start.y
-        guard case .edge(let x, let y) = grip else { return box.offsetBy(dx: dx, dy: dy) }
-        let w = max(min(box.width, minimum), box.width + CGFloat(x)*dx)
-        let h = max(min(box.height, minimum), box.height + CGFloat(y)*dy)
-        return CGRect(x: x < 0 ? box.maxX - w : box.minX,
-                      y: y < 0 ? box.maxY - h : box.minY, width: w, height: h)
+    func offset(to p: CGPoint, snap: Bool) -> CGPoint {
+        var d = CGPoint(x: p.x-start.x, y: p.y-start.y)
+        if snap {
+            if abs(d.x) >= abs(d.y) { d.y = 0 } else { d.x = 0 }
+        }
+        return d
     }
 
-    func transform(_ source: Mark, to p: CGPoint, unit: CGFloat, snap: Bool) -> Mark {
+    func rect(to p: CGPoint, minimum: CGFloat, snap: Bool = false, centered: Bool = false) -> CGRect {
+        let d = offset(to: p, snap: false)
+        guard case .edge(let x, let y) = grip else {
+            let move = offset(to: p, snap: snap)
+            return box.offsetBy(dx: move.x, dy: move.y)
+        }
+        let factor: CGFloat = centered ? 2 : 1
+        let dx = CGFloat(x)*d.x*factor, dy = CGFloat(y)*d.y*factor
+        var w = max(min(box.width, minimum), box.width + dx)
+        var h = max(min(box.height, minimum), box.height + dy)
+        if snap, x != 0, y != 0, box.width > 0, box.height > 0 {
+            // Project the pointer onto the original diagonal, keeping the opposite corner fixed.
+            let scale = 1 + (dx*box.width + dy*box.height)/(box.width*box.width + box.height*box.height)
+            let ratio = max(min(1, minimum/min(box.width, box.height)), scale)
+            w = box.width*ratio
+            h = box.height*ratio
+        }
+        return CGRect(x: centered ? box.midX-w/2 : (x < 0 ? box.maxX-w : box.minX),
+                      y: centered ? box.midY-h/2 : (y < 0 ? box.maxY-h : box.minY), width: w, height: h)
+    }
+
+    func transform(_ source: Mark, to p: CGPoint, unit: CGFloat, snap: Bool, centered: Bool = false) -> Mark {
         let dx = p.x-start.x, dy = p.y-start.y
         var mark = source
         switch grip {
-        case .move: return source.moved(dx: dx, dy: dy)
+        case .move:
+            let d = offset(to: p, snap: snap)
+            return source.moved(dx: d.x, dy: d.y)
         case .endpoint(let i):
             guard source.points.count > 1 else { return source }
             let other = source.points[i == 0 ? (source.isPolygon ? source.points.count-1 : 1) : i-1]
@@ -217,11 +266,25 @@ struct MarkDrag {
                 mark.width = max(1, source.width + delta/5)
                 return mark
             }
-            let target = rect(to: p, minimum: 4*unit)
-            if source.tool == .pen || source.usesContour {
+            let diameter = source.brushSize ?? 0
+            let scaleBrush = snap && x != 0 && y != 0 && diameter > 0
+            let target = rect(to: p, minimum: scaleBrush ? 4*unit : max(4*unit, diameter), snap: snap, centered: centered)
+            if scaleBrush {
+                let scale = min(256/diameter, max(1/diameter, target.width/box.width))
+                let anchor = CGPoint(x: centered ? box.midX : (x < 0 ? box.maxX : box.minX),
+                                     y: centered ? box.midY : (y < 0 ? box.maxY : box.minY))
                 mark.points = source.points.map {
-                    CGPoint(x: box.width == 0 ? box.minX : target.minX + ($0.x-box.minX)*target.width/box.width,
-                            y: box.height == 0 ? box.minY : target.minY + ($0.y-box.minY)*target.height/box.height)
+                    CGPoint(x: anchor.x + ($0.x-anchor.x)*scale, y: anchor.y + ($0.y-anchor.y)*scale)
+                }
+                if source.tool == .pen { mark.width *= scale } else { mark.effectBrush.size *= scale }
+                return mark
+            }
+            if source.usesContour || source.brushSize != nil {
+                let path = box.insetBy(dx: diameter/2, dy: diameter/2)
+                let resized = target.insetBy(dx: diameter/2, dy: diameter/2)
+                mark.points = source.points.map {
+                    CGPoint(x: path.width == 0 ? path.minX : resized.minX + ($0.x-path.minX)*resized.width/path.width,
+                            y: path.height == 0 ? path.minY : resized.minY + ($0.y-path.minY)*resized.height/path.height)
                 }
             } else {
                 mark.points = [target.origin, CGPoint(x: target.maxX, y: target.maxY)]

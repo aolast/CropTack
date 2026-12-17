@@ -12,7 +12,7 @@ func testCaptureRecovery(_ image: CGImage) async {
     }, onTimeout: { timeouts += 1 })
     let access = ScreenAccess(preflight: { true })
     func start() async {
-        await capture.begin(pin: true, access: access) { _, _, _ in
+        await capture.begin(pin: true, access: access) { _, _, _, _ in
             check(false, "discard obsolete capture")
         }
     }
@@ -54,7 +54,7 @@ func testCaptureRecovery(_ image: CGImage) async {
 
 extension CaptureTools {
     func testButton(_ title: String) -> NSButton {
-        (subviews + subviews.flatMap(\.subviews)).compactMap { $0 as? CaptureButton }.first { $0.toolTip == title }!
+        (subviews + subviews.flatMap(\.subviews)).compactMap { $0 as? CaptureButton }.first { $0.accessibilityLabel() == title }!
     }
 
     func testScrollTools(pin: Bool) {

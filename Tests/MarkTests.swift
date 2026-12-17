@@ -1,7 +1,53 @@
 import AppKit
 
 @MainActor
+private func testBrushPixels() {
+    let g = rgbaContext(160, 120)!
+    g.setFillColor(gray: 1, alpha: 1)
+    g.fill(CGRect(x: 0, y: 0, width: 160, height: 120))
+    g.setFillColor(gray: 0, alpha: 1)
+    for x in stride(from: 80, to: 160, by: 2) {
+        g.fill(CGRect(x: x, y: 0, width: 1, height: 120))
+    }
+    let original = Markup(g.makeImage()!)
+    var model = original
+    let a = CGPoint(x: 30, y: 40), b = CGPoint(x: 130, y: 40), c = CGPoint(x: 130, y: 90)
+    let mark = Mark(tool: .pen, points: [a,b,c,b,a], color: .black, width: 20, opacity: 0.5)
+    model.change { $0.marks = [mark] }
+    let center = model.hex(at: a)
+    check(center == "#7F7F7F" || center == "#808080", "overlapping segments apply opacity once")
+    check(model.hex(at: CGPoint(x: 22,y: 40)) == center && model.hex(at: CGPoint(x: 21,y: 31)) == "#FFFFFF",
+          "round end cap")
+    var square = mark
+    square.penTip = .square
+    model.change { $0.marks = [square] }
+    let corner = CGPoint(x: 21, y: 31)
+    check(model.hex(at: corner) == center && square.hits(corner, tolerance: 0, interior: false) &&
+          !mark.hits(corner, tolerance: 0, interior: false), "square pen paints and selects its corners")
+    square.points = [a]
+    model.change { $0.marks = [square] }
+    check(model.hex(at: corner) == center && model.hex(at: CGPoint(x: 41, y: 40)) == "#FFFFFF", "single square stamp")
+    for effect in Tool.effects {
+        var stroke = Mark(tool: effect, points: [a,b,c], effectBrush: EffectBrush(shape: .round, size: 20))
+        model.change { $0.marks = [stroke] }
+        let filtered = model.render()!
+        let outside = CGPoint(x: 92, y: 72)
+        check(!pixelsEqual(filtered, original.original) && model.hex(at: outside) == original.hex(at: outside) &&
+              !stroke.hits(outside, tolerance: 0, interior: true), "effect follows the open path")
+        stroke.effectBrush.shape = .square
+        model.change { $0.marks = [stroke] }
+        let corner = CGPoint(x: 139,y: 99)
+        stroke.points = [a,c,b,a]
+        check(stroke.hits(corner, tolerance: 0, interior: false) && stroke.hits(CGPoint(x: 80,y: 65), tolerance: 0, interior: false),
+              "square brush covers corners and connects distant samples")
+        check(!pixelsEqual(filtered, model.render()!), "square tip changes output")
+    }
+}
+
+@MainActor
 func testMarkLayers() async {
+    testBrushPixels()
+    testEditorGestures()
     testLineStyles()
     let preference = UserDefaults.standard.object(forKey: "preferBlur")
     defer { UserDefaults.standard.set(preference, forKey: "preferBlur") }
@@ -28,6 +74,34 @@ func testMarkLayers() async {
     tools.testButton(L10n.lineAndArrow).performClick(nil)
     let canvas = view.subviews.compactMap { $0 as? Canvas }.first!
     let empty = canvas.model
+    canvas.tool = .pen
+    canvas.mouseDown(with: event(.leftMouseDown, 130, 160))
+    canvas.mouseDragged(with: event(.leftMouseDragged, 250, 175))
+    panel.sendEvent(NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: .shift, timestamp: 0,
+        windowNumber: panel.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
+        isARepeat: false, keyCode: 56)!)
+    check(canvas.draft?.points == [CGPoint(x: 160, y: 120), CGPoint(x: 400, y: 120)], "capture relays Shift at rest")
+    await inspect(panel, "gesture-straight")
+    canvas.mouseUp(with: event(.leftMouseUp, 250, 175, flags: .shift))
+    canvas.history(redo: false)
+    if CommandLine.arguments.contains("inspect") {
+        canvas.tool = .shape
+        canvas.shape = ShapeStyle()
+        for x: CGFloat in [100, 220, 410] {
+            canvas.mouseDown(with: event(.leftMouseDown, x, 200))
+            canvas.mouseUp(with: event(.leftMouseUp, x+72, 250))
+        }
+        canvas.tool = .select
+        canvas.mouseDown(with: event(.leftMouseDown, 440, 220))
+        canvas.mouseDragged(with: event(.leftMouseDragged, 371, 222))
+        await inspect(panel, "gesture-alignment")
+        canvas.mouseUp(with: event(.leftMouseUp, 371, 222))
+        canvas.mouseDown(with: event(.leftMouseDown, 75, 180))
+        canvas.mouseUp(with: event(.leftMouseUp, 310, 275))
+        await inspect(panel, "gesture-selection")
+        canvas.model = empty
+    }
+    canvas.tool = .preferredLine
     func drag(_ x: CGFloat, _ y: CGFloat, _ dx: CGFloat = 0, _ dy: CGFloat = 0, flags: NSEvent.ModifierFlags = []) {
         canvas.mouseDown(with: event(.leftMouseDown, x, y, flags: flags))
         if dx != 0 || dy != 0 {
@@ -43,6 +117,13 @@ func testMarkLayers() async {
             charactersIgnoringModifiers: chars, isARepeat: repeatKey, keyCode: code)!
     }
     func property(_ value: Int, number: Bool = false) {
+        if canvas.styleTool == .pen {
+            let fields = tools.subviews.flatMap(\.subviews).flatMap(\.subviews).compactMap { $0 as? NSTextField }
+            let input = fields.first { $0.accessibilityLabel() == L10n.penOpacity && !$0.isHiddenOrHasHiddenAncestor }!
+            input.integerValue = value
+            input.delegate?.controlTextDidEndEditing?(Notification(name: NSControl.textDidEndEditingNotification, object: input))
+            return
+        }
         let menu = tools.propertyMenu(numbers: number)
         let i = menu.indexOfItem(withTag: value)
         check(i >= 0, "available property")
@@ -86,11 +167,12 @@ func testMarkLayers() async {
     check(canvas.tool == .select && canvas.selectedMark == blurred, "convert a selected region without leaving pointer mode")
 
     let cases: [(Tool, ShapeStyle.Kind)] = ShapeStyle.Kind.allCases.filter { !$0.usesContour }.map { (.shape, $0) }
-        + [Tool.highlight, .mosaic, .blur, .pen, .line, .arrow].map { ($0, .rectangle) }
+        + [Tool.pen, .mosaic, .blur, .line, .arrow].map { ($0, .rectangle) }
     for (tool, kind) in cases {
         canvas.model = empty
         canvas.tool = tool
         if tool == .shape { canvas.shape = ShapeStyle(kind: kind) }
+        if tool == .pen { canvas.stroke = 32 }
         drag(110, 160, 120, 80)
         let mark = canvas.model.state.marks[0]
         check(canvas.selectedMark == mark && mark.tool == tool, "retains selected layer \(tool)")
@@ -102,15 +184,17 @@ func testMarkLayers() async {
         drag(170, 200, 20, 15)
         let moved = mark.moved(dx: 40, dy: 30)
         check(canvas.selectedMark == moved && canvas.styleTool == tool, "move selected \(tool)")
-        drag(250, 255, 30, 10)
+        let radius = (mark.brushSize ?? 0) / 2
+        drag(250 + radius/2, 255 + radius/2, 30, 10)
         let resized = canvas.model.state.marks[0]
-        check(resized.rect == CGRect(x: 160, y: 150, width: 300, height: 180), "resize \(tool) \(resized.rect)")
+        check(resized.rect == CGRect(x: 160, y: 150, width: 300, height: 180).insetBy(dx: -radius, dy: -radius),
+              "resize \(tool) \(resized.rect)")
         canvas.history(redo: false)
         check(canvas.model.state.marks == [moved], "one undo per resize \(tool)")
         canvas.history(redo: true)
         check(canvas.model.state.marks == [resized], "redo resize \(tool)")
         drag(205, 220)
-        if tool == .highlight {
+        if tool == .pen {
             property(60)
             check(canvas.selectedMark?.opacity == 0.6, "opacity saved")
         } else if tool == .blur || tool == .mosaic {
@@ -139,6 +223,18 @@ func testMarkLayers() async {
     let palette = tools.testButton(L10n.rectangle).superview!
     let paint = palette.subviews.compactMap { $0 as? NSSegmentedControl }.first { !$0.isHidden }!
     let pixels = palette.subviews.compactMap { $0 as? PixelControls }.first!
+    for kind in [Tool.pen, .text, .line, .arrow, .number, .mosaic, .blur, .shape] {
+        canvas.tool = kind
+        let visible = palette.subviews.filter { !$0.isHidden }.reduce(CGRect.null) { $0.union($1.frame) }
+        let row = palette.convert(visible, to: tools)
+        check(abs(row.midX - tools.bounds.midX) < 0.01 && tools.bounds.contains(row), "centered options for \(kind)")
+    }
+    canvas.tool = .pen
+    drag(350, 250)
+    check(canvas.selectedMark?.points.count == 1 && canvas.model.hex(at: canvas.selectedMark!.points[0]) != "#FFFFFF",
+          "a brush tap paints a dot")
+    canvas.model = empty
+    canvas.tool = .shape
     func fill(_ enabled: Bool) {
         paint.selectedSegment = enabled ? 1 : 0
         check(paint.sendAction(paint.action, to: paint.target), "change shape paint")
@@ -153,9 +249,9 @@ func testMarkLayers() async {
     check(!outline.hits(center, tolerance: 1, interior: false) && canvas.model.hex(at: center) == "#FFFFFF",
           "outline leaves the middle open")
     await inspect(panel, "shape-outline")
-    let origin = paint.convert(CGPoint.zero, to: tools)
     fill(true)
-    check(paint.convert(CGPoint.zero, to: tools) == origin, "paint controls stay under the cursor")
+    check(palette.bounds.maxX == paint.frame.maxX && palette.frame.midX == tools.bounds.midX,
+          "center the visible controls when fill hides the stroke width")
     check(pixels.isHidden && canvas.selectedMark!.hits(center, tolerance: 1, interior: false),
           "fill hides width and makes the middle draggable")
     let sampler = tools.testButton(L10n.sampleColor)
@@ -261,14 +357,16 @@ func testMarkLayers() async {
     check(canvas.selectedMark?.rect.size == CGSize(width:120,height:120), "circular badge resize")
 
     canvas.model = empty
-    canvas.tool = .highlight
+    canvas.tool = .pen
+    canvas.stroke = 32
+    canvas.opacity = 0.32
     drag(110, 150, 180, 120)
     let first = canvas.selectedMark!
     drag(160, 200, 175, 100, flags: .option)
     canvas.color = .systemBlue
     canvas.restyle()
     let second = canvas.selectedMark!
-    let overlap = CGPoint(x: 320, y: 240)
+    let overlap = CGPoint(x: 320, y: 244)
     let original = canvas.model.render()!
     let menu = canvas.layerMenu(at: overlap)!
     menu.performActionForItem(at: menu.indexOfItem(withTitle: L10n.markBack))
@@ -326,10 +424,10 @@ func testMarkLayers() async {
     canvas.tool = .number
     drag(375, 210)
     property(80)
-    canvas.tool = .highlight
+    canvas.tool = .pen
     drag(280, 140, 180, 30)
     property(45)
-    await inspect(panel, "mark-highlight")
+    await inspect(panel, "mark-pen")
     let source = canvas.selectedMark!
     let region = view.selection
     view.keyDown(with: key(124, [.numericPad, .function]))

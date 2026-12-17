@@ -49,7 +49,7 @@ final class Capture {
     private let timeout: Duration
     private let screenshot: @MainActor (CGRect, CGFloat) async throws -> CGImage
     private let onTimeout: () -> Void
-    typealias Completion = (CGImage, CGRect, Markup?) -> Void
+    typealias Completion = (CGImage, CGRect, Markup?, LiveRegion?) -> Void
     private(set) var last: CaptureRegion?
     private var session: Scrolling?
     private var generation = 0
@@ -159,7 +159,7 @@ final class Capture {
                 }
                 let snap = try await take(screen)
                 guard token == generation, let part = last.crop(snap, in: screen.frame) else { return }
-                completion(part.image, last.frame, part.document)
+                completion(part.image, last.frame, part.document, nil)
                 return
             }
             let smart = !UserDefaults.standard.bool(forKey: "disableSmart")
@@ -242,18 +242,19 @@ final class Capture {
             document = crop.document
         }
         let pinFrame = view.window?.convertToScreen(view.previewRect)
+        let live = view.action == .pin && document == nil ? view.liveRegion(in: frame) : nil
         cancel()
-        deliver(image, region, view.action, completion, document: document, pinFrame: pinFrame)
+        deliver(image, region, view.action, completion, document: document, pinFrame: pinFrame, live: live)
     }
 
     private func deliver(
         _ image: CGImage, _ region: CaptureRegion, _ action: CaptureAction,
-        _ completion: Completion, document: Markup? = nil, pinFrame: CGRect? = nil
+        _ completion: Completion, document: Markup? = nil, pinFrame: CGRect? = nil, live: LiveRegion? = nil
     ) {
         switch action {
         case .copy: copyImage(image)
         case .save: PNG.save(image)
-        case .pin: completion(image, pinFrame ?? region.frame, document)
+        case .pin: completion(image, pinFrame ?? region.frame, document, live)
         case .cancel: return
         }
         last = region
@@ -274,14 +275,14 @@ final class Capture {
                 let source = try await request.wait(timeout) { try await WindowSource(target, area: r) }
                 guard token == generation else { return }
                 if scroll {
-                    let controller = Scrolling(source) { completion($0, $1, nil) }
+                    let controller = Scrolling(source) { completion($0, $1, nil, nil) }
                     controller.closed = { [weak self] in self?.session = nil }
                     session = controller
                     controller.begin()
                 } else {
                     let result = try await request.wait(timeout) { try await source.take() }
                     guard token == generation else { return }
-                    deliver(result, CaptureRegion(r), action, completion)
+                    deliver(result, CaptureRegion(r), action, completion, live: LiveRegion(area: r, candidates: [target]))
                 }
             } catch is WindowSource.Failure {
                 guard token == generation else { return }

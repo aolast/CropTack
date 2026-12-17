@@ -227,6 +227,9 @@ func inspect(_ panel: NSWindow, _ name: String) async {
         try await Task.sleep(for: .milliseconds(250))
         let source = try await WindowSource(target, area: panel.frame)
         let image = try await source.take()
+        if CommandLine.arguments.contains("inspect-retina") {
+            try PNG.data(image).write(to: URL(fileURLWithPath: ".build/" + name + "@2x.png"))
+        }
         let g = rgbaContext(image.width / 2, image.height / 2)!
         g.draw(image, in: CGRect(x: 0, y: 0, width: g.width, height: g.height))
         try PNG.data(g.makeImage()!).write(to: URL(fileURLWithPath: ".build/" + name + ".png"))

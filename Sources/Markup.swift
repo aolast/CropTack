@@ -2,11 +2,10 @@ import AppKit
 import CoreImage
 
 enum Tool: Int, CaseIterable {
-    case select, shape, line, arrow, pen, text, highlight, number, mosaic, blur, crop, picker
+    case select, shape, line, arrow, pen, text, number, mosaic, blur, crop, picker
 
     static let effects: [Tool] = [.mosaic, .blur]
     var isEffect: Bool { Self.effects.contains(self) }
-
     var presentation: (icon: String, title: String) {
         switch self {
         case .select: ("cursorarrow", L10n.selectTool)
@@ -15,7 +14,6 @@ enum Tool: Int, CaseIterable {
         case .arrow: ("arrow.up.right", L10n.arrow)
         case .pen: ("pencil.tip", L10n.pen)
         case .text: ("character.cursor.ibeam", L10n.textTool)
-        case .highlight: ("highlighter", L10n.highlight)
         case .number: ("1.circle", L10n.number)
         case .mosaic: ("square.grid.3x3.fill", L10n.mosaic)
         case .blur: ("drop", L10n.blur)
@@ -25,6 +23,27 @@ enum Tool: Int, CaseIterable {
     }
     var title: String { presentation.title }
     var icon: String { presentation.icon }
+}
+
+enum PenTip: Int, CaseIterable {
+    case round, square
+    var icon: String { self == .round ? "circle" : "square" }
+    var title: String { self == .round ? L10n.roundBrush : L10n.squareBrush }
+}
+
+struct EffectBrush: Equatable {
+    enum Shape: Int, CaseIterable {
+        case rectangle, square, round
+        var title: String {
+            switch self {
+            case .rectangle: L10n.blockBrush
+            case .square: L10n.squareBrush
+            case .round: L10n.roundBrush
+            }
+        }
+    }
+    var shape: Shape = .rectangle
+    var size: CGFloat = 32
 }
 
 struct ShapeStyle: Equatable {
@@ -98,9 +117,18 @@ struct Mark: Equatable {
     var color: NSColor = .systemRed
     var width: CGFloat = 5
     var shape = ShapeStyle()
+    var corners = IndexSet()
     var lineStyle: LineStyle?
     var line: LineStyle { lineStyle ?? .standard(for: tool) }
-    var opacity: CGFloat = 0.32
+    var opacity: CGFloat = 1
+    var penTip: PenTip = .round
+    // Effect marks keep their block size or blur radius independent of the brush.
+    var effectBrush = EffectBrush()
+    var usesSquareTip: Bool { tool == .pen ? penTip == .square : effectBrush.shape == .square }
+    var brushSize: CGFloat? {
+        if tool == .pen { return width }
+        return tool.isEffect && effectBrush.shape != .rectangle ? effectBrush.size : nil
+    }
     var text = ""
     var typeset: AnnotationLayout?
     // Click-created boxes grow downwards until the user sets a height.
@@ -120,9 +148,11 @@ struct Mark: Equatable {
             guard let typeset else { return CGRect(origin: points[0], size: (text as NSString).size(withAttributes: attributes)) }
             return CGRect(x: points[0].x, y: points[0].y, width: typeset.width, height: textHeight ?? typeset.size.height)
         }
-        return points.dropFirst().reduce(CGRect(origin: points[0], size: .zero)) {
+        let box = points.dropFirst().reduce(CGRect(origin: points[0], size: .zero)) {
             $0.union(CGRect(origin: $1, size: .zero))
         }.standardized
+        guard let diameter = brushSize else { return box }
+        return box.insetBy(dx: -diameter/2, dy: -diameter/2)
     }
     var attributes: [NSAttributedString.Key: Any] {
         if tool == .number {
@@ -162,9 +192,6 @@ struct Mark: Equatable {
             g.drawPath(using: shape.filled ? .fill : .stroke)
         case .line, .arrow:
             if points.count > 1 { LineGeometry(line, points: points, width: width).draw(in: g) }
-        case .pen:
-            g.addLines(between: points)
-            g.strokePath()
         case .text:
             if let typeset {
                 g.clip(to: r)
@@ -176,14 +203,27 @@ struct Mark: Equatable {
             let size = (text as NSString).size(withAttributes: attributes)
             let point = CGPoint(x: a.x - size.width/2, y: a.y - size.height/2)
             (text as NSString).draw(at: point, withAttributes: attributes)
-        case .highlight:
-            g.setAlpha(opacity)
-            g.fill(r)
-        case .blur, .mosaic:
+        case .pen, .blur, .mosaic:
+            if tool == .pen { g.setAlpha(opacity) }
+            if let diameter = brushSize {
+                // Paint once through the whole stroke, even where it crosses itself.
+                if usesSquareTip { g.addPath(squareBrushPath(radius: diameter/2)) }
+                else if points.count == 1 { g.addEllipse(in: r) }
+                else {
+                    g.setLineWidth(diameter)
+                    g.addLines(between: points)
+                    g.replacePathWithStrokedPath()
+                }
+                g.clip()
+            }
+            if tool == .pen { g.fill(r); return }
             let image = CIImage(cgImage: original)
-            let area = r.integral.intersection(image.extent)
+            let region = r.integral.intersection(image.extent)
+            let area = region.intersection(g.boundingBoxOfClipPath.integral)
             guard !area.isEmpty else { return }
-            let result = image.cropped(to: area).clampedToExtent().applyingFilter(
+            // A moving brush must sample the same source at every drag event.
+            let source = brushSize == nil ? image.cropped(to: region) : image
+            let result = source.clampedToExtent().applyingFilter(
                 tool == .blur ? "CIGaussianBlur" : "CIPixellate",
                 parameters: [tool == .blur ? kCIInputRadiusKey : kCIInputScaleKey: width * 4])
             if let output = Self.filters.createCGImage(result, from: area) { g.draw(output, in: area) }
@@ -216,8 +256,8 @@ struct Markup {
     private(set) var state: State
     private struct HistoryEntry {
         let state: State
-        let selection: Int?
-        let inverseSelection: Int?
+        let selection: IndexSet
+        let inverseSelection: IndexSet
 
         func inverse(_ current: State) -> HistoryEntry {
             HistoryEntry(state: current, selection: inverseSelection, inverseSelection: selection)
@@ -236,7 +276,7 @@ struct Markup {
 
     mutating func endAdjustment() { undoGroup = nil }
 
-    private mutating func remember(selection: Int? = nil, inverse: Int? = nil) {
+    private mutating func remember(selection: IndexSet = [], inverse: IndexSet = []) {
         past.append(HistoryEntry(state: state, selection: selection, inverseSelection: inverse))
         if past.count > 80 { past.removeFirst() }
         future.removeAll()
@@ -250,14 +290,14 @@ struct Markup {
 
     mutating func duplicate(_ copy: Mark, from index: Int) {
         endAdjustment()
-        remember(selection: index, inverse: state.marks.count)
+        remember(selection: [index], inverse: [state.marks.count])
         state.marks.append(copy)
     }
 
     // Only successive changes to one property on one mark share a snapshot.
     mutating func adjust(_ mark: Mark, at index: Int, group: UUID) {
-        if group != undoGroup || past.last?.selection != index {
-            remember(selection: index, inverse: index)
+        if group != undoGroup || past.last?.selection != [index] {
+            remember(selection: [index], inverse: [index])
             undoGroup = group
         }
         state.marks[index] = mark
@@ -267,22 +307,42 @@ struct Markup {
         }
     }
 
-    @discardableResult mutating func undo() -> Int? {
+    // Keep all members in paint order, including when duplicating a group.
+    mutating func editGroup(_ indices: IndexSet, offset: CGPoint?, copy: Bool = false, group: UUID? = nil) -> IndexSet {
+        let result = offset == nil ? IndexSet() :
+            (copy ? IndexSet(integersIn: state.marks.count..<(state.marks.count+indices.count)) : indices)
+        if group == nil || group != undoGroup || past.last?.selection != indices {
+            remember(selection: indices, inverse: result)
+            undoGroup = group
+        }
+        if let offset {
+            for i in indices {
+                let moved = state.marks[i].moved(dx: offset.x, dy: offset.y)
+                if copy { state.marks.append(moved) } else { state.marks[i] = moved }
+            }
+        } else {
+            for i in indices.reversed() { state.marks.remove(at: i) }
+        }
+        return result
+    }
+
+    @discardableResult mutating func undo() -> IndexSet {
         endAdjustment()
-        guard let previous = past.popLast() else { return nil }
+        guard let previous = past.popLast() else { return [] }
         future.append(previous.inverse(state))
         state = previous.state
         return previous.selection
     }
-    @discardableResult mutating func redo() -> Int? {
+    @discardableResult mutating func redo() -> IndexSet {
         endAdjustment()
-        guard let next = future.popLast() else { return nil }
+        guard let next = future.popLast() else { return [] }
         past.append(next.inverse(state))
         state = next.state
         return next.selection
     }
 
-    func draw(in g: CGContext, draft: Mark? = nil, replacing index: Int? = nil, overlay: Bool = false) {
+    func draw(in g: CGContext, draft: Mark? = nil, replacing index: Int? = nil, overlay: Bool = false,
+              moving: IndexSet = [], by offset: CGPoint = .zero, copy: Bool = false) {
         g.saveGState()
         defer { g.restoreGState() }
         state.frame.draw(g, crop: state.crop)
@@ -291,10 +351,14 @@ struct Markup {
         if let mask { g.addPath(mask); g.clip() }
         // Preserve stacking order while dragging an existing mark.
         for (i, saved) in state.marks.enumerated() {
-            guard let mark = i == index ? draft : saved else { continue }
+            guard var mark = i == index ? draft : saved else { continue }
+            if !copy && offset != .zero && moving.contains(i) { mark = saved.moved(dx: offset.x, dy: offset.y) }
             if mark.rect.insetBy(dx: -mark.width * 6, dy: -mark.width * 6).intersects(g.boundingBoxOfClipPath) {
                 mark.draw(g, original: original)
             }
+        }
+        if copy, offset != .zero {
+            for i in moving { state.marks[i].moved(dx: offset.x, dy: offset.y).draw(g, original: original) }
         }
         if index == nil { draft?.draw(g, original: original) }
     }

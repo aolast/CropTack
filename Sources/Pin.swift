@@ -1,7 +1,8 @@
 import AppKit
 
 class Pin: KeyPanel {
-    private(set) var bitmap: CGImage
+    private var still: CGImage
+    var bitmap: CGImage { picture.liveImage ?? still }
     private(set) var picture: PinView
     private let scroll = NSScrollView()
     private var document: Markup?
@@ -38,15 +39,20 @@ class Pin: KeyPanel {
     private let board: NSPasteboard
     private var deferredCopy: Int?
     private var job: Task<Void, Never>?
+    private var liveRegion: LiveRegion?
+    private var liveTask: Task<Void, Never>?
+    private(set) var watching = false
     var onClose: ((Pin) -> Void)?
     var onSolo: ((Pin) -> Void)?
     var isSolo = false
 
-    init(image: CGImage, frame: CGRect, board: NSPasteboard = .general, engine: Engine = .preferred, postpone: Bool = false, document: Markup? = nil) {
+    init(image: CGImage, frame: CGRect, board: NSPasteboard = .general, engine: Engine = .preferred,
+         postpone: Bool = false, document: Markup? = nil, live: LiveRegion? = nil) {
         self.document = document
+        liveRegion = document == nil ? live : nil
         self.board = board
         self.engine = engine
-        bitmap = image
+        still = image
         picture = PinView(image: image, size: frame.size)
         // A long document scrolls inside the screen-sized viewport. Avoid allocating
         // a window backing store the height of the whole document at startup.
@@ -85,7 +91,7 @@ class Pin: KeyPanel {
 
     var hasOpaqueImage: Bool {
         if let editing { return editing.canvas.model.hasOpaqueBackground }
-        return document?.hasOpaqueBackground ?? [.none,.noneSkipLast,.noneSkipFirst].contains(bitmap.alphaInfo)
+        return document?.hasOpaqueBackground ?? [.none,.noneSkipLast,.noneSkipFirst].contains(still.alphaInfo)
     }
 
     // Submit the image first. Coalesce order/key changes, including pins
@@ -122,10 +128,12 @@ class Pin: KeyPanel {
     override func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {
         if place == .out { lens?.dismiss(); picture.hideLinks() }
         super.order(place,relativeTo:otherWin)
+        syncLiveStream()
         syncShadow()
     }
     override func orderFrontRegardless() {
         super.orderFrontRegardless()
+        syncLiveStream()
         syncShadow()
     }
     override var alphaValue: CGFloat {
@@ -146,6 +154,59 @@ class Pin: KeyPanel {
     }
     @objc func toggleGlow() { glow.toggle(); syncShadow() }
     @objc func toggleIcons() { ignoreIcons.toggle(); applyText() }
+
+    // MARK: - Live viewing
+
+    @objc func toggleLive() {
+        guard liveRegion != nil, editing == nil else { return }
+        watching.toggle()
+        if watching {
+            lens?.dismiss()
+            job?.cancel()
+            job = nil
+            deferredCopy = nil
+            rawLayout = nil
+            table = nil
+            picture.resetReading()
+            picture.finishReading(nil)
+            // An unchanged edit session may have retained the original pixels for redo.
+            document = nil
+        }
+        syncLiveStream()
+        if !watching {
+            if requiresManualReading { state = { L10n.longRead } }
+            else { read() }
+        }
+    }
+
+    private func syncLiveStream() {
+        guard watching, isVisible, let liveRegion else {
+            guard liveTask != nil else { return }
+            liveTask?.cancel()
+            liveTask = nil
+            still = bitmap
+            picture.freeze(still)
+            return
+        }
+        guard liveTask == nil else { return }
+        liveTask = Task { [weak self] in
+            var first = true
+            try? await liveRegion.watch { [weak self] frame in
+                guard let self, !Task.isCancelled else { return }
+                picture.displayFrame(frame)
+                if first {
+                    first = false
+                    if !UserDefaults.standard.bool(forKey: "disableLiveHUD") {
+                        showHUD(L10n.liveStarted, symbol: "play.rectangle")
+                    }
+                }
+            }
+            // A failed start and a lost stream both preserve the last frame.
+            guard let self, !Task.isCancelled else { return }
+            toggleLive()
+            PinFeedback.notify(L10n.liveStopped, kind: .error, near: self)
+        }
+    }
 
     // MARK: - Text recognition and selection
 
@@ -263,6 +324,8 @@ class Pin: KeyPanel {
 
     override func close() {
         picture.hideLinks()
+        watching = false
+        syncLiveStream()
         lens?.dismiss()
         feedback?.hide()
         feedback = nil
@@ -289,7 +352,9 @@ class Pin: KeyPanel {
         case .magnify:
             zoomAroundPointer(1 + event.magnification, at: event.locationInWindow)
             return
-        case .flagsChanged where editing == nil && (picture.hasLinks || (!locked && [58, 61].contains(event.keyCode))):
+        case .flagsChanged where editing != nil:
+            editing?.canvas.updateModifiers(event.modifierFlags)
+        case .flagsChanged where picture.hasLinks || (!locked && [58, 61].contains(event.keyCode)):
             invalidateCursorRects(for: picture)
             picture.refreshLinks()
         case .leftMouseDown where event.clickCount == 2 && editing == nil && lens?.active != true:
@@ -302,7 +367,10 @@ class Pin: KeyPanel {
             picture.hideLinks()
             showMenu(event)
             return
+        case .keyUp:
+            if editing?.canvas.handleGestureKey(event) == true { return }
         case .keyDown:
+            if editing?.canvas.handleGestureKey(event) == true { return }
             if let input = editing?.canvas.input, firstResponder === input {
                 input.keyDown(with: event)
                 return
@@ -401,6 +469,10 @@ class Pin: KeyPanel {
     // MARK: - Context menu
 
     private func showMenu(_ event: NSEvent) {
+        NSMenu.popUpContextMenu(pinMenu(), with: event, for: picture)
+    }
+
+    func pinMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
         @discardableResult
@@ -418,29 +490,38 @@ class Pin: KeyPanel {
             add(title, nil, icon: icon).submenu = sub
             return sub
         }
-        let selected = !picture.selectedText.isEmpty
-        add(state(), nil, enabled: false)
-        add(L10n.copyImage, #selector(copyBitmap), selected ? "" : "c", icon: "photo")
-        if selected { add(L10n.copySelection, #selector(copySelection), "c", icon: "text.cursor") }
-        add(L10n.copyAll, #selector(copyAll), enabled: picture.layoutText?.lines.isEmpty == false, icon: "text.alignleft")
-        let grid = detectedTable()
-        let label = grid.map { L10n.tableLabel(String($0.cells.count), String($0.cells[0].count)) } ?? L10n.copyTable
-        let copy = add(label, #selector(copyTable), "c", enabled: grid != nil, icon: "tablecells")
-        copy.keyEquivalentModifierMask = [.command, .shift]
-        copy.toolTip = grid == nil ? L10n.tableMissing : L10n.tableHint
-        menu.addItem(.separator())
-        add(L10n.edit, #selector(edit), "e", icon: "pencil.tip")
-        add(L10n.save, #selector(save), "s", icon: "square.and.arrow.down")
-        add(L10n.scanCodes, #selector(scanCodes), "b", icon: "qrcode.viewfinder")
-        let text = group(L10n.ocrActions, "text.viewfinder")
-        if !picture.visibleRect.insetBy(dx:-0.001,dy:-0.001).contains(picture.bounds) {
-            add(L10n.readVisible, #selector(readVisible), to: text)
+        if let liveRegion {
+            let name = NSRunningApplication(processIdentifier: liveRegion.target.pid)?.localizedName
+            let start = name.map { L10n.watchWindow($0) } ?? L10n.watchLive
+            add(watching ? L10n.freezeLive : start, #selector(toggleLive), icon: watching ? "pause.circle" : "play.circle")
         }
-        add(L10n.reread, #selector(reread), to: text)
-        add(L10n.detailed, #selector(detail), to: text)
-        text.addItem(.separator())
-        add(L10n.columns, #selector(columns), enabled: rawLayout != nil, to: text).state = columnMode ? .on : .off
-        add(L10n.ignoreIcons, #selector(toggleIcons), enabled: rawLayout != nil, to: text).state = ignoreIcons ? .on : .off
+        let selected = !picture.selectedText.isEmpty
+        if !watching { add(state(), nil, enabled: false) }
+        add(L10n.copyImage, #selector(copyBitmap), selected ? "" : "c", icon: "photo")
+        if watching {
+            add(L10n.save, #selector(save), "s", icon: "square.and.arrow.down")
+        } else {
+            if selected { add(L10n.copySelection, #selector(copySelection), "c", icon: "text.cursor") }
+            add(L10n.copyAll, #selector(copyAll), enabled: picture.layoutText?.lines.isEmpty == false, icon: "text.alignleft")
+            let grid = detectedTable()
+            let label = grid.map { L10n.tableLabel(String($0.cells.count), String($0.cells[0].count)) } ?? L10n.copyTable
+            let copy = add(label, #selector(copyTable), "c", enabled: grid != nil, icon: "tablecells")
+            copy.keyEquivalentModifierMask = [.command, .shift]
+            copy.toolTip = grid == nil ? L10n.tableMissing : L10n.tableHint
+            menu.addItem(.separator())
+            add(L10n.edit, #selector(edit), "e", icon: "pencil.tip")
+            add(L10n.save, #selector(save), "s", icon: "square.and.arrow.down")
+            add(L10n.scanCodes, #selector(scanCodes), "b", icon: "qrcode.viewfinder")
+            let text = group(L10n.ocrActions, "text.viewfinder")
+            if !picture.visibleRect.insetBy(dx:-0.001,dy:-0.001).contains(picture.bounds) {
+                add(L10n.readVisible, #selector(readVisible), to: text)
+            }
+            add(L10n.reread, #selector(reread), to: text)
+            add(L10n.detailed, #selector(detail), to: text)
+            text.addItem(.separator())
+            add(L10n.columns, #selector(columns), enabled: rawLayout != nil, to: text).state = columnMode ? .on : .off
+            add(L10n.ignoreIcons, #selector(toggleIcons), enabled: rawLayout != nil, to: text).state = ignoreIcons ? .on : .off
+        }
         let look = group(L10n.pinAppearance, "rectangle.on.rectangle")
         add(L10n.pinGlow, #selector(toggleGlow), to: look).state = glow ? .on : .off
         add(L10n.larger, #selector(zoomIn), "+", to: look)
@@ -461,7 +542,7 @@ class Pin: KeyPanel {
         add(L10n.lock, #selector(toggleLock), icon: "lock").state = locked ? .on : .off
         add(L10n.pass, #selector(pass), icon: "cursorarrow")
         add(L10n.closePin, #selector(dismiss), "w", icon: "xmark")
-        NSMenu.popUpContextMenu(menu, with: event, for: picture)
+        return menu
     }
 
     @objc func toggleLevel() { level = level == .floating ? .normal : .floating; lift?.level = level }
@@ -476,6 +557,7 @@ class Pin: KeyPanel {
     // MARK: - Inline barcode scanning
 
     @objc private func scanCodes() {
+        if watching { toggleLive() }
         if lens?.activateResults() == true { return }
         showCodes(automatic:false)
     }
@@ -587,6 +669,7 @@ class Pin: KeyPanel {
     // MARK: - Editing and export
 
     @objc func edit() {
+        if watching { toggleLive() }
         if editing != nil { applyEditing(); return }
         lens?.dismiss()
         feedback?.hide()
@@ -670,6 +753,7 @@ class Pin: KeyPanel {
     }
 
     func replace(_ model: Markup, _ image: CGImage) {
+        liveRegion = nil
         lens?.dismiss()
         job?.cancel()
         deferredCopy = nil
@@ -677,7 +761,7 @@ class Pin: KeyPanel {
         checkedTable = false
         table = nil
         let ratio = picture.imageSize.width / CGFloat(bitmap.width)
-        bitmap = image
+        still = image
         document = model
         picture = PinView(image: image, size: CGSize(width: CGFloat(image.width)*ratio, height: CGFloat(image.height)*ratio))
         installPicture()

@@ -77,6 +77,7 @@ final class PinEditing: NSView {
     func layoutCanvas() {
         canvas.frame = bounds
         canvas.bounds = canvas.model.state.output
+        if canvas.tool == .pen { canvas.window?.invalidateCursorRects(for: canvas) }
         canvas.needsDisplay = true
     }
 

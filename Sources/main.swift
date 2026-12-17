@@ -341,8 +341,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return .terminateLater
     }
 
-    private func pin(_ image: CGImage, _ frame: CGRect, document: Markup? = nil) {
-        let window = Pin(image: image, frame: frame, document: document)
+    private func pin(_ image: CGImage, _ frame: CGRect, document: Markup? = nil, live: LiveRegion? = nil) {
+        let window = Pin(image: image, frame: frame, document: document, live: live)
         solo.restore()
         window.onSolo = { [weak self] pin in
             guard let self else { return }
@@ -360,8 +360,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func start(_ pin: Bool, mode: CaptureMode = .area, repeatLast: Bool = false, toolbar: Bool = false, fixed: Bool = false, started: CFTimeInterval = CACurrentMediaTime()) {
         Task { [self] in
             guard !updating, !capture.active, await access.check() else { return }
-            await capture.begin(pin: pin, access: access, mode: mode, repeatLast: repeatLast, toolbar: toolbar, fixed: fixed, started: started) { [weak self] image, frame, document in
-                self?.pin(image, frame, document: document)
+            await capture.begin(pin: pin, access: access, mode: mode, repeatLast: repeatLast, toolbar: toolbar, fixed: fixed, started: started) { [weak self] image, frame, document, live in
+                self?.pin(image, frame, document: document, live: live)
             }
         }
     }

@@ -17,7 +17,16 @@ private func parameterEvent(_ target: NSView, x: Int32 = 0, y: Int32, precise: B
 func testParameterWheel() async {
     let panel = KeyPanel(CGRect(x: 120, y: 170, width: 660, height: 390))
     defer { panel.close() }
-    let image = rgbaContext(1320,780)!.makeImage()!
+    let background = rgbaContext(1320,780)!
+    if CommandLine.arguments.contains("inspect") {
+        background.setFillColor(gray: 1, alpha: 1)
+        background.fill(CGRect(x: 0, y: 0, width: 1320, height: 780))
+        background.setFillColor(NSColor.systemBlue.cgColor)
+        for x in stride(from: 150, to: 1100, by: 24) {
+            background.fill(CGRect(x: x, y: 260, width: 10, height: 320))
+        }
+    }
+    let image = background.makeImage()!
     let view = SelectionView(panel.contentView!.bounds, image: image) { _,_ in }
     panel.contentView = view
     view.configure(.area, candidates: [], precise: true)
@@ -131,14 +140,100 @@ func testParameterWheel() async {
     check(canvas.selectedMark?.width == 17 && entry.integerValue == 17, "reject invalid stroke width")
     (control(bar, L10n.strokeSmaller) as! NSButton).performClick(nil)
     check(canvas.selectedMark?.width == 16, "decrement one pixel")
-    draw(.highlight)
-    wheel(control(bar,L10n.scrollParameter))
-    check(canvas.selectedMark?.opacity == 0.33, "highlight opacity")
+    bar.testButton(L10n.pen).performClick(nil)
+    check(canvas.tool == .pen && bar.propertyMenu().items.isEmpty, "one pen without an opacity menu")
+    draw(.pen)
+    let originalPen = canvas.selectedMark!
+    let opacity = control(bar, String.localizedStringWithFormat(L10n.scrollOpacity)) as! NSTextField
+    let up = control(bar, L10n.opacityHigher) as! NSButton
+    let down = control(bar, L10n.opacityLower) as! NSButton
+    check(up.frame.midX == down.frame.midX && up.frame.minY == down.frame.maxY &&
+          down.frame.minX > opacity.frame.maxX, "stack adjustment arrows to the right")
+    wheel(opacity)
+    check(canvas.selectedMark?.opacity == 0.33 && canvas.selectedMark?.points == originalPen.points,
+          "adjust opacity on the same pen stroke")
+    typeWidth("64")
+    wheel(control(bar, L10n.scrollBrush))
+    check(canvas.selectedMark?.brushSize == 65 && canvas.selectedMark?.opacity == 0.33, "independent brush pixels")
+    typeWidth("257")
+    check(entry.integerValue == 65, "reject oversized brush")
+    let roundButton = bar.testButton(L10n.roundBrush) as! CaptureButton
+    let squareButton = bar.testButton(L10n.squareBrush) as! CaptureButton
+    check(!roundButton.superview!.subviews.contains { !$0.isHidden && [L10n.mosaic, L10n.blur].contains($0.toolTip ?? "") },
+          "pen palette has no effect swatches")
+    roundButton.performClick(nil)
+    let highlighted = canvas.selectedMark!
+    let blank = CGPoint(x: 50, y: 60)
+    let circle = canvas.markCursor(at: blank)!
+    check(circle !== NSCursor.crosshair && circle === canvas.markCursor(at: blank) &&
+          circle.hotSpot == CGPoint(x: 19, y: 19), "centered cached cursor follows Retina scale")
+    squareButton.performClick(nil)
+    let square = canvas.markCursor(at: blank)!
+    check(square !== circle && square.hotSpot == circle.hotSpot && squareButton.highlightedTool &&
+          !roundButton.highlightedTool, "change cursor with tip")
+    func cursorInk(_ cursor: NSCursor, _ x: Int, _ y: Int) -> CGFloat {
+        let bitmap = NSBitmapImageRep(data: cursor.image.tiffRepresentation!)!
+        return bitmap.colorAt(x: x * bitmap.pixelsWide / 38, y: y * bitmap.pixelsHigh / 38)!.alphaComponent
+    }
+    check(cursorInk(circle, 3, 3) < 0.1 && cursorInk(square, 3, 3) > 0.5 &&
+          cursorInk(circle, 19, 19) == 0 && cursorInk(square, 19, 19) == 0, "hollow round and square cursors")
+    await inspect(panel, "pen-square")
+    var expected = highlighted
+    expected.penTip = .square
+    check(canvas.selectedMark == expected, "switch tip without changing path, color, size or opacity")
+    canvas.history(redo: false)
+    check(canvas.selectedMark == highlighted && roundButton.highlightedTool, "undo the brush tip")
+    bar.sampleScreenColor = { $0(.systemYellow) }
+    bar.testButton(L10n.sampleColor).performClick(nil)
+    check(canvas.selectedMark?.penTip == .round, "sampling color preserves the tip")
+    func typeOpacity(_ value: Int) {
+        opacity.integerValue = value
+        opacity.delegate?.controlTextDidEndEditing?(Notification(name: NSControl.textDidEndEditingNotification, object: opacity))
+    }
+    typeOpacity(99)
+    up.performClick(nil)
+    check(canvas.selectedMark?.opacity == 1 && canvas.selectedMark?.width == 65 &&
+          canvas.selectedMark?.color == .systemYellow, "opaque pen keeps tip size and color")
+    typeOpacity(101)
+    check(opacity.integerValue == 100 && !up.isEnabled, "opacity upper limit")
+    down.performClick(nil)
+    wheel(opacity, fast: true)
+    check(opacity.integerValue == 100 && canvas.selectedMark?.opacity == 1, "opacity arrow and fast wheel")
+    await inspect(panel, "pen-round")
     for tool in [Tool.mosaic,.blur] {
         draw(tool)
         wheel(control(bar,L10n.scrollParameter),y:-1)
         check(canvas.selectedMark?.width == 4.5, "filter pixels")
     }
+    let brush = bar.subviews.flatMap(\.subviews).compactMap { $0 as? NSSegmentedControl }.first {
+        !$0.isHidden && $0.label(forSegment: 1) == L10n.squareBrush
+    }!
+    func chooseBrush(_ index: Int) {
+        brush.selectedSegment = index
+        check(brush.sendAction(brush.action, to: brush.target), "choose effect brush")
+    }
+    let rectangle = canvas.selectedMark!
+    chooseBrush(2)
+    check(!canvas.hasSelection && canvas.model.state.marks == [rectangle], "switch gesture without flattening the rectangle")
+    canvas.mouseDown(with: mouse(.leftMouseDown,90,170))
+    canvas.mouseDragged(with: mouse(.leftMouseDragged,130,150))
+    canvas.mouseUp(with: mouse(.leftMouseUp,220,165))
+    typeWidth("80")
+    wheel(control(bar,L10n.scrollParameter))
+    check(canvas.selectedMark?.points.count == 3 && canvas.selectedMark?.width == 5 &&
+          canvas.selectedMark?.brushSize == 80, "brush size and blur radius change independently")
+    await inspect(panel, "brush-blur")
+    canvas.changeEffect(.mosaic)
+    check(canvas.selectedMark?.tool == .mosaic && canvas.selectedMark?.brushSize == 80, "convert a round stroke")
+    let round = canvas.selectedMark!
+    chooseBrush(1)
+    check(canvas.selectedMark?.effectBrush.shape == .square && canvas.selectedMark?.points == round.points,
+          "change tip on the same path")
+    await inspect(panel, "brush-square")
+    canvas.history(redo: false)
+    check(canvas.selectedMark == round && brush.selectedSegment == 2, "undo the tip change")
+    chooseBrush(0)
+    check(!canvas.hasStroke && canvas.model.state.marks.count == 2, "restore rectangular effect")
     draw(.number)
     wheel(control(bar,L10n.scrollParameter))
     wheel(control(bar,L10n.scrollNumber))
@@ -211,5 +306,12 @@ func testParameterWheel() async {
     let old = editing.canvas.stroke
     wheel(control(editing.tools,L10n.scrollStroke))
     check(editing.canvas.stroke == old+1 && pin.frame == frame && pin.alphaValue == 1, "pin toolbar isolated from pin zoom")
+    editing.canvas.tool = .pen
+    editing.canvas.stroke = 32
+    let beforeZoom = editing.canvas.markCursor(at: blank)!
+    pin.editZoom(1.5)
+    let zoomed = editing.canvas.markCursor(at: blank)!
+    check(zoomed.image.size.width > beforeZoom.image.size.width && editing.canvas.stroke == 32,
+          "pin zoom scales the cursor without changing brush pixels")
     print("Wheel controls, precise input, inertia, grouped undo, live typing and pin routing PASS")
 }

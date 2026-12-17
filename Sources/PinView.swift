@@ -13,6 +13,7 @@ final class PinView: NSView {
     private var selectedRects = [CGRect]()
     private var gesture: Gesture?
     private let highlight = CAShapeLayer()
+    private let picture = CALayer()
     private var linkTracking: NSTrackingArea?
     private var linkStrip: LinkStrip?
     private(set) var layoutText: TextLayout? {
@@ -48,7 +49,7 @@ final class PinView: NSView {
         imageSize = size
         super.init(frame: CGRect(origin: .zero, size: size))
         wantsLayer = true
-        let picture = CALayer()
+        picture.actions = ["contents": NSNull()]
         picture.frame = bounds
         picture.contents = image
         layer?.addSublayer(picture)
@@ -61,6 +62,17 @@ final class PinView: NSView {
     required init?(coder: NSCoder) { fatalError() }
     @objc private func refreshAccent() {
         highlight.fillColor = AppColor.accent.color.withAlphaComponent(0.36).cgColor
+    }
+    private var liveDisplay: LiveDisplay?
+    var liveImage: CGImage? { liveDisplay?.snapshot() }
+    func displayFrame(_ frame: LiveFrame) {
+        if liveDisplay == nil { liveDisplay = LiveDisplay() }
+        liveDisplay?.show(frame, on: picture)
+    }
+    func freeze(_ image: CGImage) {
+        picture.contents = image
+        liveDisplay?.detach()
+        liveDisplay = nil
     }
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

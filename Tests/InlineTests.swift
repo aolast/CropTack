@@ -95,6 +95,16 @@ func testInlineEditing() async {
     defer { UserDefaults.standard.set(savedLine, forKey: "lineStyle") }
     pin.edit()
     let poly = pin.editing!.canvas
+    poly.tool = .pen
+    mouse(.leftMouseDown, 50, 20)
+    mouse(.leftMouseDragged, 180, 29)
+    pin.sendEvent(NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: .shift, timestamp: 0,
+        windowNumber: pin.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
+        isARepeat: false, keyCode: 56)!)
+    check(poly.draft?.points == [CGPoint(x: 100, y: 40), CGPoint(x: 360, y: 40)], "pin relays Shift at rest")
+    mouse(.leftMouseUp, 180, 29)
+    check(poly.selectedMark?.points.last == CGPoint(x: 360, y: 58), "pin restores freehand on release")
+    poly.history(redo: false)
     poly.tool = .line
     poly.changeLineStyle(LineStyle(route: .polyline, start: .dot, end: .filled))
     func vertex(_ x: CGFloat, _ y: CGFloat) {

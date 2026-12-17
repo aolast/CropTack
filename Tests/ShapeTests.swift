@@ -149,4 +149,14 @@ func testFloatingWindows() {
     check(candidates.map(\.id) == [3, 4], "ignore invisible windows and preserve floating panel order")
     check(candidates.first?.frame == CGRect(x: -200, y: 680, width: 100, height: 120), "secondary display position")
     check(TargetWindow.candidates(windows, height: 900, validating: 4).map(\.id) == [4], "validate a specific window")
+    var otherSpace = window(5, .normalWindow)
+    otherSpace.removeValue(forKey: kCGWindowIsOnscreen as String)
+    check(TargetWindow.candidates([otherSpace], height: 900, validating: 5).isEmpty,
+          "ordinary screenshots still require an onscreen window")
+    check(TargetWindow.candidates([otherSpace], height: 900, acrossSpaces: true).isEmpty,
+          "Space tracking never adds background windows to the picker")
+    check(TargetWindow.candidates([otherSpace], height: 900, validating: 5, acrossSpaces: true).first?.id == 5,
+          "a live pin can resume its own window in another Space")
+    check(TargetWindow.candidates([otherSpace], height: 900, validating: 6, acrossSpaces: true).isEmpty,
+          "a missing live source cannot redirect to a different window")
 }

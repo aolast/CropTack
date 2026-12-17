@@ -24,16 +24,17 @@ struct TargetWindow {
         guard let band = strips.first(where: { min($0.width,$0.height) >= 16 && part.intersects($0) }) else { return nil }
         return Self(id: id, pid: pid, frame: part.intersection(band), isDock: true)
     }
-    static func list(height: CGFloat, only id: CGWindowID? = nil, includeDock: Bool = false) -> [Self] {
+    static func list(height: CGFloat, only id: CGWindowID? = nil, includeDock: Bool = false,
+                     acrossSpaces: Bool = false) -> [Self] {
         let options: CGWindowListOption = id == nil ? [.optionOnScreenOnly, .excludeDesktopElements] : [.optionIncludingWindow]
         let windows = CGWindowListCopyWindowInfo(options, id ?? kCGNullWindowID) as? [[String: Any]] ?? []
-        return candidates(windows, height: height, validating: id, includeDock: includeDock)
+        return candidates(windows, height: height, validating: id, includeDock: includeDock, acrossSpaces: acrossSpaces)
     }
 
     // Preserve WindowServer order. Floating utility panels belong above their
     // document, while invisible windows, menus and overlays must not intercept it.
     static func candidates(_ windows: [[String: Any]], height: CGFloat, validating id: CGWindowID? = nil,
-                           includeDock: Bool = false) -> [Self] {
+                           includeDock: Bool = false, acrossSpaces: Bool = false) -> [Self] {
         let floating = Int(CGWindowLevelForKey(.floatingWindow))
         let dockLevel = Int(CGWindowLevelForKey(.dockWindow))
         let ownPID = ProcessInfo.processInfo.processIdentifier
@@ -46,7 +47,7 @@ struct TargetWindow {
                   let number = info[kCGWindowNumber as String] as? CGWindowID,
                   id.map({ $0 == number }) ?? (layer == 0 || layer == floating || dock),
                   (info[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1 > 0,
-                  info[kCGWindowIsOnscreen as String] as? Bool == true,
+                  (acrossSpaces && id != nil) || info[kCGWindowIsOnscreen as String] as? Bool == true,
                   let bounds = info[kCGWindowBounds as String] as? NSDictionary,
                   let rect = CGRect(dictionaryRepresentation: bounds), rect.width >= 8, rect.height >= 8
             else { return nil }
@@ -65,12 +66,12 @@ final class WindowSource {
     let scale: CGFloat
     let desktopHeight: CGFloat
 
-    init(_ target: TargetWindow, area: CGRect) async throws {
+    init(_ target: TargetWindow, area: CGRect, acrossSpaces: Bool = false) async throws {
         let list: SCShareableContent
         if target.pid == ProcessInfo.processInfo.processIdentifier {
             list = try await SCShareableContent.currentProcess
         } else {
-            list = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+            list = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: !acrossSpaces)
         }
         guard let window = list.windows.first(where: {
             $0.windowID == target.id && $0.owningApplication?.processID == target.pid

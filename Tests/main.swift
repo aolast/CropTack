@@ -163,6 +163,7 @@ func test() async {
         exit(0)
     }
     if CommandLine.arguments.contains("pin-drag") { testPinDragZones(); exit(0) }
+    if CommandLine.arguments.contains("live-pin") { await testLivePin(); exit(0) }
     if CommandLine.arguments.contains("pin-perf") {
         let engine = CommandLine.arguments.compactMap(Engine.init(rawValue:)).first ?? .vision
         await testInteractivePerformance(image, size: size, engine: engine)
@@ -263,6 +264,7 @@ func test() async {
         testShortcuts()
     }
     await testFeatures(image, size: size)
+    if !quietTests { await testLivePin() }
     do { try await testMLXRows() } catch { print(error); exit(1) }
     let panel = KeyPanel(CGRect(origin: .zero, size: size))
     var result: CGRect?

@@ -150,87 +150,126 @@ final class FontControls: NSView {
     }
 }
 
-/// Both font size and stroke width use source pixels, including on zoomed pins.
+/// Compact numeric editor shared by source-pixel sizes and pen opacity.
 final class PixelControls: NSView, NSTextFieldDelegate {
-    static let strokeRange = 1...32
-    private let size = PixelSizeField()
-    private let smaller = CaptureButton("minus", L10n.strokeSmaller)
-    private let larger = CaptureButton("plus", L10n.strokeLarger)
-    private weak var canvas: Canvas?
-    private var isFont = false
-    private var range: ClosedRange<Int> { isFont ? AnnotationFont.sizes : Self.strokeRange }
-    var editingSize: Bool { size.currentEditor() != nil }
+    private enum Field {
+        case stroke, brush, font, opacity
 
-    init() {
-        super.init(frame: CGRect(x: 0, y: 0, width: 116, height: 26))
+        var range: ClosedRange<Int> {
+            switch self {
+            case .stroke: 1...32
+            case .brush: 1...256
+            case .font: AnnotationFont.sizes
+            case .opacity: 1...100
+            }
+        }
+
+        var labels: (name: String, help: String, decrease: String, increase: String) {
+            switch self {
+            case .stroke: (L10n.stroke, L10n.scrollStroke, L10n.strokeSmaller, L10n.strokeLarger)
+            case .brush: (L10n.brushSize, L10n.scrollBrush, L10n.brushSmaller, L10n.brushLarger)
+            case .font: (L10n.textSize, L10n.textSizeHint, L10n.textSmaller, L10n.textLarger)
+            case .opacity: (L10n.penOpacity, String.localizedStringWithFormat(L10n.scrollOpacity), L10n.opacityLower, L10n.opacityHigher)
+            }
+        }
+    }
+
+    private let size = PixelSizeField()
+    private let smaller = CaptureButton("chevron.down", L10n.strokeSmaller, pointSize: 10)
+    private let larger = CaptureButton("chevron.up", L10n.strokeLarger, pointSize: 10)
+    private weak var canvas: Canvas?
+    private var field: Field
+    private var editingSize: Bool { size.currentEditor() != nil }
+
+    init(opacity: Bool = false) {
+        field = opacity ? .opacity : .stroke
+        let height = DesignTokens.Toolbar.optionHeight
+        super.init(frame: CGRect(x: 0, y: 0, width: 80, height: height))
         for (i, button) in [smaller, larger].enumerated() {
-            button.frame = CGRect(x: 90*i, y: 0, width: 26, height: 26)
+            button.frame = CGRect(x: 58, y: CGFloat(i)*height/2, width: 22, height: height/2)
+            button.imageScaling = .scaleNone
             button.isContinuous = true
             button.target = self
             button.action = #selector(resize(_:))
             addSubview(button)
         }
-        size.frame = CGRect(x: 28, y: 2, width: 40, height: 22)
+        size.frame = CGRect(x: 0, y: 2, width: 40, height: 22)
         size.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         size.alignment = .center
         size.bezelStyle = .roundedBezel
         size.usesSingleLineMode = true
-        size.toolTip = L10n.scrollStroke
-        size.setAccessibilityHelp(L10n.scrollStroke)
-        size.setAccessibilityLabel(L10n.stroke)
         size.delegate = self
         addSubview(size)
-        let unit = NSTextField(labelWithString: L10n.pixelAbbreviation)
+        let unit = NSTextField(labelWithString: opacity ? String.localizedStringWithFormat(L10n.percentUnit) : L10n.pixelAbbreviation)
         unit.font = .systemFont(ofSize: 11)
         unit.textColor = .secondaryLabelColor
-        unit.frame = CGRect(x: 71, y: 6, width: 18, height: 15)
+        unit.alignment = .center
+        unit.frame = CGRect(x: 41, y: 6, width: 18, height: 15)
         addSubview(unit)
+        updateLabels()
     }
     required init?(coder: NSCoder) { fatalError() }
 
+    private func updateLabels() {
+        let labels = field.labels
+        size.toolTip = labels.help
+        size.setAccessibilityHelp(labels.help)
+        size.setAccessibilityLabel(labels.name)
+        smaller.toolTip = labels.decrease
+        larger.toolTip = labels.increase
+        smaller.setAccessibilityLabel(labels.decrease)
+        larger.setAccessibilityLabel(labels.increase)
+    }
+
     private func current(_ canvas: Canvas) -> Int {
-        isFont ? canvas.textFont.size : Int(canvas.stroke.rounded())
+        switch field {
+        case .opacity: Int((canvas.opacity * 100).rounded())
+        case .font: canvas.textFont.size
+        case .stroke, .brush: Int(canvas.pixelWidth.rounded())
+        }
     }
 
     func sync(_ canvas: Canvas) {
         self.canvas = canvas
-        if isFont != canvas.isTextStyle {
-            isFont = canvas.isTextStyle
-            size.toolTip = isFont ? L10n.textSizeHint : L10n.scrollStroke
-            size.setAccessibilityHelp(size.toolTip)
-            size.setAccessibilityLabel(isFont ? L10n.textSize : L10n.stroke)
-            smaller.toolTip = isFont ? L10n.textSmaller : L10n.strokeSmaller
-            larger.toolTip = isFont ? L10n.textLarger : L10n.strokeLarger
-            smaller.setAccessibilityLabel(smaller.toolTip)
-            larger.setAccessibilityLabel(larger.toolTip)
+        if field != .opacity {
+            let next: Field = canvas.isTextStyle ? .font : (canvas.usesBrush ? .brush : .stroke)
+            if field != next { field = next; updateLabels() }
         }
-        let pixels = current(canvas)
-        smaller.isEnabled = pixels > range.lowerBound
-        larger.isEnabled = pixels < range.upperBound
-        if !editingSize { size.integerValue = pixels }
-        size.setAccessibilityValue(L10n.pixels(String(pixels)))
+        let value = current(canvas)
+        smaller.isEnabled = value > field.range.lowerBound
+        larger.isEnabled = value < field.range.upperBound
+        if !editingSize { size.integerValue = value }
+        size.setAccessibilityValue(field == .opacity ? L10n.markOpacity(String(value)) : L10n.pixels(String(value)))
     }
 
     @objc private func resize(_ button: CaptureButton) {
         finishSize()
-        guard let canvas else { return }
         let step = NSEvent.modifierFlags.contains(.shift) ? 5 : 1
-        let sizes = range
-        let proposed = current(canvas) + (button === larger ? step : -step)
-        setSize(min(sizes.upperBound, max(sizes.lowerBound, proposed)))
+        adjust(by: button === larger ? step : -step, group: UUID())
     }
 
-    private func setSize(_ value: Int?) {
+    func adjust(by steps: Int, group: UUID) {
+        guard let canvas, !editingSize else { return }
+        let proposed = current(canvas) + steps
+        setSize(min(field.range.upperBound, max(field.range.lowerBound, proposed)), group: group)
+    }
+
+    private func setSize(_ value: Int?, group: UUID = UUID()) {
         size.textColor = .labelColor
-        guard let canvas, canvas.isTextStyle == isFont, isFont || canvas.hasStroke else { return }
-        guard let value, range.contains(value), value != current(canvas) else {
+        guard let canvas, canvas.canAdjustStyle else { return }
+        guard let value, field.range.contains(value), value != current(canvas) else {
             size.integerValue = current(canvas)
             return
         }
-        if isFont { canvas.textFont.size = value }
-        else { canvas.stroke = CGFloat(value) }
-        canvas.restyle(restoreFocus: false)
-        sync(canvas)
+        switch field {
+        case .font where canvas.isTextStyle: canvas.textFont.size = value
+        case .opacity where canvas.styleTool == .pen: canvas.opacity = CGFloat(value)/100
+        case .brush where canvas.usesBrush, .stroke where canvas.hasStroke && !canvas.usesBrush:
+            canvas.pixelWidth = CGFloat(value)
+        default: return
+        }
+        canvas.restyle(restoreFocus: false, group: group)
+        if !canvas.hasSelection || canvas.input != nil { sync(canvas) }
     }
 
     func finishSize(cancel: Bool = false) {
@@ -245,7 +284,7 @@ final class PixelControls: NSView, NSTextFieldDelegate {
 
     func controlTextDidChange(_ obj: Notification) {
         let value = Int(size.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
-        size.textColor = value.map(range.contains) == true ? .labelColor : .systemOrange
+        size.textColor = value.map(field.range.contains) == true ? .labelColor : .systemOrange
     }
 
     func controlTextDidEndEditing(_ obj: Notification) {

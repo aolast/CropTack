@@ -3,7 +3,7 @@ import AppKit
 @MainActor
 private func checkFloatingSymbols() {
     let symbols = Tool.allCases.map(\.icon) + CaptureAction.allCases.map { $0.presentation.symbol }
-        + ShapeStyle.Kind.allCases.map(\.icon)
+        + ShapeStyle.Kind.allCases.map(\.icon) + PenTip.allCases.map(\.icon)
     let controls = ["lock.fill", "lock.open", "eyedropper", "checkmark", "plus", "minus", "link", "trash",
                     "macwindow", "arrow.uturn.backward", "arrow.uturn.forward", "minus.magnifyingglass",
                     "plus.magnifyingglass", "arrow.down.right.and.arrow.up.left"]
@@ -13,6 +13,9 @@ private func checkFloatingSymbols() {
     }
     for name in ["chevron.left", "chevron.right"] {
         images.append((name, FloatingSymbol.image(name, size: 11)!))
+    }
+    for name in ["chevron.up", "chevron.down"] {
+        images.append((name, FloatingSymbol.image(name, size: 10)!))
     }
     images.append(("line group", LineControls.icon))
     images.append(("open link", FloatingSymbol.image("arrow.up.right", weight: .semibold)!))

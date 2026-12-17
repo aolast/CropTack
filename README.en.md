@@ -33,6 +33,7 @@ Select any preview for the 1440 × 900 MP4. These recordings use CropTack’s na
 | Action | Default control |
 | --- | --- |
 | Capture and pin | ⌥A (Option+A), drag to select, then press Return |
+| Watch a window or region live | Pin a window or a rectangle inside it, then right-click the pin and choose Watch Live |
 | Capture to clipboard | ⌃⌥S, drag to select, then press Return |
 | Copy text or a table | Select text and press ⌘C, or use ⇧⌘C for a table |
 | Open a link in a pin | ⌘-click to open directly. To edit the URL first, click it, make your changes, then click ↗. Drag to select text. |

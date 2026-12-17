@@ -189,6 +189,16 @@ final class SelectionView: NSView {
         finish(self, action == .cancel ? nil : selection)
     }
 
+    func liveRegion(in frame: CGRect) -> LiveRegion? {
+        guard mode == .area, cropOutline.isEmpty, cropRadius == 0 else { return nil }
+        // Our own windows are omitted from the window picker. Don't silently
+        // attach a screenshot of another pin to the app underneath it.
+        if !UserDefaults.standard.bool(forKey: "excludePins"),
+           NSApp.windows.contains(where: { $0.isVisible && !($0.contentView is SelectionView)
+               && !($0 is PinShadow) && $0.frame.intersects(frame) }) { return nil }
+        return LiveRegion(area: frame, candidates: candidates)
+    }
+
     // MARK: - Inline barcode scanning
 
     private func stopScan() {
@@ -267,6 +277,11 @@ final class SelectionView: NSView {
         if loadingWindow != nil { hint.stringValue = L10n.preparingWindow }
         else if let canvas {
             if canvas.input != nil { hint.stringValue = L10n.textEntryHint }
+            else if canvas.tool == .select { hint.stringValue = L10n.pointerHint }
+            else if !canvas.hasSelection && canvas.usesBrush { hint.stringValue = L10n.straightStrokeHint }
+            else if canvas.tool == .number { hint.stringValue = L10n.numberHint }
+            else if canvas.tool == .crop || (canvas.tool.isEffect && !canvas.hasSelection) { hint.stringValue = L10n.squareHint }
+            else if canvas.drawingShape == .rectangle || canvas.drawingShape == .ellipse { hint.stringValue = L10n.boxHint }
             else if canvas.isTextStyle { hint.stringValue = L10n.textBoxHint }
             else if canvas.drawingShape == .polygon { hint.stringValue = L10n.polygonHint }
             else if canvas.drawingShape == .freeform { hint.stringValue = L10n.freeformHint }
@@ -742,10 +757,13 @@ final class SelectionView: NSView {
         addSubview(view, positioned: .below, relativeTo: dimensions)
         view.pickedColor = { [weak self] in self?.tools?.showHex($0) }
         var typing = false, selectionTool: Tool?, route: LineStyle.Route?, shape: ShapeStyle.Kind?
+        var lastTool: Tool?, brush = false
         view.changed = { [weak self, weak view] in
             guard let self, let view else { return }
             if typing != (view.input != nil) || selectionTool != view.selectedMark?.tool ||
-                route != view.pathRoute || shape != view.drawingShape {
+                route != view.pathRoute || shape != view.drawingShape || lastTool != view.tool || brush != view.usesBrush {
+                lastTool = view.tool
+                brush = view.usesBrush
                 shape = view.drawingShape
                 route = view.pathRoute
                 typing = view.input != nil
@@ -863,7 +881,17 @@ final class SelectionView: NSView {
 
     // MARK: - Keyboard interaction
 
+    override func flagsChanged(with event: NSEvent) {
+        canvas?.updateModifiers(event.modifierFlags)
+        super.flagsChanged(with: event)
+    }
+
+    override func keyUp(with event: NSEvent) {
+        if canvas?.handleGestureKey(event) != true { super.keyUp(with: event) }
+    }
+
     override func keyDown(with event: NSEvent) {
+        if canvas?.handleGestureKey(event) == true { return }
         if lens?.handle(event) == true || lens?.active == true { return }
         if sizePanel != nil { if event.keyCode == 53 { closeSize() }; return }
         if canvas?.handlePathKey(event) == true { return }

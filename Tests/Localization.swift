@@ -29,6 +29,8 @@ struct LocalizationTests {
         precondition(L10n.ocrDownloadInstall == (chinese ? "下载并安装" : "Download and Install"))
         let purpose = bundle.object(forInfoDictionaryKey: "NSScreenCaptureUsageDescription") as? String
         precondition(purpose?.contains(chinese ? "读取屏幕" : "captures the area") == true)
+        precondition(L10n.watchWindow("App 100%") == (chinese ? "实时观看「App 100%」" : "Watch Live from App 100%"))
+        precondition(L10n.freezeLive == (chinese ? "定格当前画面" : "Freeze Current Frame"))
         let original = L10n.capturePin
         for option in [AppLanguage.chinese, .english, .chinese] {
             AppLanguage.current = option
@@ -38,6 +40,8 @@ struct LocalizationTests {
             precondition(L10n.textUnderline == (zh ? "下划线 · ⌘U" : "Underline · ⌘U"))
             precondition(L10n.textBold == (zh ? "粗体 · ⌘B" : "Bold · ⌘B"))
             precondition(L10n.textItalic == (zh ? "斜体 · ⌘I" : "Italic · ⌘I"))
+            precondition(L10n.penHelp.contains(zh ? "直线" : "straight"))
+            precondition(L10n.pointerHint.contains("⌥") && L10n.selectHelp.contains("V"))
             precondition(L10n.polyline == (zh ? "多段线" : "Polyline"))
             precondition(L10n.curve == (zh ? "曲线" : "Curve"))
             precondition(L10n.lineAndArrow == (zh ? "线段与箭头" : "Line and Arrow"))
@@ -45,6 +49,10 @@ struct LocalizationTests {
             precondition(L10n.polygonTool == (zh ? "多边形" : "Polygon"))
             precondition(L10n.freeformTool == (zh ? "自由曲线" : "Freeform Curve"))
             precondition(L10n.effectTool == (zh ? "马赛克与模糊" : "Pixelate and Blur"))
+            precondition(L10n.pen == (zh ? "画笔" : "Pen"))
+            precondition(L10n.squareBrush == (zh ? "方头" : "Square"))
+            precondition(L10n.roundBrush == (zh ? "圆头" : "Round"))
+            precondition(L10n.markOpacity("45") == (zh ? "不透明度 · 45%" : "Opacity · 45%"))
             precondition(L10n.shapeOutline == (zh ? "边框" : "Outline"))
             precondition(L10n.shapeFill == (zh ? "填充" : "Fill"))
             precondition(L10n.sampleColor == (zh ? "从屏幕取色用于标注" : "Sample screen color for annotation"))

@@ -124,15 +124,18 @@ final class CaptureTools: FloatingSurface {
     private let lineButton = CaptureButton(image: LineControls.icon, L10n.lineAndArrow)
     private let effectButton: CaptureButton
     private var effectPicker: NSSegmentedControl?
+    private var brushPicker: NSSegmentedControl?
+    private var tipButtons = [CaptureButton]()
     private lazy var paint = NSSegmentedControl(labels: [L10n.shapeOutline, L10n.shapeFill],
                                                 trackingMode: .selectOne, target: self, action: #selector(changePaint))
     private lazy var pixels = PixelControls()
+    private lazy var opacity = PixelControls(opacity: true)
     private var fontControls: FontControls?
     private var lineControls: LineControls?
     private var propertyButton: NSButton?
     private var numberButton: NSButton?
     private var paletteAxis: CGFloat = 0
-    private var paletteWidth: CGFloat = 353
+    private var paletteWidth: CGFloat = 1
     private var optionsX: CGFloat { sampleButton.frame.maxX + 8 }
     private var wheel = ParameterWheel()
     private let colors: [NSColor] = [
@@ -161,6 +164,19 @@ final class CaptureTools: FloatingSurface {
             if tool.isLine { b = lineButton }
             else if tool.isEffect { b = effectButton }
             else { b = CaptureButton(tool.icon, tool.title) }
+            let help: String? = switch tool {
+            case .select: L10n.selectHelp
+            case .pen: L10n.penHelp
+            case .number: L10n.numberHint
+            case .crop: L10n.cropHelp
+            case .shape: L10n.shapeHelpTip
+            case .mosaic, .blur: L10n.effectHelp
+            default: nil
+            }
+            if let help {
+                b.toolTip = help
+                b.setAccessibilityHelp(help)
+            }
             b.tag = tool.rawValue
             b.action = #selector(toolPressed(_:))
             drawing.append(b)
@@ -236,6 +252,7 @@ final class CaptureTools: FloatingSurface {
         sampleButton.action = #selector(sampleColor)
         palette.addSubview(sampleButton)
         palette.addSubview(pixels)
+        palette.addSubview(opacity)
         for (i, color) in colors.enumerated() {
             let b = NSButton()
             b.title = ""
@@ -277,9 +294,10 @@ final class CaptureTools: FloatingSurface {
         effectButton.image = FloatingSymbol.image(effect.icon)
     }
 
-    private func syncEffectPicker(_ kind: Tool) {
+    private func syncEffectPicker(_ kind: Tool, shape: EffectBrush.Shape) {
         guard let index = Tool.effects.firstIndex(of: kind) else {
             effectPicker?.isHidden = true
+            brushPicker?.isHidden = true
             return
         }
         if effectPicker == nil {
@@ -290,16 +308,61 @@ final class CaptureTools: FloatingSurface {
             picker.setAccessibilityLabel(L10n.effectTool)
             palette.addSubview(picker)
             effectPicker = picker
+            let brush = NSSegmentedControl(labels: EffectBrush.Shape.allCases.map(\.title), trackingMode: .selectOne,
+                                           target: self, action: #selector(changeBrush(_:)))
+            brush.controlSize = .small
+            brush.frame = CGRect(x: picker.frame.maxX + 8, y: 1, width: 154, height: 24)
+            brush.setAccessibilityLabel(L10n.effectBrush)
+            palette.addSubview(brush)
+            brushPicker = brush
         }
         effectPicker?.isHidden = false
         effectPicker?.selectedSegment = index
+        brushPicker?.isHidden = false
+        brushPicker?.selectedSegment = shape.rawValue
+    }
+
+    @objc private func changeBrush(_ picker: NSSegmentedControl) {
+        guard let shape = EffectBrush.Shape(rawValue: picker.selectedSegment) else { return }
+        finishSize()
+        canvas?.changeEffectBrush(shape)
+    }
+
+    private func syncPenControls(_ canvas: Canvas) {
+        let kind = canvas.styleTool
+        if kind == .pen && tipButtons.isEmpty {
+            for (i, tip) in PenTip.allCases.enumerated() {
+                let button = CaptureButton(tip.icon, tip.title)
+                button.frame = CGRect(x: optionsX + CGFloat(i) * Layout.shapePitch, y: 0,
+                                      width: Layout.optionHeight, height: Layout.optionHeight)
+                button.tag = tip.rawValue
+                button.target = self
+                button.action = #selector(choosePenTip(_:))
+                palette.addSubview(button)
+                tipButtons.append(button)
+            }
+        }
+        for button in tipButtons {
+            button.isHidden = kind != .pen
+            button.highlightedTool = canvas.penTip.rawValue == button.tag
+            button.setAccessibilityValue(button.highlightedTool)
+        }
+    }
+
+    @objc private func choosePenTip(_ sender: CaptureButton) {
+        guard let canvas, canvas.styleTool == .pen, canvas.canAdjustStyle else { return }
+        finishSize()
+        guard let tip = PenTip(rawValue: sender.tag) else { return }
+        canvas.penTip = tip
+        applyStyle(canvas)
     }
 
     @objc private func changeEffect(_ picker: NSSegmentedControl) {
         guard let canvas, Tool.effects.indices.contains(picker.selectedSegment) else { return }
         let effect = Tool.effects[picker.selectedSegment]
+        finishSize()
         canvas.changeEffect(effect)
-        guard canvas.styleTool == effect else { syncEffectPicker(canvas.styleTool); return }
+        guard canvas.styleTool == effect else { syncEffectPicker(canvas.styleTool, shape: canvas.effectBrush.shape); return }
         showEffect(effect)
         UserDefaults.standard.set(effect == .blur, forKey: "preferBlur")
     }
@@ -344,8 +407,9 @@ final class CaptureTools: FloatingSurface {
         if let canvas, !palette.isHidden {
             if palette.superview == nil { buildPalette() }
             let effect = kind.isEffect
-            syncEffectPicker(kind)
-            let hasProperty = effect || kind == .highlight || kind == .number
+            syncEffectPicker(kind, shape: canvas.effectBrush.shape)
+            syncPenControls(canvas)
+            let hasProperty = effect || kind == .number
             if kind == .text {
                 if fontControls == nil {
                     let controls = FontControls()
@@ -392,25 +456,30 @@ final class CaptureTools: FloatingSurface {
             }
             lineControls?.isHidden = !kind.isLine
             if kind == .text, let fontControls { pixelX = fontControls.frame.maxX + 4 }
+            if kind == .pen, let last = tipButtons.last { pixelX = last.frame.maxX + 6 }
+            if effect, let brushPicker { pixelX = brushPicker.frame.maxX + 8 }
             pixels.isHidden = !canvas.hasStroke && kind != .text
             if !pixels.isHidden {
                 pixels.setFrameOrigin(CGPoint(x: pixelX, y: 0))
                 pixels.sync(canvas)
+                pixelX = pixels.frame.maxX + 6
             }
-            // Keep the color and shape buttons stationary when fill hides the width.
-            paletteWidth = pixelX + pixels.frame.width
+            opacity.isHidden = kind != .pen
+            if !opacity.isHidden {
+                opacity.setFrameOrigin(CGPoint(x: pixelX + 4, y: 0))
+                opacity.sync(canvas)
+            }
             if hasProperty {
-                let x = effect ? (effectPicker?.frame.maxX ?? 0) + 8 : optionsX
                 let label = propertyTitle(kind, value: propertyValue(canvas))
-                propertyButton = optionButton(propertyButton, x: x, width: effect ? 184 : 140,
+                propertyButton = optionButton(propertyButton, x: pixelX, width: effect ? 142 : 124,
                                               title: label, action: #selector(showProperty))
-                paletteWidth = x + (effect ? 184 : 140)
-                if kind == .number, let mark = canvas.selectedMark {
-                    numberButton = optionButton(numberButton, x: paletteWidth + 6, width: 104,
+                if kind == .number, let mark = canvas.selectedMark, let propertyButton {
+                    numberButton = optionButton(numberButton, x: propertyButton.frame.maxX + 6, width: 104,
                                                 title: L10n.badgeNumber(mark.text), action: #selector(showNumbers))
-                    paletteWidth += 110
                 }
             }
+            // Every row starts at x = 0. Hidden controls must not reserve trailing space.
+            paletteWidth = palette.subviews.reduce(CGFloat(1)) { $1.isHidden ? $0 : max($0, $1.frame.maxX) }
             if palette.superview == nil { addSubview(palette) }
             palette.setAccessibilityLabel(kind.title)
             if bounds.width > 12 { layoutPalette() }
@@ -442,7 +511,6 @@ final class CaptureTools: FloatingSurface {
 
     private func propertyValue(_ canvas: Canvas) -> Int {
         switch canvas.styleTool {
-        case .highlight: Int((canvas.opacity * 100).rounded())
         case .number: Int((canvas.stroke * 10).rounded())
         default: Int((canvas.stroke * 4).rounded())
         }
@@ -450,7 +518,6 @@ final class CaptureTools: FloatingSurface {
 
     private func propertyTitle(_ tool: Tool, value: Int) -> String {
         switch tool {
-        case .highlight: L10n.markOpacity(String(value))
         case .number: L10n.badgeSize(String(value))
         case .blur: L10n.blurRadius(String(value))
         default: L10n.blockSize(String(value))
@@ -459,12 +526,11 @@ final class CaptureTools: FloatingSurface {
 
     func propertyMenu(numbers: Bool = false) -> NSMenu {
         let menu = NSMenu()
-        guard let canvas else { return menu }
+        guard let canvas, canvas.styleTool.isEffect || canvas.styleTool == .number else { return menu }
         let kind = canvas.styleTool
         let current = numbers ? Int(canvas.selectedMark?.text ?? "") ?? 1 : propertyValue(canvas)
         var values: [Int]
         if numbers { values = Array(1...20) + [max(1,current-1), current+1] }
-        else if kind == .highlight { values = [10, 20, 32, 45, 60, 75, 90] }
         else { values = [2, 3, 5, 8, 12].map { $0 * (kind == .number ? 10 : 4) } }
         for value in Set(values + [current]).sorted() {
             let title = numbers ? L10n.badgeNumber(String(value)) : propertyTitle(kind, value: value)
@@ -483,13 +549,12 @@ final class CaptureTools: FloatingSurface {
         guard let canvas else { return }
         if item.representedObject as? Bool == true { canvas.renumber(item.tag); return }
         applyValue(item.tag, to: canvas)
-        canvas.restyle()
+        canvas.restyle(group: UUID())
         sync(canvas)
     }
 
     private func applyValue(_ value: Int, to canvas: Canvas) {
         switch canvas.styleTool {
-        case .highlight: canvas.opacity = CGFloat(value)/100
         case .number: canvas.stroke = CGFloat(value)/10
         case .mosaic, .blur: canvas.stroke = CGFloat(value)/4
         default: break
@@ -505,7 +570,9 @@ final class CaptureTools: FloatingSurface {
     func showHex(_ hex: String) { value.stringValue = hex }
 
     private func finishSize(cancel: Bool = false) {
-        if !palette.isHidden { pixels.finishSize(cancel: cancel) }
+        guard !palette.isHidden else { return }
+        pixels.finishSize(cancel: cancel)
+        opacity.finishSize(cancel: cancel)
     }
 
     @objc private func done() { finishSize(); finish?() }
@@ -606,11 +673,11 @@ final class CaptureTools: FloatingSurface {
         let p = palette.convert(location, from: nil)
         guard palette.bounds.contains(p) else { return nil }
         if !pixels.isHidden, pixels.frame.contains(p) { return canvas.isTextStyle ? .font : .stroke }
+        if !opacity.isHidden, opacity.frame.contains(p) { return .opacity }
         if let numberButton, !numberButton.isHidden, numberButton.frame.contains(p) { return .number }
         guard let propertyButton, !propertyButton.isHidden, propertyButton.frame.contains(p) else { return nil }
         switch canvas.styleTool {
         case .number: return .diameter
-        case .highlight: return .opacity
         case .mosaic: return .mosaic
         case .blur: return .blur
         default: return nil
@@ -626,28 +693,19 @@ final class CaptureTools: FloatingSurface {
             return min(max(current, limits.upperBound), max(min(current, limits.lowerBound), proposed))
         }
         switch parameter {
-        case .font:
-            guard !pixels.editingSize else { return }
-            let value = next(canvas.textFont.size, AnnotationFont.sizes)
-            guard value != canvas.textFont.size else { return }
-            canvas.textFont.size = value
-        case .stroke:
-            guard !pixels.editingSize else { return }
-            let value = CGFloat(next(Int(canvas.stroke.rounded()), PixelControls.strokeRange))
-            guard value != canvas.stroke else { return }
-            canvas.stroke = value
+        case .font, .stroke:
+            pixels.adjust(by: steps, group: group)
+            return
+        case .opacity:
+            opacity.adjust(by: steps, group: group)
+            return
         case .number:
             guard let mark = canvas.selectedMark, let value = Int(mark.text) else { return }
             canvas.renumber(max(1, value + ticks), group: group)
             return
-        case .diameter, .opacity, .mosaic, .blur:
+        case .diameter, .mosaic, .blur:
             let current = propertyValue(canvas)
-            let value: Int
-            switch parameter {
-            case .diameter: value = next(current, 10...256, step: 2)
-            case .opacity: value = next(current, 1...100)
-            default: value = next(current, 2...80, step: 2)
-            }
+            let value = next(current, parameter == .diameter ? 10...256 : 2...80, step: 2)
             guard value != current else { return }
             applyValue(value, to: canvas)
         }
