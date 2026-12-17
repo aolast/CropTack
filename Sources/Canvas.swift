@@ -96,7 +96,9 @@ final class Canvas: NSView {
         (color, stroke) = Self.styles[.arrow] ?? (.systemRed, 5)
         super.init(frame: CGRect(origin: .zero, size: model.state.output.size))
         bounds = model.state.output
+        AppColor.accent.observe(self, #selector(refreshAccent))
     }
+    @objc private func refreshAccent() { if hasSelection { needsDisplay = true } }
     required init?(coder: NSCoder) { fatalError() }
     override var acceptsFirstResponder: Bool { true }
     override func resetCursorRects() {

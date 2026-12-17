@@ -42,6 +42,10 @@ final class Scrolling: NSObject, NSWindowDelegate {
     private func button(_ name: String, _ action: Selector) -> NSButton {
         NSButton(title: name, target: self, action: action)
     }
+    @objc private func refreshAccent() {
+        position.layer?.backgroundColor = AppColor.accent.color.cgColor
+        pinButton.bezelColor = AppColor.accent.color
+    }
     func begin() {
         panel.delegate = self
         panel.title = L10n.longCapture
@@ -56,7 +60,6 @@ final class Scrolling: NSObject, NSWindowDelegate {
         size.alignment = .center
         size.font = .monospacedDigitSystemFont(ofSize: 13, weight: .medium)
         position.wantsLayer = true
-        position.layer?.backgroundColor = NSColor.systemBlue.cgColor
         position.layer?.cornerRadius = 2
         let controls: [NSView] = [preview, size, status, position, pinButton, copyButton,
                                   saveButton, nextButton, pauseButton, undoButton, expandButton]
@@ -64,7 +67,8 @@ final class Scrolling: NSObject, NSWindowDelegate {
             (view as? NSButton)?.controlSize = .small
             panel.contentView?.addSubview(view)
         }
-        pinButton.bezelColor = .controlAccentColor
+        AppColor.accent.observe(self, #selector(refreshAccent))
+        refreshAccent()
         layoutPanel(initial: true)
         panel.orderFrontRegardless()
         resume()

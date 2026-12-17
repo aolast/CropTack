@@ -20,12 +20,13 @@ final class CaptureButton: NSButton {
     var primary = false
     var highlightedTool = false { didSet { updateFill() } }
     private var hovering = false
-    private func updateFill() {
+    @objc private func updateFill() {
         let color: NSColor =
             primary
-            ? .controlAccentColor
+            ? AppColor.accent.color
             : highlightedTool
-                ? .controlAccentColor.withAlphaComponent(0.52) : NSColor.white.withAlphaComponent(hovering ? 0.18 : 0)
+                ? AppColor.accent.color.withAlphaComponent(0.52) : NSColor.white.withAlphaComponent(hovering ? 0.18 : 0)
+        if primary { contentTintColor = AppColor.accent.foreground }
         layer?.backgroundColor = color.cgColor
         layer?.borderWidth = hovering && isEnabled ? 1 : 0
         layer?.borderColor = NSColor.white.withAlphaComponent(0.4).cgColor
@@ -46,6 +47,7 @@ final class CaptureButton: NSButton {
         contentTintColor = .white
         toolTip = label
         setAccessibilityLabel(label)
+        AppColor.accent.observe(self, #selector(updateFill))
         updateFill()
         addTrackingArea(
             NSTrackingArea(

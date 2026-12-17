@@ -43,6 +43,9 @@ struct LocalizationTests {
             precondition(L10n.shapeFill == (zh ? "填充" : "Fill"))
             precondition(L10n.sampleColor == (zh ? "从屏幕取色用于标注" : "Sample screen color for annotation"))
             precondition(L10n.pixels("5") == (zh ? "5 像素" : "5 px"))
+            precondition(L10n.appearancePage == (zh ? "外观" : "Appearance"))
+            precondition(L10n.themeColor == (zh ? "主题色" : "Accent color"))
+            precondition(L10n.followTheme == (zh ? "跟随主题色" : "Match Accent"))
             precondition(AppLanguage.system.title == (zh ? "跟随系统" : "Follow System"))
             precondition(AppLanguage.chinese.title == "简体中文" && AppLanguage.english.title == "English")
         }

@@ -80,9 +80,9 @@ test-ocr-packs: .build/check
 	python3 Tools/ocr-pack.py --build 2 --output .build/pack-test/next
 	.build/check pack-test .build/pack-test/CropTack.app .build/pack-test/current .build/pack-test/next
 
-.build/CropTack.icns: Tools/Icon.swift
+.build/CropTack.icns: Tools/Icon.swift Sources/AppIcon.swift
 	mkdir -p .build/CropTack.iconset
-	xcrun swiftc -swift-version 6 -module-cache-path .build/cache $< -o .build/draw-icon
+	xcrun swiftc -swift-version 6 -module-cache-path .build/cache $^ -o .build/draw-icon
 	.build/draw-icon .build/CropTack.iconset
 	iconutil -c icns .build/CropTack.iconset -o $@
 .build/sparkle/.checked: Tools/sparkle.sh

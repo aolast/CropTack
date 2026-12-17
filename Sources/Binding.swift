@@ -67,7 +67,7 @@ final class ShortcutEditor: NSView {
         let save = NSButton(title: L10n.changeKeys, target: self, action: #selector(commit))
         back.frame = CGRect(x: 232, y: 6, width: 134, height: 32)
         save.frame = CGRect(x: 374, y: 6, width: 180, height: 32)
-        save.bezelColor = .controlAccentColor
+        save.bezelColor = AppColor.accent.color
         addSubview(back)
         addSubview(save)
     }

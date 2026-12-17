@@ -1,6 +1,32 @@
 import AppKit
 import ServiceManagement
 
+private final class AppIconView: NSView {
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        AppColor.dot.observe(self, #selector(refresh))
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    @objc private func refresh() { needsDisplay = true }
+    override func draw(_ dirtyRect: NSRect) {
+        guard let g = NSGraphicsContext.current?.cgContext else { return }
+        AppIcon.draw(in: g, size: bounds.width, small: false, dot: AppColor.dot.color)
+    }
+}
+
+private final class SettingsSymbol: NSImageView {
+    private let tint: AppColor
+
+    init(frame: NSRect, tint: AppColor) {
+        self.tint = tint
+        super.init(frame: frame)
+        tint.observe(self, #selector(refresh))
+        refresh()
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    @objc private func refresh() { contentTintColor = tint.color }
+}
+
 final class Settings: NSWindow {
     private let updates: Updates
     private let installer: OCRInstaller
@@ -17,7 +43,7 @@ final class Settings: NSWindow {
     var access: () -> Void = {}
     var engineChanged: (Engine) -> Void = { _ in }
     private enum Page: Int, CaseIterable {
-        case capture, selection, pins, text, general
+        case capture, selection, pins, text, general, appearance
         var title: String {
             switch self {
             case .capture: L10n.capturePage
@@ -25,6 +51,7 @@ final class Settings: NSWindow {
             case .pins: L10n.pinPage
             case .text: L10n.textPage
             case .general: L10n.generalPage
+            case .appearance: L10n.appearancePage
             }
         }
     }
@@ -41,8 +68,7 @@ final class Settings: NSWindow {
         animationBehavior = .none
         center()
         let root = contentView!
-        let icon = NSImageView(frame: CGRect(x: 22, y: 414, width: 62, height: 62))
-        icon.image = NSApp.applicationIconImage
+        let icon = AppIconView(frame: CGRect(x: 22, y: 414, width: 62, height: 62))
         root.addSubview(icon)
         let name = NSTextField(labelWithString: Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "CropTack")
         name.font = .systemFont(ofSize: 21, weight: .semibold)
@@ -58,12 +84,17 @@ final class Settings: NSWindow {
         pages.target = self
         pages.action = #selector(reload)
         pages.selectedSegment = 0
-        pages.segmentDistribution = .fillEqually
+        pages.segmentDistribution = .fillProportionally
         pages.frame = CGRect(x: 26, y: 364, width: 560, height: 32)
         root.addSubview(pages)
         body.frame = CGRect(x: 24, y: 20, width: 564, height: 328)
         root.addSubview(body)
+        AppColor.accent.observe(self, #selector(refreshAccent))
+        refreshAccent()
         refreshHeader()
+    }
+    @objc private func refreshAccent() {
+        pages.selectedSegmentBezelColor = AppColor.accent.color
     }
     func show(page: Int? = nil) {
         if let page { pages.selectedSegment = page }
@@ -72,7 +103,8 @@ final class Settings: NSWindow {
         makeKeyAndOrderFront(nil)
     }
     @discardableResult
-    private func row(_ icon: String, _ text: String, _ detail: String, _ control: NSControl) -> NSTextField? {
+    private func row(_ icon: String, _ text: String, _ detail: String, _ control: NSControl,
+                     tint: AppColor = .accent) -> NSTextField? {
         let height: CGFloat = detail.isEmpty ? 50 : 76
         y -= height
         let card = NSBox(frame: CGRect(x: 0, y: y, width: body.bounds.width, height: height))
@@ -85,10 +117,9 @@ final class Settings: NSWindow {
         card.cornerRadius = 12
         body.addSubview(card)
         let group = card.contentView!
-        let symbol = NSImageView(frame: CGRect(x: 15, y: height/2-11, width: 22, height: 22))
+        let symbol = SettingsSymbol(frame: CGRect(x: 15, y: height/2-11, width: 22, height: 22), tint: tint)
         symbol.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
         symbol.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 16, weight: .medium)
-        symbol.contentTintColor = .controlAccentColor
         group.addSubview(symbol)
         control.sizeToFit()
         let width = min(245,control.frame.width)
@@ -191,6 +222,9 @@ final class Settings: NSWindow {
             else if installer.installing != nil { hint(L10n.tableHint) }
             else if Engine.preferred.pack != nil { buttons([(L10n.ocrUpdate,#selector(updateEngine))]) }
             else { hint(L10n.tableHint) }
+        case .appearance:
+            row("paintpalette", L10n.themeColor, L10n.themeColorHint, AppearancePicker(.accent, label: L10n.themeColor))
+            row("circle.fill", L10n.iconDotColor, L10n.iconDotHint, AppearancePicker(.dot, label: L10n.iconDotColor), tint: .dot)
         case .general:
             let language = NSPopUpButton()
             for option in AppLanguage.allCases {

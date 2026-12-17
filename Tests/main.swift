@@ -70,7 +70,10 @@ func testLanguagePicker(_ image: CGImage) {
     let tabs = find(NSSegmentedControl.self, in: root)!
     tabs.selectedSegment = 4
     settings.reload()
+    // Commit the focused width field before setting the test value on the canvas.
+    pin.editing?.tools.window?.makeFirstResponder(nil)
     pin.editing?.canvas.stroke = 8
+    pin.editing?.canvas.changed?()
     for option in [AppLanguage.chinese, .english, .system] {
         let picker = find(NSPopUpButton.self, in: root)!
         check(picker.numberOfItems == 3, "system, Chinese and English")
@@ -79,7 +82,7 @@ func testLanguagePicker(_ image: CGImage) {
         check(AppLanguage.current == option, "persist language")
         check(settings.title == L10n.optionsTitle && tabs.label(forSegment: 4) == L10n.generalPage, "settings language")
         let labels = (0..<tabs.segmentCount).compactMap { tabs.label(forSegment: $0) }
-        check(labels == [L10n.capturePage, L10n.selectionPage, L10n.pinPage, L10n.textPage, L10n.generalPage],
+        check(labels == [L10n.capturePage, L10n.selectionPage, L10n.pinPage, L10n.textPage, L10n.generalPage, L10n.appearancePage],
               "group capture and smart selection")
         check(find(NSPopUpButton.self, in: root)?.titleOfSelectedItem == option.title, "retain chosen language")
         let bar = pin.editing!.tools
@@ -150,7 +153,7 @@ func test() async {
     if CommandLine.arguments.contains("settings") {
         let panel = Settings(Updates())
         panel.shortcutLabel = { L10n.keyTooltip("⌥A","⌃⌥S") }
-        for i in 0...4 { panel.show(page: i); await inspect(panel, "settings-\(i)") }
+        for i in 0...5 { panel.show(page: i); await inspect(panel, "settings-\(i)") }
         panel.close()
         exit(0)
     }
@@ -232,6 +235,7 @@ func test() async {
         print("Unknown test command. Run without arguments for quiet tests or use full for window tests.")
         exit(2)
     }
+    testAppearance()
     check(ShortcutPair.standard.bindings.map(\.display) == ["⌥A", "⌃⌥S"], "default pin and copy shortcuts")
     check(ShortcutPair.controlOption.bindings.map(\.display) == ["⌃⌥A", "⌃⌥S"], "preserve Control + Option preset")
     do { try await testBarcodes(image) } catch { print(error); exit(1) }

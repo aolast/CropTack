@@ -55,7 +55,7 @@ final class SelectionView: NSView {
         shade.fillRule = .evenOdd
         shade.fillColor = NSColor.black.withAlphaComponent(0.34).cgColor
         shade.path = CGPath(rect: bounds, transform: nil)
-        outline.strokeColor = NSColor.systemTeal.cgColor
+        outline.strokeColor = AppColor.accent.color.cgColor
         outline.fillColor = nil
         outline.lineWidth = 2
         for shape in [shade, outline] {
@@ -67,8 +67,13 @@ final class SelectionView: NSView {
         overlay.frame = bounds
         layer?.addSublayer(overlay)
         aids = SelectionAids(image:image, bounds:bounds, host:overlay)
+        AppColor.accent.observe(self, #selector(refreshAccent))
         addTrackingArea(NSTrackingArea(rect: bounds,
             options: [.activeAlways, .mouseMoved, .mouseEnteredAndExited, .cursorUpdate], owner: self))
+    }
+    @objc private func refreshAccent() {
+        outline.strokeColor = AppColor.accent.color.cgColor
+        aids.refreshAccent()
     }
     required init?(coder: NSCoder) { fatalError() }
     override var acceptsFirstResponder: Bool { true }

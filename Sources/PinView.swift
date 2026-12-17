@@ -53,11 +53,15 @@ final class PinView: NSView {
         picture.contents = image
         layer?.addSublayer(picture)
         highlight.frame = bounds
-        highlight.fillColor = NSColor.controlAccentColor.withAlphaComponent(0.36).cgColor
+        AppColor.accent.observe(self, #selector(refreshAccent))
+        refreshAccent()
         highlight.actions = ["path": NSNull()]
         layer?.addSublayer(highlight)
     }
     required init?(coder: NSCoder) { fatalError() }
+    @objc private func refreshAccent() {
+        highlight.fillColor = AppColor.accent.color.withAlphaComponent(0.36).cgColor
+    }
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }

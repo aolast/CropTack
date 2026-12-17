@@ -111,7 +111,7 @@ struct MarkControls {
         defer { g.restoreGState() }
         g.clip(to: crop)
         g.setLineWidth(unit)
-        g.setStrokeColor(NSColor.controlAccentColor.cgColor)
+        g.setStrokeColor(AppColor.accent.color.cgColor)
         g.setFillColor(NSColor.white.cgColor)
         if endpoints == nil { g.stroke(outline) }
         handles { c, _ in

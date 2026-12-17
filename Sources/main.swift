@@ -1,15 +1,5 @@
 import AppKit
 
-// AppKit tints the template underneath, including when the menu is highlighted.
-private final class StatusDot: NSView {
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    override func draw(_ dirtyRect: NSRect) {
-        NSColor(srgbRed: 1, green: 103.0 / 255, blue: 61.0 / 255, alpha: 1).setFill()
-        NSBezierPath(ovalIn: bounds).fill()
-    }
-}
-
 @MainActor
 final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)

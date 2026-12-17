@@ -149,6 +149,16 @@
 "capturePage" = "截图";
 "textPage" = "文字识别";
 "generalPage" = "通用";
+"appearancePage" = "外观";
+"themeColor" = "主题色";
+"themeColorHint" = "用于截图选框、工具栏按钮和聚焦时的贴图阴影。";
+"iconDotColor" = "图标圆点颜色";
+"iconDotHint" = "更改菜单栏和设置窗口中图标的圆点颜色。";
+"followSystemColor" = "跟随系统";
+"originalDot" = "原始橙红色";
+"followTheme" = "跟随主题色";
+"customColor" = "自定义";
+"chooseColor" = "点按色块选择颜色";
 "launchLogin" = "登录时打开 CropTack";
 "loginApproval" = "请在系统的登录项中允许 CropTack。";
 "loginSettings" = "打开登录项";
@@ -222,7 +232,7 @@
 "tableMissing" = "未检测到对齐的行列";
 "ocrActions" = "文字选项";
 "pinAppearance" = "贴图外观";
-"pinGlowHint" = "聚焦时阴影使用系统强调色，失焦后恢复为灰色。复制和保存时不带阴影。";
+"pinGlowHint" = "聚焦时阴影使用主题色，失焦后恢复为灰色。复制和保存时不带阴影。";
 "quickHelp" = "拖动框选 · ⇧ 微调 · F 固定尺寸 · G 辅助线";
 "preciseHelp" = "方向键移动 1 像素 · ⇧ 调右上边 · ⌥ 调左下边 · 回车确认";
 "sizeSeparator" = "×";

@@ -99,7 +99,7 @@ final class PinShadow: NSPanel {
         let r = owner.frame.insetBy(dx:-Self.margin,dy:-Self.margin)
         let resized = r.size != frame.size
         if r != frame { setFrame(r,display:false) }
-        let next = owner.isKeyWindow && !owner.ignoresMouseEvents ? NSColor.controlAccentColor.cgColor : nil
+        let next = owner.isKeyWindow && !owner.ignoresMouseEvents ? AppColor.accent.color.cgColor : nil
         let changed = tint != next || surface.contents == nil
         tint = next
         CATransaction.begin()

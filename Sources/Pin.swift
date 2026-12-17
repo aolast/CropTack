@@ -76,6 +76,7 @@ class Pin: KeyPanel {
         scroll.wantsLayer = true
         NotificationCenter.default.addObserver(self,selector:#selector(viewportChanged),
             name:NSView.boundsDidChangeNotification,object:scroll.contentView)
+        AppColor.accent.observe(self, #selector(refreshAccent))
         scroll.contentView.postsBoundsChangedNotifications = true
         installPicture(postpone: postpone)
     }
@@ -132,6 +133,8 @@ class Pin: KeyPanel {
     }
     override func becomeKey() { super.becomeKey(); syncShadow() }
     override func resignKey() { super.resignKey(); syncShadow() }
+
+    @objc private func refreshAccent() { lift?.update(self) }
 
     func refreshAppearance() {
         glow = !UserDefaults.standard.bool(forKey: "disableGlow")

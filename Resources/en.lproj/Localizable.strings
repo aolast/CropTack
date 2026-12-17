@@ -150,6 +150,16 @@
 "capturePage" = "Capture";
 "textPage" = "Text Recognition";
 "generalPage" = "General";
+"appearancePage" = "Appearance";
+"themeColor" = "Accent color";
+"themeColorHint" = "Used for selection borders, toolbar buttons and focused pin shadows.";
+"iconDotColor" = "Icon dot";
+"iconDotHint" = "Changes the dot in the menu bar and in Settings.";
+"followSystemColor" = "Follow System";
+"originalDot" = "Original Orange";
+"followTheme" = "Match Accent";
+"customColor" = "Custom";
+"chooseColor" = "Click the swatch to choose a color";
 "launchLogin" = "Open CropTack at login";
 "loginApproval" = "Allow CropTack in Login Items to finish setup.";
 "loginSettings" = "Open Login Items";

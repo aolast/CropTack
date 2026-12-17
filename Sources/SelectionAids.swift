@@ -36,7 +36,7 @@ final class SelectionAids {
         cross.fillColor = nil
         grips.frame = bounds
         grips.fillColor = NSColor.white.cgColor
-        grips.strokeColor = NSColor.systemTeal.cgColor
+        refreshAccent()
         grips.lineWidth = 1.5
         glass.bounds = CGRect(x:0,y:0,width:144,height:168)
         glass.backgroundColor = NSColor(white:0.075, alpha:0.94).cgColor
@@ -80,6 +80,8 @@ final class SelectionAids {
         glass.addSublayer(label)
         glass.isHidden = true
     }
+
+    func refreshAccent() { grips.strokeColor = AppColor.accent.color.cgColor }
 
     @MainActor func update(_ point: CGPoint?, selection: CGRect, adjusting: Bool, showHandles: Bool) {
         CATransaction.begin()
