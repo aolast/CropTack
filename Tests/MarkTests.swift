@@ -75,14 +75,27 @@ func testMarkLayers() async {
     let canvas = view.subviews.compactMap { $0 as? Canvas }.first!
     let empty = canvas.model
     canvas.tool = .pen
+    let penCursor = canvas.markCursor(at: CGPoint(x: 160, y: 120))!
     canvas.mouseDown(with: event(.leftMouseDown, 130, 160))
-    canvas.mouseDragged(with: event(.leftMouseDragged, 250, 175))
     panel.sendEvent(NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: .shift, timestamp: 0,
         windowNumber: panel.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
         isARepeat: false, keyCode: 56)!)
-    check(canvas.draft?.points == [CGPoint(x: 160, y: 120), CGPoint(x: 400, y: 120)], "capture relays Shift at rest")
+    check(canvas.drawingCursorPoint == CGPoint(x: 160, y: 120), "capture relays Shift at rest")
+    canvas.mouseDragged(with: event(.leftMouseDragged, 250, 175, flags: .shift))
+    check(canvas.draft?.points == [CGPoint(x: 160, y: 120), CGPoint(x: 400, y: 120)] &&
+          canvas.drawingCursorPoint == canvas.draft?.points.last, "capture cursor tracks snapped tip at 2x")
+    let hidden = canvas.markCursor(at: CGPoint(x: 400, y: 150))!
+    check(hidden !== penCursor && (quietTests || NSCursor.current === hidden),
+          "suppress the second cursor at the raw mouse position")
     await inspect(panel, "gesture-straight")
-    canvas.mouseUp(with: event(.leftMouseUp, 250, 175, flags: .shift))
+    panel.sendEvent(NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: [], timestamp: 0,
+        windowNumber: panel.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
+        isARepeat: false, keyCode: 56)!)
+    check(canvas.drawingCursorPoint == CGPoint(x: 400, y: 120), "Shift-up keeps the cursor at the tip")
+    canvas.mouseUp(with: event(.leftMouseUp, 250, 175))
+    check(canvas.drawingCursorPoint == nil && NSCursor.current !== hidden, "restore the pointer on mouse-up")
+    check(canvas.model.state.marks.last?.points == [CGPoint(x: 160, y: 120), CGPoint(x: 400, y: 120)],
+          "capture keeps straight stroke after Shift-up then mouse-up")
     canvas.history(redo: false)
     if CommandLine.arguments.contains("inspect") {
         canvas.tool = .shape

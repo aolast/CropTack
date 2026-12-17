@@ -41,9 +41,39 @@ func testEditorGestures() {
             mouse(.leftMouseDragged, 240, 109)
             let raw = canvas.draft
             canvas.updateModifiers(.shift)
-            check(canvas.draft?.points == [a, CGPoint(x: 240, y: 100)], "live straight stroke")
+            check(canvas.draft == raw, "Shift starts at the current tip without changing previous ink")
+            mouse(.leftMouseDragged, 280, 157, .shift)
+            mouse(.leftMouseDragged, 320, 121, .shift)
+            var points = raw!.points + [CGPoint(x: 320, y: 109)]
+            check(canvas.draft?.points == points && canvas.drawingCursorPoint == points.last,
+                  "only the active segment snaps and its cursor follows the end")
             canvas.updateModifiers([])
-            check(canvas.draft == raw && !canvas.model.canUndo, "recover freehand samples")
+            check(canvas.draft?.points == points && !canvas.model.canUndo, "release freezes the segment")
+            mouse(.leftMouseDragged, 343, 142)
+            points.append(CGPoint(x: 343, y: 130))
+            check(canvas.draft?.points == points && canvas.drawingCursorPoint == points.last,
+                  "freehand follows mouse movement from the snapped tip")
+            mouse(.leftMouseDragged, 350, 214, .shift)
+            points.append(CGPoint(x: 343, y: 202))
+            check(canvas.drawingCursorPoint == points.last, "snap again from the new freehand tip")
+            mouse(.leftMouseDragged, 361, 219)
+            mouse(.leftMouseUp, 363, 216)
+            points += [CGPoint(x: 354, y: 207), CGPoint(x: 356, y: 204)]
+            check(canvas.model.state.marks.last?.points == points && canvas.drawingCursorPoint == nil,
+                  "release detected on drag keeps movement and restores the normal cursor on mouse-up")
+            canvas.history(redo: false)
+            check(!canvas.model.canUndo && canvas.model.state.marks.isEmpty, "mixed stroke undoes once")
+            canvas.history(redo: true)
+            check(canvas.model.state.marks.last?.points == points, "redo restores the entire mixed stroke")
+            mouse(.leftMouseDown, 80, 260)
+            mouse(.leftMouseDragged, 130, 310)
+            mouse(.leftMouseUp, 200, 260)
+            check(canvas.model.state.marks.last?.points == [CGPoint(x: 80, y: 260), CGPoint(x: 130, y: 310),
+                                                            CGPoint(x: 200, y: 260)], "next stroke is freehand")
+            canvas.history(redo: false)
+            canvas.history(redo: false)
+            mouse(.leftMouseDown, 80, 100, .shift)
+            mouse(.leftMouseDragged, 120, 140, .shift)
             mouse(.leftMouseDragged, 85, 200, .shift)
             check(canvas.draft?.points == [a, CGPoint(x: 80, y: 200)], "vertical preview")
             mouse(.leftMouseUp, 202, 200, .shift)
@@ -53,6 +83,11 @@ func testEditorGestures() {
                   "diagonal preserves brush and style, leaving the pen ready to draw")
             canvas.history(redo: false)
             check(!canvas.model.canUndo && canvas.model.state.marks.isEmpty, "one history entry for stroke")
+            mouse(.leftMouseDown, 80, 100, .shift)
+            mouse(.leftMouseDragged, 120, 109, .shift)
+            canvas.updateModifiers([])
+            check(canvas.handleGestureKey(key(53)) && canvas.drawingCursorPoint == nil &&
+                  canvas.draft == nil && !canvas.model.canUndo, "Esc clears snapped cursor and draft")
         }
         if tool.isEffect { canvas.changeEffectBrush(.rectangle) }
     }

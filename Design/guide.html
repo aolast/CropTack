@@ -709,7 +709,8 @@ header .wrap{gap:clamp(18px,3vw,46px)}
     "先去掉重复装饰，保留单位、风险和恢复动作。图文按钮只有一个焦点，纯图标提供可访问名称和提示，切换项还要读出状态。": "Remove redundant decoration first. Keep units, risks and recovery visible. Give a combined button one focus stop, icons accessible names and hints, and toggles a spoken state.",
     "标注手势": "Annotation gestures",
     "画笔与局部效果": "Brush and effects",
-    "拖动画笔或效果笔刷时按 ⇧ 拉直笔迹。先松开 ⇧ 仍保持直线，下一笔可自由绘制。画矩形和椭圆时按 ⌥ 从中心绘制，空格移动正在绘制的框。": "Hold Shift to straighten a brush stroke. Releasing Shift keeps this stroke straight. Draw freely on the next stroke. Option draws rectangles and ellipses from the center. Hold Space to move a shape while drawing.",
+    "按住 ⇧ 画线段、箭头或多边形时，十字光标跟随吸附端点。": "When drawing lines, arrows or polygons with Shift held down, the crosshair follows the snapped endpoint.",
+    "使用画笔、马赛克或模糊笔刷时，按住 ⇧ 从当前笔头画直线，光标跟随吸附端点。松开 ⇧ 从端点继续手绘。可在同一笔中反复切换，Esc 取消，⌘Z 撤销整笔。画矩形和椭圆时按 ⌥ 从中心绘制，空格移动正在绘制的框。": "With Pen, Mosaic or Blur brushes, hold Shift to start a straight segment at the current tip. The cursor follows the snapped endpoint. Release Shift to continue freehand from there. Switch as often as needed. Esc cancels and ⌘Z undoes the whole stroke. Option draws rectangles and ellipses from the center. Hold Space to move a shape while drawing.",
     "多选与移动": "Select and move",
     "点指针或按住 V 临时切换。⇧ 单击增减选中项，拖框选中完整落在框内的标注。⇧ 拖动锁定方向，方向键微调 1 px，⇧ 加方向键移动 10 px。": "Choose the pointer or hold V temporarily. Shift-click to toggle items or drag around whole marks. Shift-drag constrains movement. Arrows move 1 px, Shift-arrows 10 px.",
     "对齐与复制": "Align and duplicate",
@@ -1558,7 +1559,8 @@ function interaction(){
  ${rows([[tr('同一符号，不同场景'),tr('链条放在宽高之间表示约束两者。移到设置面板，写「锁定比例」。↗ 离开地址后，配上「打开链接」。')],
  [tr('窄屏与辅助功能'),tr('先去掉重复装饰，保留单位、风险和恢复动作。图文按钮只有一个焦点，纯图标提供可访问名称和提示，切换项还要读出状态。')]])}
  ${section(tr('标注手势'))+rows([
- [tr('画笔与局部效果'),tr('拖动画笔或效果笔刷时按 ⇧ 拉直笔迹。先松开 ⇧ 仍保持直线，下一笔可自由绘制。画矩形和椭圆时按 ⌥ 从中心绘制，空格移动正在绘制的框。')],
+ [tr('线段与箭头'),tr('按住 ⇧ 画线段、箭头或多边形时，十字光标跟随吸附端点。')],
+ [tr('画笔与局部效果'),tr('使用画笔、马赛克或模糊笔刷时，按住 ⇧ 从当前笔头画直线，光标跟随吸附端点。松开 ⇧ 从端点继续手绘。可在同一笔中反复切换，Esc 取消，⌘Z 撤销整笔。画矩形和椭圆时按 ⌥ 从中心绘制，空格移动正在绘制的框。')],
  [tr('多选与移动'),tr('点指针或按住 V 临时切换。⇧ 单击增减选中项，拖框选中完整落在框内的标注。⇧ 拖动锁定方向，方向键微调 1 px，⇧ 加方向键移动 10 px。')],
  [tr('对齐与复制'),tr('对齐线仅供预览，按 ⌃ 暂停吸附。指针模式下 ⌥ 拖动复制，Esc 取消拖动，松手后用 ⌘Z 一次撤回。⌘D 继续按相同间距复制。')]])}
  <div class="section"><h2>${tr('滚轮调节')}</h2>${seg([tr('选区宽度'),tr('标注字号'),tr('线宽')],0,'example')}</div>

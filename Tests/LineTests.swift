@@ -89,6 +89,15 @@ func testLineStyles() {
         canvas.rightMouseDown(with: event(.rightMouseDown, CGPoint(x:x, y:y)))
     }
 
+    let rawPoint = CGPoint(x: 210, y: 188)
+    canvas.mouseDown(with: event(.leftMouseDown, CGPoint(x: 90, y: 180)))
+    canvas.mouseDragged(with: event(.leftMouseDragged, rawPoint, 1, .shift))
+    check(canvas.drawingCursorPoint == CGPoint(x: 180, y: 80) &&
+          canvas.drawingCursorPoint == canvas.draft?.points.last, "drag cursor follows constrained line")
+    canvas.updateModifiers([])
+    check(canvas.drawingCursorPoint == nil && canvas.draft?.points.last == CGPoint(x: 180, y: 88),
+          "line tool resumes unconstrained preview")
+    key(53)
     click(80, 160)
     check(canvas.placingPoints && !canvas.model.canUndo, "first click places a point without committing")
     view.rightMouseDown(with: event(.rightMouseDown, CGPoint(x: 5, y: 5)))
@@ -99,6 +108,10 @@ func testLineStyles() {
     choose(.pattern, L10n.solidLine)
     choose(.pattern, L10n.dashedLine)
     click(90, 180)
+    canvas.mouseMoved(with: event(.mouseMoved, rawPoint, 1, .shift))
+    check(canvas.drawingCursorPoint == CGPoint(x: 180, y: 80), "polyline cursor follows snapped vertex")
+    canvas.updateModifiers([])
+    check(canvas.drawingCursorPoint == nil, "release restores polyline crosshair")
     click(210, 188, snap: true)
     arrow.performClick(nil)
     check(canvas.placingPoints && canvas.lineStyle.route == .polyline && canvas.lineStyle.end == .open &&

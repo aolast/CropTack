@@ -16,9 +16,9 @@ func testInlineEditing() async {
             timestamp: 0, windowNumber: pin.windowNumber, context: nil, characters: text,
             charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)!)
     }
-    func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat, count: Int = 1) {
+    func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat, count: Int = 1, flags: NSEvent.ModifierFlags = []) {
         pin.sendEvent(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: y),
-            modifierFlags: [], timestamp: 0, windowNumber: pin.windowNumber, context: nil,
+            modifierFlags: flags, timestamp: 0, windowNumber: pin.windowNumber, context: nil,
             eventNumber: 1, clickCount: count, pressure: 1)!)
     }
     key(14, "e", .command)
@@ -97,13 +97,16 @@ func testInlineEditing() async {
     let poly = pin.editing!.canvas
     poly.tool = .pen
     mouse(.leftMouseDown, 50, 20)
-    mouse(.leftMouseDragged, 180, 29)
     pin.sendEvent(NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: .shift, timestamp: 0,
         windowNumber: pin.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
         isARepeat: false, keyCode: 56)!)
-    check(poly.draft?.points == [CGPoint(x: 100, y: 40), CGPoint(x: 360, y: 40)], "pin relays Shift at rest")
+    check(poly.drawingCursorPoint == CGPoint(x: 100, y: 40), "pin relays Shift at rest")
+    mouse(.leftMouseDragged, 180, 29, flags: .shift)
+    check(poly.draft?.points == [CGPoint(x: 100, y: 40), CGPoint(x: 360, y: 40)] &&
+          poly.drawingCursorPoint == poly.draft?.points.last, "pin cursor tracks snapped tip at 2x")
     mouse(.leftMouseUp, 180, 29)
-    check(!poly.hasSelection && poly.model.state.marks.last?.points.last == CGPoint(x: 360, y: 58), "pin restores freehand on release")
+    check(!poly.hasSelection && poly.model.state.marks.last?.points == [CGPoint(x: 100, y: 40), CGPoint(x: 360, y: 40)],
+          "pin keeps straight stroke when mouse-up arrives without Shift")
     poly.history(redo: false)
     poly.tool = .line
     poly.changeLineStyle(LineStyle(route: .polyline, start: .dot, end: .filled))

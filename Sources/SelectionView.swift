@@ -349,7 +349,7 @@ final class SelectionView: NSView {
     // hit test as mouseDown, without restarting hover detection on those events.
     private func updatePointer(at p: CGPoint, moving: Bool = false) {
         guard sizePanel == nil else { return }
-        if let canvas, canvas.drawingPen {
+        if let canvas, canvas.drawingBrush || canvas.drawingCursorPoint != nil {
             canvas.markCursor(at: canvas.convert(p, from: self))?.set()
             return
         }

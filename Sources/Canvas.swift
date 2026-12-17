@@ -83,7 +83,8 @@ final class Canvas: NSView {
     private var drawingBox = false
     private var pointer: CGPoint?
     private var copying = false
-    private var freehand: [CGPoint]?
+    // Keep subsequent freehand movement relative to the last snapped tip.
+    private var brushOffset = CGPoint.zero
     private var preserveOverlay = false
     private var movingBox: (pointer: CGPoint, origin: CGPoint, points: [CGPoint])?
     private var fontGroup: UUID?
@@ -166,12 +167,42 @@ final class Canvas: NSView {
         return cursor
     }
 
-    var drawingPen: Bool { tool == .pen && start != nil }
+    var drawingBrush: Bool { start != nil && draft?.brushSize != nil }
+    private var drawingCursor: NSCursor { tool == .pen ? penCursor : .crosshair }
+    private static let transparentCursor = NSCursor(
+        image: NSImage(size: CGSize(width: 16, height: 16), flipped: false) { _ in true }, hotSpot: .zero)
+
+    // Keep the pointer and ink on the same canvas coordinate without moving the system mouse.
+    private(set) var drawingCursorPoint: CGPoint?
+
+    private func cursorFrame(at tip: CGPoint) -> CGRect {
+        let cursor = drawingCursor, unit = pointSize
+        let size = cursor.image.size, hot = cursor.hotSpot
+        return CGRect(x: tip.x - hot.x*unit, y: tip.y - (size.height-hot.y)*unit,
+                      width: size.width*unit, height: size.height*unit)
+    }
+
+    private func updateDrawingCursor(at tip: CGPoint?) {
+        let old = drawingCursorPoint
+        if old != tip {
+            drawingCursorPoint = tip
+            if let old { setNeedsDisplay(cursorFrame(at: old)) }
+            if let tip { setNeedsDisplay(cursorFrame(at: tip)) }
+            if old == nil || tip == nil { window?.invalidateCursorRects(for: self) }
+        }
+        if old != nil && tip == nil {
+            if NSCursor.current === Self.transparentCursor { drawingCursor.set() }
+        } else if window?.isVisible == true && (tip != nil || drawingBrush) {
+            let cursor = tip == nil ? drawingCursor : Self.transparentCursor
+            if NSCursor.current !== cursor { cursor.set() }
+        }
+    }
 
     func markCursor(at p: CGPoint) -> NSCursor? {
+        if drawingCursorPoint != nil { return Self.transparentCursor }
         if placingPoints { return .crosshair }
         if let drag { return copying ? .dragCopy : drag.grip.cursor(dragging: true) }
-        if drawingPen { return penCursor }
+        if drawingBrush { return drawingCursor }
         guard model.state.crop.contains(p) else { return nil }
         if let grip = controls?.grip(at: p) { return grip.cursor(dragging: false) }
         if let input, input.box.contains(p) { return .iBeam }
@@ -193,7 +224,11 @@ final class Canvas: NSView {
     required init?(coder: NSCoder) { fatalError() }
     override var acceptsFirstResponder: Bool { true }
     override func resetCursorRects() {
-        let cursor: NSCursor = tool == .pen ? penCursor : (tool == .select ? .arrow : .crosshair)
+        if drawingCursorPoint != nil {
+            addCursorRect(visibleRect, cursor: Self.transparentCursor)
+            return
+        }
+        let cursor: NSCursor = tool == .select ? .arrow : drawingCursor
         addCursorRect(visibleRect, cursor: cursor)
         guard superview is PinEditing else { return }
         for mark in model.state.marks where tool == .select || tool == mark.tool {
@@ -209,7 +244,10 @@ final class Canvas: NSView {
     }
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {
-        if newWindow !== window { stopPreviewEvents() }
+        if newWindow !== window {
+            updateDrawingCursor(at: nil)
+            stopPreviewEvents()
+        }
         super.viewWillMove(toWindow: newWindow)
     }
 
@@ -243,7 +281,8 @@ final class Canvas: NSView {
         drag = nil
         pointer = nil
         copying = false
-        freehand = nil
+        updateDrawingCursor(at: nil)
+        brushOffset = .zero
         movingBox = nil
         preserveOverlay = false
         fontGroup = nil
@@ -296,6 +335,7 @@ final class Canvas: NSView {
             }
             g.restoreGState()
         } else { controls?.draw(in: g, crop: model.state.crop) }
+        if let tip = drawingCursorPoint { drawingCursor.image.draw(in: cursorFrame(at: tip)) }
     }
     private func beginText(_ mark: Mark) {
         var box = mark.rect
@@ -347,6 +387,7 @@ final class Canvas: NSView {
     }
 
     private func beginPath(_ mark: Mark, at origin: CGPoint) {
+        updateDrawingCursor(at: nil)
         start = nil
         vertices = [origin]
         draft = mark
@@ -377,6 +418,7 @@ final class Canvas: NSView {
 
     private func previewVertex(_ point: CGPoint?) {
         guard let old = draft else { return }
+        updateDrawingCursor(at: previewModifiers.contains(.shift) ? point : nil)
         let points = point.map { path(to: $0) } ?? vertices
         guard old.points != points else { return }
         draft?.points = points
@@ -417,6 +459,7 @@ final class Canvas: NSView {
 
     private func removeVertex() {
         guard vertices.count > 1 else { clear(); return }
+        updateDrawingCursor(at: nil)
         removedVertices.append(vertices.removeLast())
         draft?.points = vertices
         needsDisplay = true
@@ -439,6 +482,7 @@ final class Canvas: NSView {
                     finishEditing()
                     return
                 }
+                updateDrawingCursor(at: event.modifierFlags.contains(.shift) ? q : nil)
                 vertices.append(q)
                 if !removedVertices.isEmpty {
                     removedVertices.removeAll()
@@ -620,7 +664,6 @@ final class Canvas: NSView {
         if placingPoints { mouseMoved(with: event); return }
         guard start != nil || drag != nil || marquee != nil else { return }
         autoscroll(with: event)
-        if drawingPen, window?.isVisible == true, NSCursor.current !== penCursor { penCursor.set() }
         if let marquee {
             let p = convert(event.locationInWindow, from: nil)
             self.marquee?.box = CGRect(origin: marquee.origin, size: .zero).union(CGRect(origin: p, size: .zero))
@@ -651,6 +694,7 @@ final class Canvas: NSView {
     }
 
     private func updateDrag(at point: CGPoint, flags: NSEvent.ModifierFlags) {
+        let previous = pointer ?? point
         pointer = point
         previewModifiers = flags
         var p = point
@@ -764,12 +808,13 @@ final class Canvas: NSView {
             needsDisplay = true
             return
         }
+        if drawingBrush {
+            previewStroke(at: point, previous: previous, snap: snap)
+            return
+        }
         p.x = min(model.state.crop.maxX, max(model.state.crop.minX, p.x))
         p.y = min(model.state.crop.maxY, max(model.state.crop.minY, p.y))
-        if draft?.brushSize != nil {
-            previewStroke(from: start, to: p, snap: snap)
-            return
-        } else if tool == .shape && shape.kind == .freeform {
+        if tool == .shape && shape.kind == .freeform {
             if !snap { straightStart = nil }
             guard let tail = draft?.points.suffix(2), let last = tail.last,
                   hypot(p.x-last.x, p.y-last.y) >= pointSize else { return }
@@ -807,33 +852,38 @@ final class Canvas: NSView {
                              CGPoint(x: start.x+dx, y: start.y+dy)]
         } else if tool.isLine {
             if snap { p = MarkDrag.snapped(p, from: start) }
+            updateDrawingCursor(at: snap ? p : nil)
             draft?.points = lineStyle.vertices(from: start, to: p, in: model.state.crop)
         }
         needsDisplay = true
     }
-    private func previewStroke(from origin: CGPoint, to p: CGPoint, snap: Bool) {
-        guard let last = draft?.points.last else { return }
-        let pad = (draft?.brushSize ?? stroke)/2 + 2*pointSize
-        var dirty = CGRect(origin: last, size: .zero)
+    private func previewStroke(at point: CGPoint, previous: CGPoint, snap: Bool) {
+        guard let last = draft?.points.last, let count = draft?.points.count else { return }
         if snap {
-            if freehand == nil {
-                freehand = draft?.points
-                dirty = draft!.rect
-            }
-            if freehand?.last != p { freehand?.append(p) }
-            let end = MarkDrag.snapped(p, from: origin)
-            draft?.points = end == origin ? [origin] : [origin, end]
-            dirty = dirty.union(draft!.rect)
-        } else {
-            if let freehand {
-                draft?.points = freehand
-                self.freehand = nil
-                dirty = dirty.union(draft!.rect)
-            } else if last == p { return }
-            if draft?.points.last != p { draft?.points.append(p) }
-            dirty = dirty.union(CGRect(origin: p, size: .zero))
+            if straightStart == nil { straightStart = count - 1 }
+        } else if straightStart != nil {
+            // Shift-up may first arrive with a drag or mouse-up. Keep that event's movement.
+            brushOffset = CGPoint(x: last.x - previous.x, y: last.y - previous.y)
+            straightStart = nil
         }
-        setNeedsDisplay(dirty.insetBy(dx: -pad, dy: -pad))
+        let crop = model.state.crop
+        var end = CGPoint(x: min(crop.maxX, max(crop.minX, point.x + brushOffset.x)),
+                          y: min(crop.maxY, max(crop.minY, point.y + brushOffset.y)))
+        var dirty = CGRect(origin: last, size: .zero)
+        if let index = straightStart, let anchor = draft?.points[index] {
+            end = MarkDrag.snapped(end, from: anchor)
+            if end != last {
+                // Only the preview endpoint can move. Earlier sections are already fixed.
+                if count > index + 1 { draft?.points.removeLast() }
+                if end != anchor { draft?.points.append(end) }
+                dirty = dirty.union(CGRect(origin: anchor, size: .zero))
+            }
+        } else if end != last { draft?.points.append(end) }
+
+        updateDrawingCursor(at: snap || brushOffset != .zero ? end : nil)
+        guard end != last else { return }
+        let pad = (draft?.brushSize ?? stroke)/2 + 2*pointSize
+        setNeedsDisplay(dirty.union(CGRect(origin: end, size: .zero)).insetBy(dx: -pad, dy: -pad))
     }
 
     override func mouseUp(with event: NSEvent) {
@@ -1299,6 +1349,7 @@ final class Canvas: NSView {
         if placingPoints {
             if !redo { removeVertex() }
             else if let q = removedVertices.popLast() {
+                updateDrawingCursor(at: nil)
                 vertices.append(q)
                 draft?.points = vertices
                 needsDisplay = true
