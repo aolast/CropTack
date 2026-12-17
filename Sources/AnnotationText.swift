@@ -39,10 +39,12 @@ final class AnnotationText: NSTextView {
     func restyle(color: NSColor, textFont: AnnotationFont) {
         mark.color = color
         mark.textFont = textFont
-        font = mark.attributes[.font] as? NSFont
+        let attributes = mark.attributes
+        font = attributes[.font] as? NSFont
         textColor = color
         insertionPointColor = color
-        typingAttributes = mark.attributes
+        storage.setAttributes(attributes, range: NSRange(location: 0, length: storage.length))
+        typingAttributes = attributes
         fitText()
     }
 
@@ -110,6 +112,10 @@ final class AnnotationText: NSTextView {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command,.option,.control,.shift])
         guard flags == .command || flags == [.command,.shift] else { return false }
+        if flags == .command, let style = TextStyle(rawValue: event.charactersIgnoringModifiers?.lowercased() ?? "") {
+            if !event.isARepeat { owner?.toggleTextStyle(style) }
+            return true
+        }
         switch event.charactersIgnoringModifiers?.lowercased() {
         case "s": if let capture = owner?.superview as? SelectionView { capture.choose(.save) }
                   else { (window as? Pin)?.editAction(.save) }

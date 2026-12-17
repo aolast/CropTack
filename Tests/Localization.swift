@@ -33,6 +33,13 @@ struct LocalizationTests {
             precondition(AppLanguage.current == option)
             let zh = option == .chinese
             precondition(L10n.capturePin == (zh ? "截图并贴图" : "Capture and Pin"))
+            precondition(L10n.textUnderline == (zh ? "下划线 · ⌘U" : "Underline · ⌘U"))
+            precondition(L10n.textBold == (zh ? "粗体 · ⌘B" : "Bold · ⌘B"))
+            precondition(L10n.textItalic == (zh ? "斜体 · ⌘I" : "Italic · ⌘I"))
+            precondition(L10n.shapeTool == (zh ? "形状" : "Shape"))
+            precondition(L10n.shapeOutline == (zh ? "边框" : "Outline"))
+            precondition(L10n.shapeFill == (zh ? "填充" : "Fill"))
+            precondition(L10n.sampleColor == (zh ? "从屏幕取色用于标注" : "Sample screen color for annotation"))
             precondition(L10n.pixels("5") == (zh ? "5 像素" : "5 px"))
             precondition(AppLanguage.system.title == (zh ? "跟随系统" : "Follow System"))
             precondition(AppLanguage.chinese.title == "简体中文" && AppLanguage.english.title == "English")

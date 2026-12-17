@@ -84,7 +84,7 @@ func testParameterWheel() async {
     let viewport = bar.testButton(L10n.arrow).superview!
     let origin = viewport.bounds.origin
     wheel(width)
-    wheel(control(bar,L10n.pixels("5")))
+    wheel(control(bar,L10n.strokeLarger))
     check(canvas.selectedMark?.width == 7 && viewport.bounds.origin == origin, "vertical wheel adjusts stroke without paging")
     await inspect(panel,"wheel-width")
     wheel(width,fast:true)
@@ -104,7 +104,7 @@ func testParameterWheel() async {
     wheel(width,y:-1)
     canvas.history(redo:false)
     check(canvas.model.state.marks.isEmpty, "reversed wheel leaves no empty undo step")
-    draw(.ellipse)
+    draw(.shape)
     wheel(width,y:8,precise:true)
     check(canvas.selectedMark?.width == 5,"tiny trackpad motion ignored")
     wheel(width,y:10,precise:true)
@@ -115,11 +115,22 @@ func testParameterWheel() async {
     check(canvas.selectedMark?.width == 6 && viewport.bounds.origin == origin, "ignore inertial tail")
     width.scrollWheel(with: parameterEvent(width,x:-30,y:1,precise:true))
     check(canvas.selectedMark?.width == 6 && viewport.bounds.origin != origin, "horizontal scroll still browses")
-    draw(.box)
+    draw(.shape)
     for _ in 0..<8 { wheel(width, y:-1) }
     check(canvas.selectedMark?.width == 1, "lower bound")
     for _ in 0..<8 { wheel(width, fast:true) }
     check(canvas.selectedMark?.width == 32, "upper bound")
+    let entry = width as! NSTextField
+    func typeWidth(_ input: String) {
+        entry.stringValue = input
+        entry.delegate?.controlTextDidEndEditing?(Notification(name: NSControl.textDidEndEditingNotification, object: entry))
+    }
+    typeWidth("17")
+    check(canvas.selectedMark?.width == 17 && entry.integerValue == 17, "enter an exact stroke width")
+    typeWidth("33")
+    check(canvas.selectedMark?.width == 17 && entry.integerValue == 17, "reject invalid stroke width")
+    (control(bar, L10n.strokeSmaller) as! NSButton).performClick(nil)
+    check(canvas.selectedMark?.width == 16, "decrement one pixel")
     draw(.highlight)
     wheel(control(bar,L10n.scrollParameter))
     check(canvas.selectedMark?.opacity == 0.33, "highlight opacity")
@@ -144,7 +155,49 @@ func testParameterWheel() async {
     let start = canvas.textFont.size
     wheel(field)
     check(canvas.textFont.size == start+1 && panel.firstResponder === editor, "live font size preserves typing")
+    let selection = editor.selectedRange()
+    func format(_ title: String) {
+        let button = control(bar, title) as! CaptureButton
+        check(button.image != nil, "visible text style symbol")
+        button.performClick(nil)
+    }
+    format(L10n.textUnderline)
+    let bold = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+        windowNumber: panel.windowNumber, context: nil, characters: "b", charactersIgnoringModifiers: "b",
+        isARepeat: false, keyCode: 11)!
+    check(editor.performKeyEquivalent(with: bold), "bold shortcut while typing")
+    format(L10n.textItalic)
+    let all = Set(TextStyle.allCases)
+    check(canvas.textFont.styles == all && editor.selectedRange() == selection &&
+          editor.textStorage?.attribute(.underlineStyle, at: 0, effectiveRange: nil) as? Int == 1 &&
+          editor.typingAttributes[.underlineStyle] as? Int == 1, "combine styles without losing insertion point")
+    editor.insertText("测试", replacementRange: NSRange(location: NSNotFound, length: 0))
+    check(editor.textStorage?.attribute(.underlineStyle, at: 8, effectiveRange: nil) as? Int == 1,
+          "styles also apply to newly typed characters")
     canvas.finishText()
+    let styled = canvas.model.render()!
+    check(canvas.selectedMark?.textFont.styles == all, "committed style")
+    func chineseText(italic: Bool) -> CGImage {
+        var model = empty
+        var mark = Mark(tool: .text, points: [.zero], text: "中文")
+        if italic { mark.textFont.styles = [.italic] }
+        mark.layoutText(in: CGRect(x: 10, y: 10, width: 160, height: 80))
+        model.change { $0.marks.append(mark) }
+        return model.render(CGRect(x: 0, y: 0, width: 180, height: 100))!
+    }
+    check(!pixelsEqual(chineseText(italic: false), chineseText(italic: true)), "italic applies to fallback glyphs")
+    for style in TextStyle.allCases {
+        format(style.presentation.title)
+        check(canvas.selectedMark?.textFont.styles == all.subtracting([style]) &&
+              !pixelsEqual(styled, canvas.model.render()!), "each style affects exported pixels")
+        canvas.history(redo: false)
+        check(canvas.selectedMark?.textFont.styles == all && pixelsEqual(styled, canvas.model.render()!),
+              "one undo restores formatting")
+    }
+    check(canvas.handleMarkKey(bold) && !canvas.textFont.styles.contains(.bold), "bold shortcut on selected text")
+    format(L10n.textItalic)
+    format(L10n.textUnderline)
+    check(canvas.textFont.styles.isEmpty, "independent text toggles")
     wheel(field, y:-1)
     check(canvas.selectedMark?.textFont.size == start, "committed text size")
     guard !quietTests else { return }
@@ -152,7 +205,7 @@ func testParameterWheel() async {
     defer { pin.close() }
     pin.edit()
     let editing = pin.editing!
-    editing.canvas.tool = .box
+    editing.canvas.tool = .shape
     let frame = pin.frame
     editing.canvas.stroke = 5
     let old = editing.canvas.stroke

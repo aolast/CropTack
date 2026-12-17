@@ -15,7 +15,7 @@ extension Mark {
     // Avoid selecting the empty corners of a diagonal line or a curved path.
     func hits(_ p: CGPoint, tolerance: CGFloat, interior: Bool) -> Bool {
         let r = rect
-        let d = tolerance + width / 2
+        let d = tolerance + (tool == .shape && shape.filled ? 0 : width / 2)
         guard r.insetBy(dx: -d, dy: -d).contains(p) || tool == .arrow else { return false }
         func near(_ a: CGPoint, _ b: CGPoint) -> Bool {
             let dx = b.x - a.x, dy = b.y - a.y
@@ -37,10 +37,12 @@ extension Mark {
         case .pen:
             for i in points.indices.dropFirst() where near(points[i-1], points[i]) { return true }
             return false
-        case .ellipse:
-            return ellipse(r.insetBy(dx: -d, dy: -d)) && (interior || !ellipse(r.insetBy(dx: d, dy: d)))
-        case .box:
-            return interior || r.width <= 2*d || r.height <= 2*d || !r.insetBy(dx: d, dy: d).contains(p)
+        case .shape:
+            let solid = interior || shape.filled || r.width <= 2*d || r.height <= 2*d
+            switch shape.kind {
+            case .rectangle: return solid || !r.insetBy(dx: d, dy: d).contains(p)
+            case .ellipse: return ellipse(r.insetBy(dx: -d, dy: -d)) && (solid || !ellipse(r.insetBy(dx: d, dy: d)))
+            }
         case .number: return ellipse(r.insetBy(dx: -tolerance, dy: -tolerance))
         default: return r.insetBy(dx: -tolerance, dy: -tolerance).contains(p)
         }

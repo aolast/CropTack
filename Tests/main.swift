@@ -83,7 +83,7 @@ func testLanguagePicker(_ image: CGImage) {
         check(find(NSPopUpButton.self, in: root)?.titleOfSelectedItem == option.title, "retain chosen language")
         let bar = pin.editing!.tools
         check(bar.subviews.contains { $0.toolTip == L10n.done }, "refresh markup language")
-        check(bar.subviews.flatMap(\.subviews).contains { $0.toolTip == L10n.pixels("8") } &&
+        check(find(PixelControls.self, in: bar)?.subviews.contains { $0.toolTip == L10n.scrollStroke && ($0 as? NSTextField)?.integerValue == 8 } == true &&
               pin.editing?.canvas.stroke == 8, "preserve stroke selection")
     }
     print("Live language switching in settings and markup PASS")

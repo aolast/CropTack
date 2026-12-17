@@ -5,6 +5,8 @@ final class Canvas: NSView {
     var overlay = false
     // Remember individual drawing styles across editors without retaining images.
     private static var styles = [Tool: (NSColor, CGFloat)]()
+    private static var preferredShape = ShapeStyle()
+    var shape = Canvas.preferredShape
     private static var preferredOpacity: CGFloat = 0.32
     var opacity = Canvas.preferredOpacity
     private static var preferredFont = AnnotationFont()
@@ -13,6 +15,7 @@ final class Canvas: NSView {
     var tool = Tool.arrow {
         willSet { finishText() }
         didSet {
+            if tool == .shape { shape = Self.preferredShape }
             if tool == .highlight { opacity = Self.preferredOpacity }
             if tool == .text { textFont = Self.preferredFont }
             (color, stroke) = Self.styles[tool] ?? (.systemRed, 5)
@@ -41,6 +44,13 @@ final class Canvas: NSView {
     }
     var styleTool: Tool { input != nil ? .text : selectedMark?.tool ?? tool }
     var isTextStyle: Bool { styleTool == .text }
+    var hasStroke: Bool {
+        switch styleTool {
+        case .shape: !shape.filled
+        case .line, .arrow, .pen: true
+        default: false
+        }
+    }
     private var pointSize: CGFloat { abs(convert(CGSize(width: 1, height: 0), from: nil).width) }
     private var controls: MarkControls? {
         guard let box = input?.box ?? selectedMark?.rect else { return nil }
@@ -60,7 +70,7 @@ final class Canvas: NSView {
             if mark.hits(p, tolerance: tolerance, interior: false) {
                 if mark.tool == .redact || !picking { return i }
                 hit = i
-            } else if picking && interior == nil && (mark.tool == .box || mark.tool == .ellipse)
+            } else if picking && interior == nil && mark.tool == .shape
                         && mark.hits(p, tolerance: tolerance, interior: true) { interior = i }
         }
         return hit ?? interior
@@ -202,6 +212,7 @@ final class Canvas: NSView {
         clear()
         if picking { return }
         var mark = Mark(tool: tool, points: [p], color: color, width: stroke)
+        if tool == .shape { mark.shape = shape }
         if tool == .highlight { mark.opacity = opacity }
         switch tool {
         case .picker:
@@ -279,7 +290,7 @@ final class Canvas: NSView {
         } else {
             if event.modifierFlags.contains(.shift) {
                 let dx = p.x-start.x, dy = p.y-start.y
-                if tool == .ellipse || tool == .box {
+                if tool == .shape {
                     let d = min(abs(dx), abs(dy))
                     p = CGPoint(x:start.x + (dx < 0 ? -d : d), y:start.y + (dy < 0 ? -d : d))
                 } else if tool == .line || tool == .arrow {
@@ -333,8 +344,21 @@ final class Canvas: NSView {
         let mark = model.state.marks[index]
         (color, stroke) = (mark.color, mark.width)
         if mark.tool == .text { textFont = mark.textFont }
+        if mark.tool == .shape { shape = mark.shape }
         if mark.tool == .highlight { opacity = mark.opacity }
         clear(keeping: index)
+    }
+
+    func toggleTextStyle(_ style: TextStyle) {
+        guard isTextStyle, canAdjustStyle else { return }
+        if let input {
+            input.undoManager?.registerUndo(withTarget: input) { editor in
+                editor.owner?.toggleTextStyle(style)
+            }
+        }
+        textFont.styles.formSymmetricDifference([style])
+        restyle(group: UUID())
+        if input != nil || !hasSelection { changed?() }
     }
 
     func restyle(restoreFocus: Bool = true, group: UUID? = nil) {
@@ -347,6 +371,7 @@ final class Canvas: NSView {
         }
         if tool != .select && styleTool == tool {
             Self.styles[tool] = (color, stroke)
+            if tool == .shape { Self.preferredShape = shape }
             if tool == .highlight { Self.preferredOpacity = opacity }
         }
         if let selected {
@@ -354,6 +379,7 @@ final class Canvas: NSView {
             var mark = model.state.marks[selected]
             mark.color = color
             mark.width = stroke
+            if mark.tool == .shape { mark.shape = shape }
             if mark.tool == .highlight { mark.opacity = opacity }
             if mark.tool == .text {
                 let box = model.state.marks[selected].rect
@@ -392,6 +418,11 @@ final class Canvas: NSView {
         guard input == nil, start == nil, drag == nil, let selected, let mark = selectedMark,
               (window?.firstResponder as? NSTextView)?.isFieldEditor != true else { return false }
         let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if flags == .command, mark.tool == .text,
+           let style = TextStyle(rawValue: event.charactersIgnoringModifiers?.lowercased() ?? "") {
+            if !event.isARepeat { toggleTextStyle(style) }
+            return true
+        }
         if flags == .command, event.charactersIgnoringModifiers?.lowercased() == "d" {
             if !event.isARepeat { duplicateSelected() }
             return true
@@ -453,7 +484,7 @@ final class Canvas: NSView {
             let mark = model.state.marks[i]
             if mark.hits(p, tolerance: tolerance, interior: false) {
                 if mark.tool == .redact { masks.append(i) } else { hits.append(i) }
-            } else if (mark.tool == .ellipse || mark.tool == .box) && mark.hits(p, tolerance: tolerance, interior: true) {
+            } else if mark.tool == .shape && mark.hits(p, tolerance: tolerance, interior: true) {
                 interiors.append(i)
             }
         }
@@ -482,13 +513,19 @@ final class Canvas: NSView {
             let choices = NSMenu(title: L10n.chooseLayer)
             for (position, i) in stack.enumerated() {
                 let mark = model.state.marks[i]
-                let name = mark.tool == .number ? L10n.badgeNumber(mark.text) : mark.tool.title
+                let name: String
+                switch mark.tool {
+                case .shape: name = mark.shape.kind.title
+                case .number: name = L10n.badgeNumber(mark.text)
+                default: name = mark.tool.title
+                }
                 let label = L10n.layerItem(String(position+1), name)
                 let item = choices.addItem(withTitle: label, action: #selector(chooseLayer(_:)), keyEquivalent: "")
                 item.target = self
                 item.tag = i
                 item.state = index == i ? .on : .off
-                item.image = NSImage(systemSymbolName: mark.tool.icon, accessibilityDescription: name)
+                let icon = mark.tool == .shape ? mark.shape.kind.icon : mark.tool.icon
+                item.image = NSImage(systemSymbolName: icon, accessibilityDescription: name)
             }
             let picker = menu.addItem(withTitle: L10n.chooseLayer, action: nil, keyEquivalent: "")
             picker.submenu = choices

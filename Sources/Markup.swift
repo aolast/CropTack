@@ -2,15 +2,48 @@ import AppKit
 import CoreImage
 
 enum Tool: Int, CaseIterable {
-    case select, box, ellipse, line, arrow, pen, text, highlight, number, redact, mosaic, blur, crop, picker
+    case select, shape, line, arrow, pen, text, highlight, number, redact, mosaic, blur, crop, picker
 
-    var title: String {
-        [L10n.selectTool, L10n.rectangle, L10n.ellipseTool, L10n.lineTool, L10n.arrow, L10n.pen, L10n.textTool, L10n.highlight,
-         L10n.number, L10n.redact, L10n.mosaic, L10n.blur, L10n.crop, L10n.picker][rawValue]
+    var presentation: (icon: String, title: String) {
+        switch self {
+        case .select: ("cursorarrow", L10n.selectTool)
+        case .shape: ("square.on.circle", L10n.shapeTool)
+        case .line: ("line.diagonal", L10n.lineTool)
+        case .arrow: ("arrow.up.right", L10n.arrow)
+        case .pen: ("pencil.tip", L10n.pen)
+        case .text: ("textformat", L10n.textTool)
+        case .highlight: ("highlighter", L10n.highlight)
+        case .number: ("1.circle", L10n.number)
+        case .redact: ("lock.rectangle.fill", L10n.redact)
+        case .mosaic: ("square.grid.3x3.fill", L10n.mosaic)
+        case .blur: ("drop", L10n.blur)
+        case .crop: ("crop", L10n.crop)
+        case .picker: ("eyedropper.halffull", L10n.picker)
+        }
     }
-    var icon: String {
-        ["cursorarrow", "rectangle", "oval", "line.diagonal", "arrow.up.right", "pencil.tip", "textformat", "highlighter",
-         "1.circle", "rectangle.fill", "square.grid.3x3.fill", "drop", "crop", "eyedropper"][rawValue]
+    var title: String { presentation.title }
+    var icon: String { presentation.icon }
+}
+
+struct ShapeStyle: Equatable {
+    enum Kind: Int, CaseIterable {
+        case rectangle, ellipse
+        var title: String { self == .rectangle ? L10n.rectangle : L10n.ellipseTool }
+        var icon: String { self == .rectangle ? "rectangle" : "oval" }
+    }
+    var kind: Kind = .rectangle
+    var filled = false
+}
+
+enum TextStyle: String, CaseIterable {
+    case underline = "u", bold = "b", italic = "i"
+
+    var presentation: (icon: String, title: String) {
+        switch self {
+        case .underline: ("underline", L10n.textUnderline)
+        case .bold: ("bold", L10n.textBold)
+        case .italic: ("italic", L10n.textItalic)
+        }
     }
 }
 
@@ -19,13 +52,26 @@ struct AnnotationFont: Equatable {
     static let sizes = 8...256
     var family: String?
     var size = 35
+    var styles: Set<TextStyle> = []
 
     var resolved: NSFont {
         let pixels = CGFloat(size)
-        if let family, let font = NSFont(descriptor: NSFontDescriptor(fontAttributes: [.family: family]), size: pixels) {
-            return font
-        }
-        return .systemFont(ofSize: pixels, weight: .semibold)
+        let bold = styles.contains(.bold)
+        guard let family, let font = NSFont(descriptor: NSFontDescriptor(fontAttributes: [.family: family]), size: pixels)
+        else { return .systemFont(ofSize: pixels, weight: bold ? .bold : .semibold) }
+        guard bold, let face = NSFont(descriptor: font.fontDescriptor.withSymbolicTraits(.bold), size: pixels),
+              face.familyName == font.familyName, face.fontDescriptor.symbolicTraits.contains(.bold) else { return font }
+        return face
+    }
+
+    func attributes(color: NSColor) -> [NSAttributedString.Key: Any] {
+        let font = resolved
+        var result: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+        if styles.contains(.underline) { result[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+        if styles.contains(.bold), !font.fontDescriptor.symbolicTraits.contains(.bold) { result[.strokeWidth] = -3.0 }
+        // Slant the glyphs after font fallback. An italic face alone leaves CJK fallback runs upright.
+        if styles.contains(.italic) { result[.obliqueness] = 0.2 }
+        return result
     }
 }
 
@@ -34,6 +80,7 @@ struct Mark: Equatable {
     var points: [CGPoint]
     var color: NSColor = .systemRed
     var width: CGFloat = 5
+    var shape = ShapeStyle()
     var opacity: CGFloat = 0.32
     var text = ""
     var typeset: AnnotationLayout?
@@ -59,8 +106,10 @@ struct Mark: Equatable {
         }.standardized
     }
     var attributes: [NSAttributedString.Key: Any] {
-        [.font: tool == .number ? NSFont.systemFont(ofSize: width * 5, weight: .semibold) : textFont.resolved,
-         .foregroundColor: tool == .number ? NSColor.white : color]
+        if tool == .number {
+            return [.font: NSFont.systemFont(ofSize: width * 5, weight: .semibold), .foregroundColor: NSColor.white]
+        }
+        return textFont.attributes(color: color)
     }
     func moved(dx: CGFloat, dy: CGFloat) -> Mark {
         var m = self
@@ -79,11 +128,15 @@ struct Mark: Equatable {
         g.setLineCap(.round)
         g.setLineJoin(.round)
         switch tool {
-        case .box, .crop:
-            if tool == .crop { g.setLineDash(phase: 0, lengths: [10, 6]) }
+        case .crop:
+            g.setLineDash(phase: 0, lengths: [10, 6])
             g.stroke(r)
-        case .ellipse:
-            g.strokeEllipse(in: r)
+        case .shape:
+            switch shape.kind {
+            case .rectangle: g.addRect(r)
+            case .ellipse: g.addEllipse(in: r)
+            }
+            g.drawPath(using: shape.filled ? .fill : .stroke)
         case .line:
             g.move(to: a)
             g.addLine(to: b)

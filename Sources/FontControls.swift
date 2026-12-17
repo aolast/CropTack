@@ -48,7 +48,7 @@ private final class FamilyCell: NSButtonCell {
     }
 }
 
-private final class FontSizeField: NSTextField {
+private final class PixelSizeField: NSTextField {
     override var needsPanelToBecomeKey: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) {
@@ -58,16 +58,15 @@ private final class FontSizeField: NSTextField {
 }
 
 /// The text palette belongs to the existing toolbar, including on pinned images.
-final class FontControls: NSView, NSTextFieldDelegate {
+final class FontControls: NSView {
     private let family = NSButton()
-    private let size = FontSizeField()
-    private let smaller = CaptureButton("minus", L10n.textSmaller)
-    private let larger = CaptureButton("plus", L10n.textLarger)
+    var finishSize: (() -> Void)?
+    private var styles = [CaptureButton]()
     private weak var canvas: Canvas?
 
     init() {
-        super.init(frame: CGRect(x: 232, y: 0, width: 236, height: 26))
-        family.frame = CGRect(x: 0, y: 1, width: 124, height: 24)
+        super.init(frame: CGRect(x: 0, y: 0, width: 178, height: 26))
+        family.frame = CGRect(x: 0, y: 1, width: 86, height: 24)
         family.cell = FamilyCell(textCell: "")
         family.isBordered = false
         family.contentTintColor = .white
@@ -84,48 +83,34 @@ final class FontControls: NSView, NSTextFieldDelegate {
         family.target = self
         family.action = #selector(openMenu)
         addSubview(family)
-        for (i, button) in [smaller, larger].enumerated() {
-            button.frame = CGRect(x: 126 + 84*i, y: 0, width: 26, height: 26)
-            button.isContinuous = true
+        for (i, style) in TextStyle.allCases.enumerated() {
+            let (icon, title) = style.presentation
+            let button = CaptureButton(icon, title)
+            button.frame = CGRect(x: 92 + 30*i, y: 0, width: 26, height: 26)
+            button.symbolConfiguration = .init(pointSize: 13, weight: .medium)
             button.target = self
-            button.action = #selector(resizeText(_:))
+            button.action = #selector(toggleStyle(_:))
+            button.tag = i
             addSubview(button)
+            styles.append(button)
         }
-        size.frame = CGRect(x: 152, y: 2, width: 39, height: 22)
-        size.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-        size.alignment = .center
-        size.bezelStyle = .roundedBezel
-        size.usesSingleLineMode = true
-        size.toolTip = L10n.textSizeHint
-        size.setAccessibilityHelp(L10n.textSizeHint)
-        size.setAccessibilityLabel(L10n.textSize)
-        size.delegate = self
-        addSubview(size)
-        let unit = NSTextField(labelWithString: L10n.pixelAbbreviation)
-        unit.font = .systemFont(ofSize: 11)
-        unit.textColor = .secondaryLabelColor
-        unit.frame = CGRect(x: 192, y: 6, width: 18, height: 15)
-        addSubview(unit)
     }
     required init?(coder: NSCoder) { fatalError() }
 
     func sync(_ canvas: Canvas) {
         self.canvas = canvas
         let font = canvas.textFont
+        for (style, button) in zip(TextStyle.allCases, styles) {
+            button.highlightedTool = font.styles.contains(style)
+            button.setAccessibilityValue(button.highlightedTool)
+        }
         let label = font.family.map { FontCatalog.shared.displayName($0) } ?? L10n.systemFont
         if family.title != label {
             family.title = label
+            family.toolTip = label
             family.setAccessibilityValue(label)
         }
-        smaller.isEnabled = font.size > AnnotationFont.sizes.lowerBound
-        larger.isEnabled = font.size < AnnotationFont.sizes.upperBound
-        if size.currentEditor() == nil { size.integerValue = font.size }
     }
-
-    func isSizeControl(at point: CGPoint) -> Bool {
-        !isHidden && point.x >= smaller.frame.minX && bounds.contains(point)
-    }
-    var editingSize: Bool { size.currentEditor() != nil }
 
     func makeMenu() -> NSMenu {
         let menu = NSMenu(title: L10n.textFamily)
@@ -145,8 +130,13 @@ final class FontControls: NSView, NSTextFieldDelegate {
         return menu
     }
 
+    @objc private func toggleStyle(_ sender: CaptureButton) {
+        finishSize?()
+        canvas?.toggleTextStyle(TextStyle.allCases[sender.tag])
+    }
+
     @objc private func openMenu() {
-        finishSize()
+        finishSize?()
         let menu = makeMenu()
         menu.popUp(positioning: menu.items.first { $0.state == .on }, at: .zero, in: family)
     }
@@ -156,32 +146,92 @@ final class FontControls: NSView, NSTextFieldDelegate {
         let name = item.representedObject as? String
         guard name != canvas.textFont.family else { return }
         canvas.textFont.family = name
-        apply(canvas)
-    }
-
-    private func apply(_ canvas: Canvas) {
         canvas.restyle(restoreFocus: false)
         sync(canvas)
     }
+}
 
-    @objc private func resizeText(_ button: CaptureButton) {
+/// Both font size and stroke width use source pixels, including on zoomed pins.
+final class PixelControls: NSView, NSTextFieldDelegate {
+    static let strokeRange = 1...32
+    private let size = PixelSizeField()
+    private let smaller = CaptureButton("minus", L10n.strokeSmaller)
+    private let larger = CaptureButton("plus", L10n.strokeLarger)
+    private weak var canvas: Canvas?
+    private var isFont = false
+    private var range: ClosedRange<Int> { isFont ? AnnotationFont.sizes : Self.strokeRange }
+    var editingSize: Bool { size.currentEditor() != nil }
+
+    init() {
+        super.init(frame: CGRect(x: 0, y: 0, width: 116, height: 26))
+        for (i, button) in [smaller, larger].enumerated() {
+            button.frame = CGRect(x: 90*i, y: 0, width: 26, height: 26)
+            button.isContinuous = true
+            button.target = self
+            button.action = #selector(resize(_:))
+            addSubview(button)
+        }
+        size.frame = CGRect(x: 28, y: 2, width: 40, height: 22)
+        size.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        size.alignment = .center
+        size.bezelStyle = .roundedBezel
+        size.usesSingleLineMode = true
+        size.toolTip = L10n.scrollStroke
+        size.setAccessibilityHelp(L10n.scrollStroke)
+        size.setAccessibilityLabel(L10n.stroke)
+        size.delegate = self
+        addSubview(size)
+        let unit = NSTextField(labelWithString: L10n.pixelAbbreviation)
+        unit.font = .systemFont(ofSize: 11)
+        unit.textColor = .secondaryLabelColor
+        unit.frame = CGRect(x: 71, y: 6, width: 18, height: 15)
+        addSubview(unit)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    private func current(_ canvas: Canvas) -> Int {
+        isFont ? canvas.textFont.size : Int(canvas.stroke.rounded())
+    }
+
+    func sync(_ canvas: Canvas) {
+        self.canvas = canvas
+        if isFont != canvas.isTextStyle {
+            isFont = canvas.isTextStyle
+            size.toolTip = isFont ? L10n.textSizeHint : L10n.scrollStroke
+            size.setAccessibilityHelp(size.toolTip)
+            size.setAccessibilityLabel(isFont ? L10n.textSize : L10n.stroke)
+            smaller.toolTip = isFont ? L10n.textSmaller : L10n.strokeSmaller
+            larger.toolTip = isFont ? L10n.textLarger : L10n.strokeLarger
+            smaller.setAccessibilityLabel(smaller.toolTip)
+            larger.setAccessibilityLabel(larger.toolTip)
+        }
+        let pixels = current(canvas)
+        smaller.isEnabled = pixels > range.lowerBound
+        larger.isEnabled = pixels < range.upperBound
+        if !editingSize { size.integerValue = pixels }
+        size.setAccessibilityValue(L10n.pixels(String(pixels)))
+    }
+
+    @objc private func resize(_ button: CaptureButton) {
         finishSize()
-        guard let canvas, canvas.isTextStyle else { return }
+        guard let canvas else { return }
         let step = NSEvent.modifierFlags.contains(.shift) ? 5 : 1
-        let sizes = AnnotationFont.sizes
-        let proposed = canvas.textFont.size + (button === larger ? step : -step)
+        let sizes = range
+        let proposed = current(canvas) + (button === larger ? step : -step)
         setSize(min(sizes.upperBound, max(sizes.lowerBound, proposed)))
     }
 
     private func setSize(_ value: Int?) {
         size.textColor = .labelColor
-        guard let canvas, canvas.isTextStyle else { return }
-        guard let value, AnnotationFont.sizes.contains(value), value != canvas.textFont.size else {
-            size.integerValue = canvas.textFont.size
+        guard let canvas, canvas.isTextStyle == isFont, isFont || canvas.hasStroke else { return }
+        guard let value, range.contains(value), value != current(canvas) else {
+            size.integerValue = current(canvas)
             return
         }
-        canvas.textFont.size = value
-        apply(canvas)
+        if isFont { canvas.textFont.size = value }
+        else { canvas.stroke = CGFloat(value) }
+        canvas.restyle(restoreFocus: false)
+        sync(canvas)
     }
 
     func finishSize(cancel: Bool = false) {
@@ -196,7 +246,7 @@ final class FontControls: NSView, NSTextFieldDelegate {
 
     func controlTextDidChange(_ obj: Notification) {
         let value = Int(size.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
-        size.textColor = value.map(AnnotationFont.sizes.contains) == true ? .labelColor : .systemOrange
+        size.textColor = value.map(range.contains) == true ? .labelColor : .systemOrange
     }
 
     func controlTextDidEndEditing(_ obj: Notification) {

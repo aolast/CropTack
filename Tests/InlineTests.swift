@@ -25,7 +25,7 @@ func testInlineEditing() async {
     guard let edit = pin.editing, let strip = edit.tools.window else { check(false, "shortcut enters editing"); return }
     check(pin.frame == initial && edit.canvas.window === pin && edit.canvas.visibleRect == edit.canvas.bounds,
           "thin pin keeps its exact viewport")
-    check(strip.isVisible && !strip.frame.intersects(pin.frame) && !strip.canBecomeKey, "controls outside image")
+    check(strip.isVisible && !strip.frame.intersects(pin.frame) && !strip.isKeyWindow, "controls outside image")
     func button(_ title: String) -> NSButton {
         edit.tools.testButton(title)
     }

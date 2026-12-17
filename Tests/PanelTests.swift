@@ -164,15 +164,16 @@ func testPanels(_ image: CGImage) async throws {
         check(menu.items.filter { $0.state == .on }.count == 1, "exactly one current font")
         menu.performActionForItem(at: menu.index(of: item))
     }
-    func enterSize(_ controls: FontControls, _ digits: String, cancel: Bool = false) {
-        let field = controls.subviews.compactMap { $0 as? NSTextField }.first { $0.isEditable }!
+    func enterSize(_ bar: CaptureTools, _ digits: String, cancel: Bool = false) {
+        let pixels = bar.subviews.flatMap(\.subviews).compactMap { $0 as? PixelControls }.first!
+        let field = pixels.subviews.compactMap { $0 as? NSTextField }.first { $0.isEditable }!
         let window = field.window!
         let center = field.convert(CGPoint(x: field.bounds.midX, y: field.bounds.midY), to: nil)
         let down = NSEvent.mouseEvent(with: .leftMouseDown, location: center, modifierFlags: [],
             timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
-        check(window.contentView!.hitTest(center) === field && window.canBecomeKey, "font size field accessible")
+        check(window.contentView!.hitTest(center) === field && window.canBecomeKey, "pixel field accessible")
         window.sendEvent(down)
-        guard let editor = field.currentEditor() else { check(false, "font size field gets focus"); return }
+        guard let editor = field.currentEditor() else { check(false, "pixel field gets focus"); return }
         editor.insertText(digits)
         let key = cancel ? "\u{1b}" : "\r"
         window.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
@@ -180,6 +181,13 @@ func testPanels(_ image: CGImage) async throws {
             isARepeat: false, keyCode: cancel ? 53 : 36)!)
         check(field.currentEditor() == nil, "number field ends editing")
     }
+    let pinBar = pinned.editing!.tools
+    pinBar.testButton(L10n.shapeTool).performClick(nil)
+    enterSize(pinBar, "13")
+    enterSize(pinBar, "21", cancel: true)
+    check(pinned.editing!.canvas.stroke == 13 && pinned.firstResponder === pinned.editing!.canvas,
+          "stroke width entry and escape restore pin focus")
+    pinBar.testButton(L10n.selectTool).performClick(nil)
     let controls = fontControls(tools)
     if CommandLine.arguments.contains("font-perf") {
         var times = [Double](), cpu = [Double]()
@@ -201,12 +209,12 @@ func testPanels(_ image: CGImage) async throws {
     let mono = region.model.state.marks[1]
     check(mono.textFont.resolved.familyName == "Menlo" && mono.rect == resized.rect &&
           !pixelsEqual(composed, region.model.render()!), "selected box rerenders with its own font")
-    enterSize(controls, "48")
+    enterSize(tools, "48")
     let large = region.model.state.marks[1]
     check(large.textFont.size == 48 && large.textFont.family == "Menlo" && large.rect == resized.rect &&
           region.model.state.marks[0] == moved, "size independent of other boxes and geometry")
-    enterSize(controls, "22", cancel: true)
-    enterSize(controls, "257")
+    enterSize(tools, "22", cancel: true)
+    enterSize(tools, "257")
     check(region.model.state.marks[1] == large && panel.firstResponder === view, "escape and range validation")
     await inspect(panel, "font-controls")
     if controls.makeMenu().items.contains(where: { $0.representedObject as? String == "Songti SC" }) {
@@ -232,7 +240,7 @@ func testPanels(_ image: CGImage) async throws {
     let liveEditor = live.input!
     let originalSelection = liveEditor.selectedRange()
     chooseFamily(pinControls, "Menlo")
-    enterSize(pinControls, "42")
+    enterSize(pinned.editing!.tools, "42")
     // The first glyph is Chinese and may use a fallback face. Check the
     // requested typing font and the actual Latin run separately.
     let latin = (liveEditor.string as NSString).range(of: "Line").location

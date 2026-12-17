@@ -44,14 +44,17 @@ func testMarkLayers() async {
         check(i >= 0, "available property")
         menu.performActionForItem(at: i)
     }
-    for tool in [Tool.box, .ellipse, .highlight, .mosaic, .blur, .redact, .pen, .line, .arrow] {
+    let cases: [(Tool, ShapeStyle.Kind)] = ShapeStyle.Kind.allCases.map { (.shape, $0) }
+        + [Tool.highlight, .mosaic, .blur, .redact, .pen, .line, .arrow].map { ($0, .rectangle) }
+    for (tool, kind) in cases {
         canvas.model = empty
         canvas.tool = tool
+        if tool == .shape { canvas.shape = ShapeStyle(kind: kind) }
         drag(110, 160, 120, 80)
         let mark = canvas.model.state.marks[0]
         check(canvas.selectedMark == mark && mark.tool == tool, "retains selected layer \(tool)")
         canvas.tool = .select
-        if tool == .line || tool == .arrow || tool == .pen || tool == .ellipse {
+        if tool == .line || tool == .arrow || tool == .pen || kind == .ellipse {
             drag(115, 235)
             check(!canvas.hasSelection, "empty corner misses \(tool)")
         }
@@ -91,6 +94,60 @@ func testMarkLayers() async {
         canvas.history(redo: false)
         check(canvas.model.state.marks.count == 1, "undo delete \(tool)")
     }
+
+    canvas.model = empty
+    tools.testButton(L10n.shapeTool).performClick(nil)
+    let palette = tools.testButton(L10n.rectangle).superview!
+    let paint = palette.subviews.compactMap { $0 as? NSSegmentedControl }.first!
+    let pixels = palette.subviews.compactMap { $0 as? PixelControls }.first!
+    func fill(_ enabled: Bool) {
+        paint.selectedSegment = enabled ? 1 : 0
+        check(paint.sendAction(paint.action, to: paint.target), "change shape paint")
+    }
+    check(canvas.tool == .shape && !palette.subviews.contains { $0.toolTip == L10n.pixels("5") },
+          "one shape tool and no stroke presets")
+    tools.testButton(L10n.rectangle).performClick(nil)
+    fill(false)
+    drag(260, 145, 180, 120)
+    let center = CGPoint(x: 600, y: 210), corner = CGPoint(x: 430, y: 100)
+    let outline = canvas.selectedMark!
+    check(!outline.hits(center, tolerance: 1, interior: false) && canvas.model.hex(at: center) == "#FFFFFF",
+          "outline leaves the middle open")
+    await inspect(panel, "shape-outline")
+    let origin = paint.convert(CGPoint.zero, to: tools)
+    fill(true)
+    check(paint.convert(CGPoint.zero, to: tools) == origin, "paint controls stay under the cursor")
+    check(pixels.isHidden && canvas.selectedMark!.hits(center, tolerance: 1, interior: false),
+          "fill hides width and makes the middle draggable")
+    let sampler = tools.testButton(L10n.sampleColor)
+    let sampleBoard = NSPasteboard.withUniqueName()
+    defer { sampleBoard.releaseGlobally() }
+    canvas.board = sampleBoard
+    let changes = sampleBoard.changeCount
+    tools.sampleScreenColor = { $0(NSColor(srgbRed: 0, green: 0, blue: 1, alpha: 1)) }
+    sampler.performClick(nil)
+    check(canvas.model.hex(at: corner) == "#0000FF" && sampleBoard.changeCount == changes,
+          "one-click sampling colors the selected shape without copying")
+    tools.testButton(L10n.ellipseTool).performClick(nil)
+    let ellipse = canvas.selectedMark!
+    check(ellipse.shape == ShapeStyle(kind: .ellipse, filled: true) && ellipse.rect == outline.rect &&
+          canvas.model.hex(at: center) == "#0000FF" && canvas.model.hex(at: corner) == "#FFFFFF" &&
+          !ellipse.hits(corner, tolerance: 1, interior: false), "filled ellipse has curved hits and output")
+    await inspect(panel, "shape-fill")
+    tools.sampleScreenColor = { $0(nil) }
+    sampler.performClick(nil)
+    canvas.history(redo: false)
+    check(canvas.selectedMark?.shape == ShapeStyle(filled: true), "cancel sampling adds no undo step")
+    canvas.history(redo: true)
+    canvas.tool = .select
+    drag(350, 205)
+    check(canvas.selectedMark == ellipse && paint.selectedSegment == 1, "reselect shows saved shape style")
+    fill(false)
+    check(!pixels.isHidden && canvas.selectedMark?.width == outline.width && canvas.model.hex(at: center) == "#FFFFFF",
+          "switch back to outline with previous width")
+    canvas.tool = .shape
+    fill(false)
+    tools.testButton(L10n.rectangle).performClick(nil)
 
     canvas.model = empty
     canvas.tool = .number
@@ -140,7 +197,8 @@ func testMarkLayers() async {
           && canvas.model.hex(at: overlap) == "#000000", "drag covered layer without moving the mask")
 
     canvas.model = empty
-    canvas.tool = .box
+    canvas.tool = .shape
+    canvas.shape = ShapeStyle()
     drag(400, 102, 148, 75)
     let edge = canvas.selectedMark!
     view.keyDown(with: key(2, .command))
@@ -157,7 +215,8 @@ func testMarkLayers() async {
     check(canvas.selectedMark == text.moved(dx: 24, dy: -24), "duplicate retains text layout and font")
 
     canvas.model = empty
-    canvas.tool = .box
+    canvas.tool = .shape
+    canvas.shape = ShapeStyle()
     drag(72, 135, 140, 110)
     canvas.tool = .arrow
     drag(245, 285, 100, -55)

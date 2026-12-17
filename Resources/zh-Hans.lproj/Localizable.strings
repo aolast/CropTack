@@ -54,6 +54,14 @@
 "previousTools" = "上一组工具";
 "nextTools" = "下一组工具";
 "selectTool" = "选择或移动";
+"shapeTool" = "形状";
+"shapeOutline" = "边框";
+"shapeFill" = "填充";
+"sampleColor" = "从屏幕取色用于标注";
+"stroke" = "线宽";
+"strokeSmaller" = "减小线宽";
+"strokeLarger" = "增大线宽";
+"scrollStroke" = "输入 1–32 像素或滚轮调整线宽 · 按住 ⇧ 加快";
 "rectangle" = "矩形";
 "arrow" = "箭头";
 "pen" = "画笔";
@@ -70,7 +78,6 @@
 "deleteMark" = "删除所选标注";
 "done" = "完成";
 "color" = "颜色";
-"stroke" = "线宽与字号";
 "smaller" = "缩小";
 "larger" = "放大";
 "original" = "原始大小";
@@ -283,6 +290,9 @@
 "textSmaller" = "减小字号";
 "textLarger" = "增大字号";
 "textSize" = "字号";
+"textUnderline" = "下划线 · ⌘U";
+"textBold" = "粗体 · ⌘B";
+"textItalic" = "斜体 · ⌘I";
 "textFamily" = "字体";
 "systemFont" = "系统字体";
 "textSizeHint" = "输入 8 到 256 像素或滚轮调整 · 按住 ⇧ 加快";
@@ -303,7 +313,6 @@
 "maskHint" = "拖动移动或调整大小 · 实心遮挡始终在最上层";
 "scrollParameter" = "滚轮调整 · 按住 ⇧ 加快";
 "scrollNumber" = "滚轮调整编号";
-"scrollStroke" = "滚轮调整线宽 · 按住 ⇧ 加快";
 "duplicateMark" = "创建标注副本";
 "chooseLayer" = "选择此处标注";
 "layerItem" = "%1$@ · %2$@";

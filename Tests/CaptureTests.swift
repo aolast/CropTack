@@ -20,12 +20,14 @@ extension CaptureTools {
                              wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0)!
             target.scrollWheel(with: NSEvent(cgEvent: cg)!)
         }
-        check(frame.width <= 550 && !previous.isEnabled && next.isEnabled, "short toolbar starts on first page")
+        let step = testButton(L10n.shapeTool).frame.minX - first.frame.minX
+        check(first.frame.width >= 30 && step - first.frame.width >= 4, "room between tool targets")
+        check(frame.width <= 620 && !previous.isEnabled && next.isEnabled, "toolbar starts on first page")
         check(visible(first) && !visible(last), "first tool hit test")
         wheel(first, 0, -1, precise: false)
-        check(clip.bounds.minX == 30 && previous.isEnabled, "mouse wheel over button steps one tool")
+        check(clip.bounds.minX == step && previous.isEnabled, "mouse wheel over button steps one tool")
         wheel(output, -12, 0, precise: true)
-        check(clip.bounds.minX == 42, "precise horizontal scroll over output")
+        check(clip.bounds.minX == step + 12, "precise horizontal scroll over output")
         wheel(output, 5000, 0, precise: true)
         check(visible(first) && !previous.isEnabled, "clamp left")
         next.performClick(nil)
@@ -408,14 +410,15 @@ func testCaptureUX() async {
     canvas.color = .systemBlue
     canvas.stroke = 8
     canvas.restyle()
-    canvas.tool = .ellipse
+    canvas.tool = .shape
+    canvas.shape.kind = .ellipse
     canvas.color = .systemOrange
     canvas.stroke = 3
     canvas.restyle()
     canvas.tool = .line
     check(canvas.color == .systemBlue && canvas.stroke == 8,"line style")
     let second = Canvas(model)
-    second.tool = .ellipse
-    check(second.color == .systemOrange && second.stroke == 3,"ellipse style across editors")
+    second.tool = .shape
+    check(second.shape.kind == .ellipse && second.color == .systemOrange && second.stroke == 3,"shape style across editors")
     print("Concave outline, pixel resize, fixed size, ratio, frame export, undo and per-tool style PASS")
 }

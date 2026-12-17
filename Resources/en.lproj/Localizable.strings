@@ -55,6 +55,14 @@
 "previousTools" = "Previous Tools";
 "nextTools" = "Next Tools";
 "selectTool" = "Select or move";
+"shapeTool" = "Shape";
+"shapeOutline" = "Outline";
+"shapeFill" = "Fill";
+"sampleColor" = "Sample screen color for annotation";
+"stroke" = "Line width";
+"strokeSmaller" = "Decrease line width";
+"strokeLarger" = "Increase line width";
+"scrollStroke" = "Enter 1–32 px or scroll to change line width · ⇧ for larger steps";
 "rectangle" = "Rectangle";
 "arrow" = "Arrow";
 "pen" = "Pen";
@@ -71,7 +79,6 @@
 "deleteMark" = "Delete selected annotation";
 "done" = "Done";
 "color" = "Color";
-"stroke" = "Stroke and text size";
 "smaller" = "Zoom out";
 "larger" = "Zoom in";
 "original" = "Actual size";
@@ -284,8 +291,11 @@
 "textSmaller" = "Decrease font size";
 "textLarger" = "Increase font size";
 "textSize" = "Font size";
+"textUnderline" = "Underline · ⌘U";
+"textBold" = "Bold · ⌘B";
+"textItalic" = "Italic · ⌘I";
 "textFamily" = "Font";
-"systemFont" = "System Font";
+"systemFont" = "System";
 "textSizeHint" = "Enter 8–256 px or scroll to adjust · ⇧ for larger steps";
 "fontPingFang" = "PingFang SC";
 "fontSongti" = "Songti SC";
@@ -304,7 +314,6 @@
 "maskHint" = "Drag to move or resize · Opaque masks stay on top";
 "scrollParameter" = "Scroll to adjust · ⇧ for larger steps";
 "scrollNumber" = "Scroll to adjust the number";
-"scrollStroke" = "Scroll to change line width · ⇧ for larger steps";
 "duplicateMark" = "Duplicate Annotation";
 "chooseLayer" = "Select Annotation Here";
 "layerItem" = "%1$@ · %2$@";

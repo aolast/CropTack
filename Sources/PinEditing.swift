@@ -3,7 +3,10 @@ import AppKit
 // Only the inline numeric field needs keyboard access. Tool buttons leave
 // the insertion point and keyboard shortcuts in the parent pin.
 private final class EditingStrip: KeyPanel {
-    override var canBecomeKey: Bool { (parent as? Pin)?.editing?.canvas.isTextStyle == true }
+    override var canBecomeKey: Bool {
+        guard let canvas = (parent as? Pin)?.editing?.canvas else { return false }
+        return canvas.isTextStyle || canvas.hasStroke
+    }
     override func resignKey() {
         if (firstResponder as? NSTextView)?.isFieldEditor == true { makeFirstResponder(nil) }
         super.resignKey()
