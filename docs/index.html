@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CropTack — Pin screenshots and copy text on Mac</title>
+  <meta name="description" content="Pin a screenshot above your windows and select text right in the image. All on your Mac.">
+  <script src="language.js"></script>
+  <link rel="icon" href="CropTack-dark.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="CropTack-dark.svg" width="44" height="44" alt="">CropTack</a>
+  <nav id="links">
+    <a href="#demos">Demos</a>
+    <a href="#shortcuts">Shortcuts</a>
+    <a href="#faq">FAQ</a>
+    <a href="https://github.com/aolast/CropTack"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1a11 11 0 0 0-3.48 21.44c.55.1.75-.24.75-.53l-.01-2.05c-3.06.67-3.7-1.3-3.7-1.3-.5-1.27-1.22-1.61-1.22-1.61-1-.69.08-.68.08-.68 1.1.08 1.68 1.14 1.68 1.14.99 1.68 2.58 1.19 3.21.91.1-.71.39-1.19.7-1.46-2.44-.28-5.01-1.22-5.01-5.44 0-1.2.43-2.19 1.13-2.96-.11-.28-.49-1.4.11-2.91 0 0 .93-.3 3.03 1.13a10.5 10.5 0 0 1 5.51 0c2.1-1.43 3.02-1.13 3.02-1.13.61 1.51.23 2.63.12 2.91a4.3 4.3 0 0 1 1.13 2.96c0 4.23-2.57 5.16-5.02 5.43.4.34.75 1.01.75 2.04l-.01 3.02c0 .29.2.64.76.53A11 11 0 0 0 12 1Z"/></svg>GitHub</a>
+  </nav>
+  <noscript><style>header label, #menu, #toolbar { display: none }</style><a href="index.html">English</a> · <a href="zh.html">简体中文</a></noscript>
+  <label><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.4" ry="9.5"/><path d="M3 12h18"/></svg>English<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+    <select aria-label="Language">
+      <option value="">Follow browser</option>
+      <option value="en" lang="en">English</option>
+      <option value="zh" lang="zh-Hans">简体中文</option>
+    </select>
+  </label>
+  <button id="menu" aria-expanded="false" aria-controls="links" aria-label="Menu"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</header>
+<main>
+  <section class="hero">
+    <h1>Pin screenshots. <span>Copy text.</span></h1>
+    <p>Pin a screenshot above your windows and select text right in the image. All on your Mac.</p>
+    <div class="actions">
+      <a href="https://github.com/aolast/CropTack/releases/latest" class="primary"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.3 1c.2 1.2-.5 2.7-1.3 3.6-.9 1-2.1 1.7-3.4 1.6-.2-1.3.5-2.7 1.3-3.5C14.7 1.8 16.1 1.1 17.3 1ZM20.9 8.3c-3.6 2.1-3.1 7.1.6 8.5-.6 1.9-2.8 6.3-5 6.3-1.4 0-2.2-.9-3.9-.9-1.7 0-2.7.9-4 .9-2.3 0-5.9-5.6-5.9-10.4 0-3.9 2.5-6.4 5.8-6.4 1.6 0 3.1 1.1 4.1 1.1 1 0 2.8-1.2 4.5-1.2 1.5 0 2.9.6 3.8 2.1Z"/></svg>Download for Mac</a>
+      <a href="#demos" id="watch"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path fill="currentColor" stroke="none" d="M10 7.6v8.8l7-4.4z"/></svg>Watch demo</a>
+    </div>
+    <small>Apple Silicon  ·  macOS 15.2 or later</small>
+  </section>
+
+  <div class="scene" role="group" aria-label="Try cropping the mountain peak. Move the selection by dragging it or using the arrow keys.">
+    <img id="alpine" src="alpine.webp" alt="" fetchpriority="high" draggable="false">
+    <div id="selection" tabindex="0" role="group" aria-label="Try cropping the mountain peak. Move the selection by dragging it or using the arrow keys.">
+      <output id="size"></output>
+      <canvas></canvas>
+      <i></i><i></i><i></i><i></i>
+      <svg class="cursor" aria-hidden="true" viewBox="0 0 30 36"><path d="M3 2 26 21 15 21 8 31Z" fill="#17181c" stroke="white" stroke-width="2"/></svg>
+    </div>
+    <div id="toolbar">
+      <button id="move" aria-label="Move selection" title="Move selection" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3 20 13l-7 1-4 7z"/></svg></button>
+      <button id="mark" aria-label="Draw an arrow" title="Draw an arrow" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20 20 4M7 4h13v13"/></svg></button>
+      <button id="undo" aria-label="Undo arrow" title="Undo arrow"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M3 11h10q8 0 8 8"/></svg></button>
+      <button id="reset" aria-label="Reset selection" title="Reset selection"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></svg></button>
+      <button id="copy" aria-label="Copy image" title="Copy image"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2.5"/><path d="M5 16H4q-1 0-1-2V5q0-2 2-2h8q2 0 2 2"/></svg></button>
+      <button id="save" aria-label="Save PNG" title="Save PNG"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></svg></button>
+      <button id="pin" aria-label="Pin selection" title="Pin selection"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 3 7 7m-1-1-5 5-.5 4.5-9-9L10 9l5-5M10 14l-7 7"/></svg></button>
+    </div>
+    <div id="floating" hidden>
+      <img alt="Pin selection" draggable="false">
+      <button aria-label="Close pin"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+    </div>
+    <div role="status" data-copied="Image copied" data-pinned="Pinned. Drag to move." data-error="Can’t copy here. Use Save PNG instead." data-drawing="Drag inside the selection to draw an arrow."></div>
+  </div>
+
+  <section id="demos">
+    <h2>See CropTack in action</h2>
+    <div class="gallery">
+      <div class="choices">
+        <button data-clip="Media/01-capture.mp4" aria-pressed="true">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 3 7 7m-1-1-5 5-.5 4.5-9-9L10 9l5-5M10 14l-7 7"/></svg>Pin and select text<span>Press ⌃⌥A, select an area and hit Return. Drag over the words you need and press ⌘C.</span>
+        </button>
+        <button data-clip="Media/02-edit.mp4" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 21 5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg>Annotate a screenshot<span>Press ⌘E to add arrows, highlights and text. Select an annotation to move it or change its style.</span>
+        </button>
+        <button data-clip="Media/03-zoom.mp4" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 7v6m-3-3h6"/></svg>Zoom and adjust opacity<span>Scroll over a pin to zoom. Hold Control while scrolling to see the window underneath.</span>
+        </button>
+        <button data-clip="Media/04-table.mp4" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 10v10"/></svg>Copy a table<span>Press ⇧⌘C on a pinned table, then paste into a spreadsheet to keep rows and columns separate.</span>
+        </button>
+        <button data-clip="Media/05-scan.mp4" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8V4h4m10 0h4v4m0 8v4h-4M3 16v4h4M3 12h18"/></svg>Read QR codes and barcodes<span>Press ⌘B on a selection or a pin to read a code. Check the link before opening it.</span>
+        </button>
+        <button data-clip="Media/06-scroll.mp4" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M12 7v10m-4-4 4 4 4-4"/></svg>Capture a scrolling window<span>Choose scrolling capture in the menu bar. Select a region, then scroll up or down to stitch one long image.</span>
+        </button>
+      </div>
+      <p aria-hidden="true">Press ⌃⌥A, select an area and hit Return. Drag over the words you need and press ⌘C.</p>
+      <video src="Media/01-capture.mp4" preload="metadata" controls playsinline muted loop aria-label="Press ⌃⌥A, select an area and hit Return. Drag over the words you need and press ⌘C."></video>
+    </div>
+  </section>
+  <div class="reference">
+    <section id="shortcuts">
+      <h2>Shortcuts</h2>
+      <dl>
+        <div><dt>Capture and pin</dt><dd><kbd>⌃</kbd><kbd>⌥</kbd><kbd>A</kbd></dd></div>
+        <div><dt>Capture to clipboard</dt><dd><kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd></dd></div>
+        <div><dt>Copy selected text</dt><dd><kbd>⌘</kbd><kbd>C</kbd></dd></div>
+        <div><dt>Copy table</dt><dd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd></dd></div>
+        <div><dt>Edit annotations</dt><dd><kbd>⌘</kbd><kbd>E</kbd></dd></div>
+        <div><dt>Scan codes</dt><dd><kbd>⌘</kbd><kbd>B</kbd></dd></div>
+        <div><dt>Close pin</dt><dd><kbd>Esc</kbd></dd></div>
+      </dl>
+    </section>
+    <section id="faq">
+      <h2>FAQ</h2>
+      <details><summary>How do I get started?</summary><p>Download the arm64 DMG from GitHub Releases and drag CropTack into Applications. Open it, allow Screen Recording when prompted, then press ⌃⌥A to select an area and Return to pin it.</p></details>
+      <details><summary>Will it run on my Mac?</summary><p>CropTack runs on Apple Silicon Macs with macOS 15.2 or later. The menu bar app supports English and Simplified Chinese.</p></details>
+      <details><summary>Do screenshots leave my Mac?</summary><p>CropTack processes images, text, tables and codes on your Mac. Apple Vision works without extra downloads. Opening a scanned link sends the URL to your browser.</p></details>
+      <details><summary>Is CropTack free?</summary><p>Yes. You can download CropTack for free or build it yourself. The source code is available under the Apache 2.0 license.</p></details>
+    </section>
+  </div>
+</main>
+<footer>
+  <a class="brand" href="#"><img src="CropTack-dark.svg" width="32" height="32" alt="">CropTack</a>
+  <a href="https://github.com/aolast/CropTack/blob/main/GUIDE.md">Guide (中文)</a>
+  <a href="https://github.com/aolast/CropTack/blob/main/PRIVACY.md">Privacy (中文)</a>
+  <a href="https://github.com/aolast/CropTack/releases">Releases</a>
+  <a href="https://github.com/aolast/CropTack/blob/main/LICENSE">Apache 2.0</a>
+</footer>
+</body>
+</html>

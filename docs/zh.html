@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CropTack — Mac 截图贴图与文字识别</title>
+  <meta name="description" content="把截图钉在窗口上方，直接拖选图中文字。识别全程在 Mac 上完成。">
+  <script src="language.js"></script>
+  <link rel="icon" href="CropTack-dark.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="CropTack-dark.svg" width="44" height="44" alt="">CropTack</a>
+  <nav id="links">
+    <a href="#demos">功能演示</a>
+    <a href="#shortcuts">快捷键</a>
+    <a href="#faq">常见问题</a>
+    <a href="https://github.com/aolast/CropTack"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1a11 11 0 0 0-3.48 21.44c.55.1.75-.24.75-.53l-.01-2.05c-3.06.67-3.7-1.3-3.7-1.3-.5-1.27-1.22-1.61-1.22-1.61-1-.69.08-.68.08-.68 1.1.08 1.68 1.14 1.68 1.14.99 1.68 2.58 1.19 3.21.91.1-.71.39-1.19.7-1.46-2.44-.28-5.01-1.22-5.01-5.44 0-1.2.43-2.19 1.13-2.96-.11-.28-.49-1.4.11-2.91 0 0 .93-.3 3.03 1.13a10.5 10.5 0 0 1 5.51 0c2.1-1.43 3.02-1.13 3.02-1.13.61 1.51.23 2.63.12 2.91a4.3 4.3 0 0 1 1.13 2.96c0 4.23-2.57 5.16-5.02 5.43.4.34.75 1.01.75 2.04l-.01 3.02c0 .29.2.64.76.53A11 11 0 0 0 12 1Z"/></svg>GitHub</a>
+  </nav>
+  <noscript><style>header label, #menu, #toolbar { display: none }</style><a href="index.html">English</a> · <a href="zh.html">简体中文</a></noscript>
+  <label><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.4" ry="9.5"/><path d="M3 12h18"/></svg>简体中文<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+    <select aria-label="语言">
+      <option value="">跟随浏览器</option>
+      <option value="en" lang="en">English</option>
+      <option value="zh" lang="zh-Hans">简体中文</option>
+    </select>
+  </label>
+  <button id="menu" aria-expanded="false" aria-controls="links" aria-label="菜单"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</header>
+<main>
+  <section class="hero">
+    <h1>截图置顶， <span>随手取字。</span></h1>
+    <p>把截图钉在窗口上方，直接拖选图中文字。识别全程在 Mac 上完成。</p>
+    <div class="actions">
+      <a href="https://github.com/aolast/CropTack/releases/latest" class="primary"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.3 1c.2 1.2-.5 2.7-1.3 3.6-.9 1-2.1 1.7-3.4 1.6-.2-1.3.5-2.7 1.3-3.5C14.7 1.8 16.1 1.1 17.3 1ZM20.9 8.3c-3.6 2.1-3.1 7.1.6 8.5-.6 1.9-2.8 6.3-5 6.3-1.4 0-2.2-.9-3.9-.9-1.7 0-2.7.9-4 .9-2.3 0-5.9-5.6-5.9-10.4 0-3.9 2.5-6.4 5.8-6.4 1.6 0 3.1 1.1 4.1 1.1 1 0 2.8-1.2 4.5-1.2 1.5 0 2.9.6 3.8 2.1Z"/></svg>下载 Mac 版</a>
+      <a href="#demos" id="watch"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path fill="currentColor" stroke="none" d="M10 7.6v8.8l7-4.4z"/></svg>观看演示</a>
+    </div>
+    <small>Apple Silicon  ·  macOS 15.2 及以上</small>
+  </section>
+
+  <div class="scene" role="group" aria-label="试试截取雪山。拖动选框或按方向键移动选区。">
+    <img id="alpine" src="alpine.webp" alt="" fetchpriority="high" draggable="false">
+    <div id="selection" tabindex="0" role="group" aria-label="试试截取雪山。拖动选框或按方向键移动选区。">
+      <output id="size"></output>
+      <canvas></canvas>
+      <i></i><i></i><i></i><i></i>
+      <svg class="cursor" aria-hidden="true" viewBox="0 0 30 36"><path d="M3 2 26 21 15 21 8 31Z" fill="#17181c" stroke="white" stroke-width="2"/></svg>
+    </div>
+    <div id="toolbar">
+      <button id="move" aria-label="移动选区" title="移动选区" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3 20 13l-7 1-4 7z"/></svg></button>
+      <button id="mark" aria-label="画箭头" title="画箭头" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20 20 4M7 4h13v13"/></svg></button>
+      <button id="undo" aria-label="撤销箭头" title="撤销箭头"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M3 11h10q8 0 8 8"/></svg></button>
+      <button id="reset" aria-label="重置选区" title="重置选区"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></svg></button>
+      <button id="copy" aria-label="复制图片" title="复制图片"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2.5"/><path d="M5 16H4q-1 0-1-2V5q0-2 2-2h8q2 0 2 2"/></svg></button>
+      <button id="save" aria-label="保存 PNG" title="保存 PNG"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></svg></button>
+      <button id="pin" aria-label="贴图" title="贴图"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 3 7 7m-1-1-5 5-.5 4.5-9-9L10 9l5-5M10 14l-7 7"/></svg></button>
+    </div>
+    <div id="floating" hidden>
+      <img alt="贴图" draggable="false">
+      <button aria-label="关闭贴图"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+    </div>
+    <div role="status" data-copied="图片已复制" data-pinned="已贴图，可拖动位置" data-error="浏览器未能复制图片，请使用「保存 PNG」。" data-drawing="在选区内拖动画箭头。"></div>
+  </div>
+
+  <section id="demos">
+    <h2>看看 CropTack 怎么用</h2>
+    <div class="gallery">
+      <div class="choices">
+        <button data-clip="Media/01-capture.mp4" aria-pressed="true">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 3 7 7m-1-1-5 5-.5 4.5-9-9L10 9l5-5M10 14l-7 7"/></svg>贴图选字<span>按 ⌃⌥A 框选，回车贴图。拖选需要的文字，按 ⌘C 复制。</span>
+        </button>
+        <button data-clip="Media/02-edit.mp4" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 21 5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg>编辑标注<span>按 ⌘E 添加箭头、高亮和文字。选中已有标注，随时移动或修改样式。</span>
+        </button>
+        <button data-clip="Media/03-zoom.mp4" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 7v6m-3-3h6"/></svg>缩放与透明度<span>在贴图上滚动即可缩放。按住 Control 滚动，调低透明度就能看见下方的窗口。</span>
+        </button>
+        <button data-clip="Media/04-table.mp4" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 10v10"/></svg>复制表格<span>在表格贴图上按 ⇧⌘C，粘贴到电子表格，内容会按行列分入单元格。</span>
+        </button>
+        <button data-clip="Media/05-scan.mp4" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8V4h4m10 0h4v4m0 8v4h-4M3 16v4h4M3 12h18"/></svg>识别二维码和条码<span>框选或贴图后按 ⌘B 识别图中的码。可以先查看链接，再决定是否打开。</span>
+        </button>
+        <button data-clip="Media/06-scroll.mp4" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M12 7v10m-4-4 4 4 4-4"/></svg>滚动长截图<span>从菜单栏启动滚动截图，框选要拼接的区域，手动上下滚动即可拼成长图。</span>
+        </button>
+      </div>
+      <p aria-hidden="true">按 ⌃⌥A 框选，回车贴图。拖选需要的文字，按 ⌘C 复制。</p>
+      <video src="Media/01-capture.mp4" preload="metadata" controls playsinline muted loop aria-label="按 ⌃⌥A 框选，回车贴图。拖选需要的文字，按 ⌘C 复制。"></video>
+    </div>
+  </section>
+  <div class="reference">
+    <section id="shortcuts">
+      <h2>快捷键</h2>
+      <dl>
+        <div><dt>截图并贴图</dt><dd><kbd>⌃</kbd><kbd>⌥</kbd><kbd>A</kbd></dd></div>
+        <div><dt>截图到剪贴板</dt><dd><kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd></dd></div>
+        <div><dt>复制所选文字</dt><dd><kbd>⌘</kbd><kbd>C</kbd></dd></div>
+        <div><dt>复制表格</dt><dd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd></dd></div>
+        <div><dt>编辑标注</dt><dd><kbd>⌘</kbd><kbd>E</kbd></dd></div>
+        <div><dt>识别图中条码和二维码</dt><dd><kbd>⌘</kbd><kbd>B</kbd></dd></div>
+        <div><dt>关闭贴图</dt><dd><kbd>Esc</kbd></dd></div>
+      </dl>
+    </section>
+    <section id="faq">
+      <h2>常见问题</h2>
+      <details><summary>如何安装和开始截图？</summary><p>从 GitHub 发布页下载 arm64 版 DMG，将 CropTack 拖入「应用程序」。打开后按提示授予屏幕录制权限，按 ⌃⌥A 框选，再按回车贴图。</p></details>
+      <details><summary>支持哪些 Mac？</summary><p>CropTack 支持搭载 Apple 芯片、运行 macOS 15.2 或更高版本的 Mac。菜单栏应用提供简体中文和英语界面。</p></details>
+      <details><summary>截图会上传到服务器吗？</summary><p>截图、文字识别、表格提取和扫码都在本机处理。默认使用系统自带的 Apple Vision，无需额外下载。主动打开扫码链接时，网址会交给浏览器。</p></details>
+      <details><summary>CropTack 免费吗？</summary><p>免费。你可以直接下载使用，也可以自行编译。源码采用 Apache 2.0 许可证。</p></details>
+    </section>
+  </div>
+</main>
+<footer>
+  <a class="brand" href="#"><img src="CropTack-dark.svg" width="32" height="32" alt="">CropTack</a>
+  <a href="https://github.com/aolast/CropTack/blob/main/GUIDE.md">使用手册</a>
+  <a href="https://github.com/aolast/CropTack/blob/main/PRIVACY.md">隐私说明</a>
+  <a href="https://github.com/aolast/CropTack/releases">版本记录</a>
+  <a href="https://github.com/aolast/CropTack/blob/main/LICENSE">Apache 2.0</a>
+</footer>
+</body>
+</html>
