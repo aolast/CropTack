@@ -6,15 +6,25 @@ const palette = $('#palette');
 const strip = $('.strip');
 const colors = ['#ff3b30','#ff9500','#ffcc00','#34c759','#007aff','#af52de','#ffffff','#000000'];
 const widths = [2,3,5,8,12];
-const tools = ['selectTool','rectangle','ellipseTool','lineTool','arrow','pen','textTool','highlight','number','redact','mosaic','blur','crop','picker'];
+const tools = ['selectTool','rectangle','arrow','pen','textTool','highlight','number','mosaic','crop','picker'];
 const state = {tool:null, marks:[], active:null, color:colors[0], width:5};
+const lines = ['arrow','lineTool'], effects = ['mosaic','blur'];
+const modes = {rectangle:'rectangle',arrow:'arrow',mosaic:'mosaic'};
+function group(tool) {
+  if (['rectangle','ellipseTool','redact'].includes(tool)) return 'rectangle';
+  if (lines.includes(tool)) return 'arrow';
+  if (effects.includes(tool)) return 'mosaic';
+  return tool;
+}
+let shape = 'box', highlightEffect = null, highlightColor = colors[2];
 let history = [], future = [], editBackup = [], entry;
 export const markup = state;
 
-export function region({points}) {
+export function region({points,brush,width}) {
   const xs = points.map(p=>p.x), ys = points.map(p=>p.y);
   const x = Math.min(...xs), y = Math.min(...ys);
-  return {x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y};
+  const pad = brush ? width/(2*scale) : 0;
+  return {x:x-pad,y:y-pad,w:Math.max(...xs)-x+2*pad,h:Math.max(...ys)-y+2*pad};
 }
 
 function renderMark(m) {
@@ -25,6 +35,21 @@ function renderMark(m) {
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.strokeStyle = ctx.fillStyle = m.color;
   ctx.beginPath();
+  if (m.brush) {
+    if (m.brush==='square') {
+      ctx.lineCap = 'square';
+      ctx.lineJoin = 'bevel';
+      ctx.fillStyle = effectPattern(m.effect);
+      for (const p of m.points) ctx.fillRect(p.x-unit/2,p.y-unit/2,unit,unit);
+    }
+    if (m.tool==='highlight') ctx.globalAlpha = m.alpha;
+    // Use a single stroke so overlapping parts of one highlight stay translucent.
+    ctx.moveTo(a.x,a.y);
+    for (const p of m.points) ctx.lineTo(p.x,p.y);
+    if (m.effect) ctx.strokeStyle = effectPattern(m.effect);
+    ctx.stroke();
+    return;
+  }
   switch (m.tool) {
     case 'rectangle': ctx.strokeRect(x,y,w,h); break;
     case 'ellipseTool':
@@ -54,24 +79,38 @@ function renderMark(m) {
       ctx.textBaseline = 'middle';
       ctx.font = '600 15px -apple-system,sans-serif';
       ctx.fillText(m.value,x,y); break;
-    case 'highlight': case 'redact':
-      if (m.tool==='highlight') ctx.globalAlpha = .32;
+    case 'redact':
       ctx.fillRect(x,y,w,h); break;
     case 'crop':
       ctx.strokeStyle = '#22cdf5';
       ctx.setLineDash([4,3]);
       ctx.strokeRect(x,y,w,h); break;
-    case 'mosaic': case 'blur': {
-      if (!w || !h) break;
-      const buffer = document.createElement('canvas');
-      buffer.width = Math.max(1,Math.round(w/8));
-      buffer.height = Math.max(1,Math.round(h/8));
-      buffer.getContext('2d').drawImage($('#snapshot'),x*scale,y*scale,w*scale,h*scale,0,0,buffer.width,buffer.height);
-      ctx.imageSmoothingEnabled = m.tool==='blur';
-      ctx.drawImage(buffer,x,y,w,h);
-      break;
-    }
+    case 'mosaic': case 'blur':
+      ctx.fillStyle = effectPattern(m.tool);
+      ctx.fillRect(x,y,w,h); break;
   }
+}
+
+// Sample the same grid for a brush and a rectangle. Cache it until the crop changes.
+const patterns = new Map();
+export function invalidatePatterns() { patterns.clear(); }
+function effectPattern(tool) {
+  if (patterns.has(tool)) return patterns.get(tool);
+  const source = $('#snapshot');
+  const grid = document.createElement('canvas');
+  grid.width = Math.max(1,Math.round(source.width/(8*scale)));
+  grid.height = Math.max(1,Math.round(source.height/(8*scale)));
+  grid.getContext('2d').drawImage(source,0,0,grid.width,grid.height);
+  const bitmap = document.createElement('canvas');
+  bitmap.width = source.width;
+  bitmap.height = source.height;
+  const pixels = bitmap.getContext('2d');
+  pixels.imageSmoothingEnabled = tool==='blur';
+  pixels.drawImage(grid,0,0,bitmap.width,bitmap.height);
+  const pattern = ctx.createPattern(bitmap,'no-repeat');
+  pattern.setTransform(new DOMMatrix().scale(1/scale));
+  patterns.set(tool,pattern);
+  return pattern;
 }
 
 export function redraw() {
@@ -129,14 +168,34 @@ export function cancelEdit() {
 }
 
 function paletteState() {
-  for (const b of palette.querySelectorAll('button')) {
-    b.setAttribute('aria-checked',String(b.dataset.color===state.color || Number(b.dataset.width)===state.width));
+  const tool = state.tool, highlighter = tool==='highlight', effect = effects.includes(tool);
+  const brush = highlighter || (effect && shape!=='box');
+  for (const button of palette.querySelectorAll('[data-mode]')) {
+    const mode = button.dataset.mode;
+    button.hidden = group(mode)!==group(tool) && !(highlighter && effects.includes(mode));
+    button.setAttribute('aria-pressed',String(mode===(highlighter?highlightEffect:tool)));
+  }
+  for (const button of palette.querySelectorAll('[data-shape]')) {
+    button.hidden = !effect;
+    button.setAttribute('aria-pressed',String(button.dataset.shape===shape));
+  }
+  $('#diameter').hidden = !brush;
+  $('#opacity').hidden = !highlighter;
+  $('#opacity').title = $('#opacity').getAttribute('aria-label')+' · '+$('#opacity').value+'%';
+  for (const b of palette.querySelectorAll('[data-width],output')) b.hidden = effect || highlighter;
+  for (const b of palette.querySelectorAll('[data-color],#custom')) b.hidden = effect;
+  const color = highlighter ? highlightColor : state.color;
+  for (const b of palette.querySelectorAll('[role=radio]')) {
+    b.setAttribute('aria-checked',String(b.dataset.color===color && !(highlighter && highlightEffect) || Number(b.dataset.width)===state.width));
   }
   $('output').textContent = palette.dataset.px.replace('%@',state.width);
-  $('#custom').value = state.color;
+  $('#custom').value = color;
 }
 function change(key,value) {
-  state[key] = value;
+  if (state.tool==='highlight' && key==='color') {
+    highlightColor = value;
+    highlightEffect = null;
+  } else state[key] = value;
   if (state.active) {
     remember();
     state.active[key] = value;
@@ -173,17 +232,36 @@ export function selectTool(tool) {
   state.tool = tool;
   state.active = null;
   $('#selection').classList.toggle('drawing',Boolean(tool));
-  for (const key of tools) $('#'+key).setAttribute('aria-pressed',String(tool===key));
-  palette.hidden = !tool || ['selectTool','picker','crop','blur','mosaic'].includes(tool);
+  for (const key of tools) $('#'+key).setAttribute('aria-pressed',String(group(tool)===key));
+  palette.hidden = !tool || ['selectTool','picker','crop'].includes(tool);
   paletteState();
   redraw();
 }
 
 export function setupTools(update) {
   for (const key of tools) $('#'+key).onclick = () => {
-    selectTool(key===state.tool ? null : key);
+    selectTool(key===group(state.tool) ? null : (modes[key] || key));
     update();
   };
+  for (const b of palette.querySelectorAll('[data-mode]')) b.onclick = () => {
+    const mode = b.dataset.mode;
+    if (state.tool==='highlight') {
+      highlightEffect = mode;
+      paletteState();
+    } else {
+      modes[group(mode)] = mode;
+      $('#'+group(mode)).replaceChildren(b.firstElementChild.cloneNode(true));
+      selectTool(mode);
+    }
+    update();
+  };
+  for (const b of palette.querySelectorAll('[data-shape]')) b.onclick = () => {
+    shape = b.dataset.shape;
+    paletteState();
+    update();
+  };
+  $('#opacity').oninput = paletteState;
+  $('#diameter').onchange = e => e.target.value = clamp(Math.round(Number(e.target.value)),1,256);
   const page = by => strip.scrollBy({left:by*strip.clientWidth});
   $('#previousTools').onclick = () => page(-1);
   $('#nextTools').onclick = () => page(1);
@@ -243,11 +321,18 @@ export function beginMark(point) {
   }
   remember();
   const m = {tool,color,width,points:[point,point]};
+  if (tool==='highlight' || (effects.includes(tool) && shape!=='box')) {
+    m.brush = tool==='highlight' ? 'round' : shape;
+    m.width = clamp(Number($('#diameter').value),1,256);
+    m.effect = tool==='highlight' ? highlightEffect : tool;
+    m.alpha = Number($('#opacity').value)/100;
+    m.color = highlightColor;
+  }
   if (tool==='number') m.value = String(1+state.marks.filter(m=>m.tool==='number').length);
   state.marks.push(m);
   redraw();
   return p => {
-    if (tool==='pen') m.points.push(p);
+    if (tool==='pen' || m.brush) m.points.push(p);
     else if (tool!=='number') m.points[1]=p;
     redraw();
   };

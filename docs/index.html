@@ -8,9 +8,9 @@
   <script src="language.js"></script>
   <link rel="icon" href="CropTack-dark.svg">
   <link rel="stylesheet" href="style.css?v=2">
-  <script defer src="site.js?v=3"></script>
-  <link rel="stylesheet" href="desktop.css">
-  <script type="module" src="desktop.js?v=2"></script>
+  <script defer src="site.js?v=4"></script>
+  <link rel="stylesheet" href="desktop.css?v=3">
+  <script type="module" src="desktop.js?v=3"></script>
 </head>
 <body>
 <header>
@@ -36,7 +36,7 @@
     <h1>Pin screenshots. <span>Copy text.</span></h1>
     <p>Pin a screenshot above your windows and select text right in the image. All on your Mac.</p>
     <div class="actions">
-      <a id="download" class="primary" href="https://github.com/aolast/CropTack/releases/download/v0.1.0/CropTack-0.1.0-arm64.dmg" download><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.3 1c.2 1.2-.5 2.7-1.3 3.6-.9 1-2.1 1.7-3.4 1.6-.2-1.3.5-2.7 1.3-3.5C14.7 1.8 16.1 1.1 17.3 1ZM20.9 8.3c-3.6 2.1-3.1 7.1.6 8.5-.6 1.9-2.8 6.3-5 6.3-1.4 0-2.2-.9-3.9-.9-1.7 0-2.7.9-4 .9-2.3 0-5.9-5.6-5.9-10.4 0-3.9 2.5-6.4 5.8-6.4 1.6 0 3.1 1.1 4.1 1.1 1 0 2.8-1.2 4.5-1.2 1.5 0 2.9.6 3.8 2.1Z"/></svg>Download for Mac</a>
+      <a id="download" class="primary" href="https://github.com/aolast/CropTack/releases/download/v0.2.0/CropTack-0.2.0-arm64.dmg" download><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.3 1c.2 1.2-.5 2.7-1.3 3.6-.9 1-2.1 1.7-3.4 1.6-.2-1.3.5-2.7 1.3-3.5C14.7 1.8 16.1 1.1 17.3 1ZM20.9 8.3c-3.6 2.1-3.1 7.1.6 8.5-.6 1.9-2.8 6.3-5 6.3-1.4 0-2.2-.9-3.9-.9-1.7 0-2.7.9-4 .9-2.3 0-5.9-5.6-5.9-10.4 0-3.9 2.5-6.4 5.8-6.4 1.6 0 3.1 1.1 4.1 1.1 1 0 2.8-1.2 4.5-1.2 1.5 0 2.9.6 3.8 2.1Z"/></svg>Download for Mac</a>
       <a href="#desktop" id="try"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5M12 8v8m-4-4h8"/></svg>Try it here</a>
     </div>
     <small>Apple Silicon  ·  macOS 15.2 or later</small>
@@ -48,7 +48,7 @@
         <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.3 1c.2 1.2-.5 2.7-1.3 3.6-.9 1-2.1 1.7-3.4 1.6-.2-1.3.5-2.7 1.3-3.5C14.7 1.8 16.1 1.1 17.3 1ZM20.9 8.3c-3.6 2.1-3.1 7.1.6 8.5-.6 1.9-2.8 6.3-5 6.3-1.4 0-2.2-.9-3.9-.9-1.7 0-2.7.9-4 .9-2.3 0-5.9-5.6-5.9-10.4 0-3.9 2.5-6.4 5.8-6.4 1.6 0 3.1 1.1 4.1 1.1 1 0 2.8-1.2 4.5-1.2 1.5 0 2.9.6 3.8 2.1Z"/></svg><b>Safari</b>
         <div class="macmenus" aria-hidden="true">File　 Edit　 View　 History　 Window　 Help</div>
         <div class="system">
-          <button id="new" aria-keyshortcuts="Control+Alt+A" title="Capture and Pin ⌃⌥A" aria-label="Capture and Pin"><img src="CropTack-menu.svg" alt=""></button>
+          <button id="new" aria-keyshortcuts="Alt+A" title="Capture and Pin ⌥A" aria-label="Capture and Pin"><img src="CropTack-menu.svg" alt=""></button>
           <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="1" y="6" width="19" height="12" rx="3"/><path d="M23 10v4"/><rect x="4" y="9" width="12" height="6" rx="1" fill="currentColor"/></svg>
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 8q10-8 20 0M5 12q7-6 14 0M8 16q4-4 8 0M12 20h.1"/></svg>
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg>
@@ -74,31 +74,39 @@
             <button id="previousTools" title="Previous Tools" aria-label="Previous Tools"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
             <div class="strip">
               <button id="selectTool" title="Select or move" aria-label="Select or move"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3 19 14l-7 0-3 6z M12 14l4 7" fill="currentColor"/></svg></button>
-              <button id="rectangle" title="Rectangle" aria-label="Rectangle"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2Z"/></svg></button>
-              <button id="ellipseTool" title="Ellipse" aria-label="Ellipse"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12a10 7 0 1 0 20 0 10 7 0 1 0-20 0"/></svg></button>
-              <button id="lineTool" title="Line" aria-label="Line"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5"/></svg></button>
-              <button id="arrow" title="Arrow" aria-label="Arrow"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></svg></button>
-              <button id="pen" title="Pen" aria-label="Pen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 21 12 3l6 18M10 10h4"/></svg></button>
+              <button id="rectangle" title="Shape" aria-label="Shape"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2Z"/></svg></button>
+              <button id="arrow" title="Line and Arrow" aria-label="Line and Arrow"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></svg></button>
+              <button id="pen" title="Pen" aria-label="Pen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 16 16 4l4 4L8 20l-5 1zM13 7l4 4"/></svg></button>
               <button id="textTool" title="Text" aria-label="Text"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M1 19 7 5l6 14M4 14h6M15 10q7-3 7 3v6m0-6q-8 0-7 4t7-1"/></svg></button>
-              <button id="highlight" title="Highlight" aria-label="Highlight"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 16 2-5 10-9 4 4-9 10-5 2ZM3 21h18"/></svg></button>
+              <button id="highlight" title="Highlighter" aria-label="Highlighter"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 16 2-5 10-9 4 4-9 10-5 2ZM3 21h18"/></svg></button>
               <button id="number" title="Number" aria-label="Number"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0 M10 10l3-3v10"/></svg></button>
-              <button id="redact" title="Solid redaction" aria-label="Solid redaction"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v14H3z" fill="currentColor"/></svg></button>
-              <button id="mosaic" title="Pixelate" aria-label="Pixelate"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h4v4H3zM10 3h4v4h-4zM17 3h4v4h-4zM3 10h4v4H3zM10 10h4v4h-4zM17 10h4v4h-4zM3 17h4v4H3zM10 17h4v4h-4zM17 17h4v4h-4z" fill="currentColor"/></svg></button>
-              <button id="blur" title="Blur" aria-label="Blur"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2Q-2 21 12 22Q26 21 12 2Z"/></svg></button>
+              <button id="mosaic" title="Pixelate and Blur" aria-label="Pixelate and Blur"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h4v4H3zM10 3h4v4h-4zM17 3h4v4h-4zM3 10h4v4H3zM10 10h4v4h-4zM17 10h4v4h-4zM3 17h4v4H3zM10 17h4v4h-4zM17 17h4v4h-4z" fill="currentColor"/></svg></button>
               <button id="crop" title="Crop" aria-label="Crop"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 2v16h16M2 6h16v16"/></svg></button>
               <button id="picker" title="Copy pixel color" aria-label="Copy pixel color"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20l3-7 8-8 4 4-8 8zM13 4l7 7M17 6l3-3"/></svg></button>
-              <button id="undo" title="Undo" aria-label="Undo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M3 11h10q8 0 8 8"/></svg></button>
-              <button id="redo" title="Redo" aria-label="Redo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l6 6-6 6M21 11h-10q-8 0-8 8"/></svg></button>
               <button id="deleteMark" title="Delete selected annotation" aria-label="Delete selected annotation"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M8 6V3h8v3m3 0-1 15H6L5 6m5 4v7m4-7v7"/></svg></button>
               <button id="larger" title="Zoom in" aria-label="Zoom in"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0M15 15l6 6M6 10h8M10 6v8"/></svg></button>
               <button id="smaller" title="Zoom out" aria-label="Zoom out"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0M15 15l6 6M6 10h8"/></svg></button>
               <button id="fit" title="Fit Entire Image" aria-label="Fit Entire Image"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3l7 7M3 10h7V3M21 21l-7-7m7 0h-7v7"/></svg></button>
             </div>
             <button id="nextTools" title="Next Tools" aria-label="Next Tools"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><hr>
-            <button id="cancel" title="Cancel" aria-label="Cancel"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button><button id="scanCodes" title="Scan QR Codes and Barcodes" aria-label="Scan QR Codes and Barcodes"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M7 7h3v3H7zM14 7h3v3h-3zM7 14h3v3H7zM14 14h3v3h-3z"/></svg></button><button id="save" title="Save PNG…" aria-label="Save PNG…"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 9H4v12h16V9h-4M12 2v13m-4-4 4 4 4-4"/></svg></button><hr>
+            <button id="undo" title="Undo" aria-label="Undo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M3 11h10q8 0 8 8"/></svg></button><button id="redo" title="Redo" aria-label="Redo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l6 6-6 6M21 11h-10q-8 0-8 8"/></svg></button><hr>
+            <button id="cancel" title="Cancel" aria-label="Cancel"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button><button id="save" title="Save PNG…" aria-label="Save PNG…"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 9H4v12h16V9h-4M12 2v13m-4-4 4 4 4-4"/></svg></button>
             <button id="copy" title="Copy" aria-label="Copy"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 8h12v13H8zM5 16H3V3h12v2"/></svg></button><button id="pin" title="Pin" aria-label="Pin"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12l-2 3v5l4 4H4l4-4V6z M12 15v7" fill="currentColor"/></svg></button><button id="done" title="Done" aria-label="Done"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12l5 6L20 5"/></svg></button>
           </div>
-          <div id="palette" data-px="%@ px" data-color="Color" hidden></div>
+          <div id="palette" data-px="%@ px" data-color="Color" hidden>
+            <button data-mode="rectangle" title="Rectangle" aria-label="Rectangle"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2Z"/></svg></button>
+            <button data-mode="ellipseTool" title="Ellipse" aria-label="Ellipse"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12a10 7 0 1 0 20 0 10 7 0 1 0-20 0"/></svg></button>
+            <button data-mode="redact" title="Solid redaction" aria-label="Solid redaction"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v14H3z" fill="currentColor"/></svg></button>
+            <button data-mode="lineTool" title="Line" aria-label="Line"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5"/></svg></button>
+            <button data-mode="arrow" title="Arrow" aria-label="Arrow"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></svg></button>
+            <button data-mode="mosaic" title="Pixelate" aria-label="Pixelate"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h4v4H3zM10 3h4v4h-4zM17 3h4v4h-4zM3 10h4v4H3zM10 10h4v4h-4zM17 10h4v4h-4zM3 17h4v4H3zM10 17h4v4h-4zM17 17h4v4h-4z" fill="currentColor"/></svg></button>
+            <button data-mode="blur" title="Blur" aria-label="Blur"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2Q-2 21 12 22Q26 21 12 2Z"/></svg></button>
+            <button data-shape="box" title="Box" aria-label="Box"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/></svg></button>
+            <button data-shape="square" title="Square" aria-label="Square"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" fill="currentColor"/></svg></button>
+            <button data-shape="round" title="Round" aria-label="Round"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg></button>
+            <input id="diameter" type="number" min="1" max="256" value="32" title="Brush size" aria-label="Brush size">
+            <input id="opacity" type="range" min="1" max="100" value="32" title="Opacity" aria-label="Opacity">
+          </div>
         </div>
         <div id="context" hidden>
           <button data-act="copyImage">Copy Image<span></span></button>
@@ -127,7 +135,7 @@
     <div class="guidance">
       <p role="status" data-copied="Image copied" data-pinned="Drag to select text and press ⌘C. Right-click for more actions." data-error="Can’t copy here. Use Save PNG instead." data-drawing="Draw inside the selection · ⌘Z Undo · ⌘C Copy · Return Confirm" data-mobile="Tap the blue pin, then tap the booking number." data-touch="Tap text in the pin to select and copy it."
          data-start="Drag over the sample desktop to capture an area." data-ready="Click the blue pin or press Return. Then select text in the pin." data-done="Text copied. Paste it in Notes." data-failed="Press ⌘C or Ctrl+C to copy the selected text." data-empty="No text here. Try capturing the booking number." data-paste="Paste with ⌘V or Ctrl+V." data-inserted="Text added to Notes.">Click the blue pin or press Return. Then select text in the pin.</p>
-      <button id="again">New capture ⌃⌥A</button>
+      <button id="again">New capture ⌥A</button>
       <button id="reset">Reset capture</button>
     </div>
     <p class="sample">This simulation uses sample text. Your screen stays private.</p>
@@ -138,10 +146,10 @@
     <div class="gallery">
       <div class="choices">
         <button data-clip="Media/01-capture.mp4" aria-pressed="true">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 3 7 7m-1-1-5 5-.5 4.5-9-9L10 9l5-5M10 14l-7 7"/></svg>Pin and select text<span>Press ⌃⌥A, select an area and hit Return. Drag over the words you need and press ⌘C.</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 3 7 7m-1-1-5 5-.5 4.5-9-9L10 9l5-5M10 14l-7 7"/></svg>Pin and select text<span>Press ⌥A, select an area and hit Return. Drag over the words you need and press ⌘C.</span>
         </button>
         <button data-clip="Media/02-edit.mp4" aria-pressed="false">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 21 5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg>Edit Pin<span>Press ⌘E to add arrows, highlights and text. Select an annotation to move it or change its style.</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 21 5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg>Edit Pin<span>Press ⌘E to edit annotations. Switch between lines and arrows or draw with the round highlighter.</span>
         </button>
         <button data-clip="Media/03-zoom.mp4" aria-pressed="false">
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 7v6m-3-3h6"/></svg>Zoom and adjust opacity<span>Scroll over a pin to zoom. Hold Control while scrolling to see the window underneath.</span>
@@ -156,15 +164,15 @@
           <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M12 7v10m-4-4 4 4 4-4"/></svg>Capture a scrolling window<span>Choose scrolling capture in the menu bar. Select a region, then scroll up or down to stitch one long image.</span>
         </button>
       </div>
-      <p aria-hidden="true">Press ⌃⌥A, select an area and hit Return. Drag over the words you need and press ⌘C.</p>
-      <video src="Media/01-capture.mp4" preload="metadata" controls playsinline muted loop aria-label="Press ⌃⌥A, select an area and hit Return. Drag over the words you need and press ⌘C."></video>
+      <p aria-hidden="true">Press ⌥A, select an area and hit Return. Drag over the words you need and press ⌘C.</p>
+      <video src="Media/01-capture.mp4" preload="metadata" controls playsinline muted loop aria-label="Press ⌥A, select an area and hit Return. Drag over the words you need and press ⌘C."></video>
     </div>
   </section>
   <div class="reference">
     <section id="shortcuts">
       <h2>Shortcuts</h2>
       <dl>
-        <div><dt>Capture and pin</dt><dd><kbd>⌃</kbd><kbd>⌥</kbd><kbd>A</kbd></dd></div>
+        <div><dt>Capture and pin</dt><dd><kbd>⌥</kbd><kbd>A</kbd></dd></div>
         <div><dt>Capture to clipboard</dt><dd><kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd></dd></div>
         <div><dt>Copy selected text</dt><dd><kbd>⌘</kbd><kbd>C</kbd></dd></div>
         <div><dt>Copy table</dt><dd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd></dd></div>
@@ -175,9 +183,13 @@
     </section>
     <section id="faq">
       <h2>FAQ</h2>
-      <details><summary>How do I get started?</summary><p>Click “Download for Mac”, open the DMG, and drag CropTack into Applications. Open it, allow Screen Recording when prompted, then press ⌃⌥A to select an area and Return to pin it.</p></details>
+      <details><summary>How do I get started?</summary><p>Click “Download for Mac”, open the DMG, and drag CropTack into Applications. Open it, allow Screen Recording when prompted, then press ⌥A to select an area and Return to pin it.</p></details>
+      <details><summary>Can a pin follow a window as it changes?</summary><p>Pin an area inside a single window, then right-click the pin and choose Watch Live. You can watch progress even when the window is covered. Choose Freeze Current Frame to select text or annotate. The live pin cannot control the source window.</p></details>
+      <details><summary>How do I open a link in a screenshot?</summary><p>Hover over a web address in a pin to preview it. Click to correct the address, then click ↗ to open it. You can also Command-click to open it directly.</p></details>
+      <details><summary>How do I add a text recognition engine?</summary><p>Apple Vision is built in. Choose MLX, CPU or experimental Core ML from the Text Recognition Engine menu and confirm the download. CropTack installs the component from GitHub without restarting.</p></details>
+      <details><summary>Can I change the selection color?</summary><p>Open Settings and choose Appearance to customize the accent color and the menu bar icon dot. Exported images keep their original colors.</p></details>
       <details><summary>Will it run on my Mac?</summary><p>CropTack runs on Apple Silicon Macs with macOS 15.2 or later. The menu bar app supports English and Simplified Chinese.</p></details>
-      <details><summary>Do screenshots leave my Mac?</summary><p>CropTack processes images, text, tables and codes on your Mac. Apple Vision works without extra downloads. Opening a scanned link sends the URL to your browser.</p></details>
+      <details><summary>Do screenshots leave my Mac?</summary><p>Capture, live view, text recognition, table extraction and scanning run on your Mac. Installing optional engines connects to GitHub. Opening a link sends its address to your browser.</p></details>
       <details><summary>Is CropTack free?</summary><p>Yes. You can download CropTack for free or build it yourself. The source code is available under the Apache 2.0 license.</p></details>
     </section>
   </div>

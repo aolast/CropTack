@@ -1,5 +1,5 @@
 import { $, density, clamp, drawDesktop, drawNote, place } from './workspace.js';
-import { markup, region, setupTools, selectTool, resetMarks, beginMark, redraw, beginEdit, cancelEdit } from './markup.js';
+import { invalidatePatterns, markup, region, setupTools, selectTool, resetMarks, beginMark, redraw, beginEdit, cancelEdit } from './markup.js?v=3';
 
 const stage = $('.stage');
 const box = $('#selection');
@@ -41,8 +41,10 @@ function showToolbar() {
   const {x,y,w,h} = frame;
   const {W,H} = layout;
   const strip = $('.strip');
-  const slots = clamp(Math.floor((W-(editing?222:252))/30),1,editing?11:9);
-  strip.style.width = (slots*30-2)+'px';
+  const pitch = W < 330 ? 27 : 34;
+  toolbar.style.setProperty('--pitch',pitch+'px');
+  const slots = clamp(Math.floor((W-18)/pitch)-8,1,editing?11:9);
+  strip.style.width = (slots*pitch-4)+'px';
   if (strip.dataset.reset) {
     strip.scrollLeft = 0;
     delete strip.dataset.reset;
@@ -81,7 +83,7 @@ function textLayer(lines) {
     }
     if (first < 0) continue;
     const hidden = markup.marks.some(mark => {
-      if (!['redact','mosaic','blur'].includes(mark.tool)) return false;
+      if (!['redact','mosaic','blur'].includes(mark.effect || mark.tool)) return false;
       const r = region(mark);
       return r.x < line.x+line.edges[last+1]-x && r.x+r.w > line.x+line.edges[first]-x &&
         r.y < line.y+line.size/2-y && r.y+r.h > line.y-line.size/2-y;
@@ -107,6 +109,7 @@ function capture(rect,final=true) {
     photo.width = w*density;
     photo.height = h*density;
   }
+  invalidatePatterns();
   const ctx = photo.getContext('2d');
   ctx.setTransform(density,0,0,density,0,0);
   ctx.translate(-x,-y);
@@ -187,7 +190,6 @@ function scan() {
 }
 $('#pin').onclick = $('#done').onclick = pin;
 $('#cancel').onclick = close;
-$('#scanCodes').onclick = scan;
 $('#new').onclick = $('#snap').onclick = start;
 $('#again').onclick = () => {
   start();
@@ -529,12 +531,12 @@ $('#desktop').addEventListener('keydown',e => {
     else if ($('#desktop').classList.contains('expanded')) expand();
     return;
   }
-  if (e.ctrlKey && e.altKey && e.code==='KeyA') {
+  if (e.target.closest('#palette input') || e.target===note || !form.hidden) return;
+  if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.altKey && e.code==='KeyA') {
     e.preventDefault();
     start();
     return;
   }
-  if (e.target===note || !form.hidden) return;
   const cmd = e.ctrlKey || e.metaKey;
   if (!cmd && !pinned && e.code==='KeyF') { e.preventDefault(); showSize(); return; }
   if (!cmd && !pinned && e.code==='KeyG') { showGuides = !showGuides; guides.hidden = true; return; }

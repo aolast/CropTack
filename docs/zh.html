@@ -8,9 +8,9 @@
   <script src="language.js"></script>
   <link rel="icon" href="CropTack-dark.svg">
   <link rel="stylesheet" href="style.css?v=2">
-  <script defer src="site.js?v=3"></script>
-  <link rel="stylesheet" href="desktop.css">
-  <script type="module" src="desktop.js?v=2"></script>
+  <script defer src="site.js?v=4"></script>
+  <link rel="stylesheet" href="desktop.css?v=3">
+  <script type="module" src="desktop.js?v=3"></script>
 </head>
 <body>
 <header>
@@ -36,7 +36,7 @@
     <h1>截图置顶， <span>随手取字。</span></h1>
     <p>把截图钉在窗口上方，直接拖选图中文字。识别全程在 Mac 上完成。</p>
     <div class="actions">
-      <a id="download" class="primary" href="https://github.com/aolast/CropTack/releases/download/v0.1.0/CropTack-0.1.0-arm64.dmg" download><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.3 1c.2 1.2-.5 2.7-1.3 3.6-.9 1-2.1 1.7-3.4 1.6-.2-1.3.5-2.7 1.3-3.5C14.7 1.8 16.1 1.1 17.3 1ZM20.9 8.3c-3.6 2.1-3.1 7.1.6 8.5-.6 1.9-2.8 6.3-5 6.3-1.4 0-2.2-.9-3.9-.9-1.7 0-2.7.9-4 .9-2.3 0-5.9-5.6-5.9-10.4 0-3.9 2.5-6.4 5.8-6.4 1.6 0 3.1 1.1 4.1 1.1 1 0 2.8-1.2 4.5-1.2 1.5 0 2.9.6 3.8 2.1Z"/></svg>下载 Mac 版</a>
+      <a id="download" class="primary" href="https://github.com/aolast/CropTack/releases/download/v0.2.0/CropTack-0.2.0-arm64.dmg" download><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.3 1c.2 1.2-.5 2.7-1.3 3.6-.9 1-2.1 1.7-3.4 1.6-.2-1.3.5-2.7 1.3-3.5C14.7 1.8 16.1 1.1 17.3 1ZM20.9 8.3c-3.6 2.1-3.1 7.1.6 8.5-.6 1.9-2.8 6.3-5 6.3-1.4 0-2.2-.9-3.9-.9-1.7 0-2.7.9-4 .9-2.3 0-5.9-5.6-5.9-10.4 0-3.9 2.5-6.4 5.8-6.4 1.6 0 3.1 1.1 4.1 1.1 1 0 2.8-1.2 4.5-1.2 1.5 0 2.9.6 3.8 2.1Z"/></svg>下载 Mac 版</a>
       <a href="#desktop" id="try"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5M12 8v8m-4-4h8"/></svg>在线体验</a>
     </div>
     <small>Apple Silicon  ·  macOS 15.2 及以上</small>
@@ -48,7 +48,7 @@
         <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.3 1c.2 1.2-.5 2.7-1.3 3.6-.9 1-2.1 1.7-3.4 1.6-.2-1.3.5-2.7 1.3-3.5C14.7 1.8 16.1 1.1 17.3 1ZM20.9 8.3c-3.6 2.1-3.1 7.1.6 8.5-.6 1.9-2.8 6.3-5 6.3-1.4 0-2.2-.9-3.9-.9-1.7 0-2.7.9-4 .9-2.3 0-5.9-5.6-5.9-10.4 0-3.9 2.5-6.4 5.8-6.4 1.6 0 3.1 1.1 4.1 1.1 1 0 2.8-1.2 4.5-1.2 1.5 0 2.9.6 3.8 2.1Z"/></svg><b>Safari</b>
         <div class="macmenus" aria-hidden="true">文件　 编辑　 显示　 历史记录　 窗口　 帮助</div>
         <div class="system">
-          <button id="new" aria-keyshortcuts="Control+Alt+A" title="截图并贴图 ⌃⌥A" aria-label="截图并贴图"><img src="CropTack-menu.svg" alt=""></button>
+          <button id="new" aria-keyshortcuts="Alt+A" title="截图并贴图 ⌥A" aria-label="截图并贴图"><img src="CropTack-menu.svg" alt=""></button>
           <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="1" y="6" width="19" height="12" rx="3"/><path d="M23 10v4"/><rect x="4" y="9" width="12" height="6" rx="1" fill="currentColor"/></svg>
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 8q10-8 20 0M5 12q7-6 14 0M8 16q4-4 8 0M12 20h.1"/></svg>
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg>
@@ -74,31 +74,39 @@
             <button id="previousTools" title="上一组工具" aria-label="上一组工具"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
             <div class="strip">
               <button id="selectTool" title="选择或移动" aria-label="选择或移动"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3 19 14l-7 0-3 6z M12 14l4 7" fill="currentColor"/></svg></button>
-              <button id="rectangle" title="矩形" aria-label="矩形"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2Z"/></svg></button>
-              <button id="ellipseTool" title="椭圆" aria-label="椭圆"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12a10 7 0 1 0 20 0 10 7 0 1 0-20 0"/></svg></button>
-              <button id="lineTool" title="直线" aria-label="直线"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5"/></svg></button>
-              <button id="arrow" title="箭头" aria-label="箭头"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></svg></button>
-              <button id="pen" title="画笔" aria-label="画笔"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 21 12 3l6 18M10 10h4"/></svg></button>
+              <button id="rectangle" title="形状" aria-label="形状"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2Z"/></svg></button>
+              <button id="arrow" title="线段与箭头" aria-label="线段与箭头"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></svg></button>
+              <button id="pen" title="画笔" aria-label="画笔"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 16 16 4l4 4L8 20l-5 1zM13 7l4 4"/></svg></button>
               <button id="textTool" title="文字" aria-label="文字"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M1 19 7 5l6 14M4 14h6M15 10q7-3 7 3v6m0-6q-8 0-7 4t7-1"/></svg></button>
-              <button id="highlight" title="高亮" aria-label="高亮"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 16 2-5 10-9 4 4-9 10-5 2ZM3 21h18"/></svg></button>
+              <button id="highlight" title="荧光笔" aria-label="荧光笔"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 16 2-5 10-9 4 4-9 10-5 2ZM3 21h18"/></svg></button>
               <button id="number" title="编号" aria-label="编号"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0 M10 10l3-3v10"/></svg></button>
-              <button id="redact" title="实心遮挡" aria-label="实心遮挡"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v14H3z" fill="currentColor"/></svg></button>
-              <button id="mosaic" title="马赛克" aria-label="马赛克"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h4v4H3zM10 3h4v4h-4zM17 3h4v4h-4zM3 10h4v4H3zM10 10h4v4h-4zM17 10h4v4h-4zM3 17h4v4H3zM10 17h4v4h-4zM17 17h4v4h-4z" fill="currentColor"/></svg></button>
-              <button id="blur" title="模糊" aria-label="模糊"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2Q-2 21 12 22Q26 21 12 2Z"/></svg></button>
+              <button id="mosaic" title="马赛克与模糊" aria-label="马赛克与模糊"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h4v4H3zM10 3h4v4h-4zM17 3h4v4h-4zM3 10h4v4H3zM10 10h4v4h-4zM17 10h4v4h-4zM3 17h4v4H3zM10 17h4v4h-4zM17 17h4v4h-4z" fill="currentColor"/></svg></button>
               <button id="crop" title="裁剪" aria-label="裁剪"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 2v16h16M2 6h16v16"/></svg></button>
               <button id="picker" title="取色并复制色值" aria-label="取色并复制色值"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20l3-7 8-8 4 4-8 8zM13 4l7 7M17 6l3-3"/></svg></button>
-              <button id="undo" title="撤销" aria-label="撤销"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M3 11h10q8 0 8 8"/></svg></button>
-              <button id="redo" title="重做" aria-label="重做"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l6 6-6 6M21 11h-10q-8 0-8 8"/></svg></button>
               <button id="deleteMark" title="删除所选标注" aria-label="删除所选标注"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M8 6V3h8v3m3 0-1 15H6L5 6m5 4v7m4-7v7"/></svg></button>
               <button id="larger" title="放大" aria-label="放大"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0M15 15l6 6M6 10h8M10 6v8"/></svg></button>
               <button id="smaller" title="缩小" aria-label="缩小"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0M15 15l6 6M6 10h8"/></svg></button>
               <button id="fit" title="显示完整图片" aria-label="显示完整图片"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3l7 7M3 10h7V3M21 21l-7-7m7 0h-7v7"/></svg></button>
             </div>
             <button id="nextTools" title="下一组工具" aria-label="下一组工具"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><hr>
-            <button id="cancel" title="取消" aria-label="取消"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button><button id="scanCodes" title="识别二维码和条码" aria-label="识别二维码和条码"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M7 7h3v3H7zM14 7h3v3h-3zM7 14h3v3H7zM14 14h3v3h-3z"/></svg></button><button id="save" title="另存为 PNG…" aria-label="另存为 PNG…"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 9H4v12h16V9h-4M12 2v13m-4-4 4 4 4-4"/></svg></button><hr>
+            <button id="undo" title="撤销" aria-label="撤销"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M3 11h10q8 0 8 8"/></svg></button><button id="redo" title="重做" aria-label="重做"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l6 6-6 6M21 11h-10q-8 0-8 8"/></svg></button><hr>
+            <button id="cancel" title="取消" aria-label="取消"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button><button id="save" title="另存为 PNG…" aria-label="另存为 PNG…"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 9H4v12h16V9h-4M12 2v13m-4-4 4 4 4-4"/></svg></button>
             <button id="copy" title="复制" aria-label="复制"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 8h12v13H8zM5 16H3V3h12v2"/></svg></button><button id="pin" title="贴图" aria-label="贴图"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12l-2 3v5l4 4H4l4-4V6z M12 15v7" fill="currentColor"/></svg></button><button id="done" title="完成" aria-label="完成"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12l5 6L20 5"/></svg></button>
           </div>
-          <div id="palette" data-px="%@ 像素" data-color="颜色" hidden></div>
+          <div id="palette" data-px="%@ 像素" data-color="颜色" hidden>
+            <button data-mode="rectangle" title="矩形" aria-label="矩形"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2Z"/></svg></button>
+            <button data-mode="ellipseTool" title="椭圆" aria-label="椭圆"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12a10 7 0 1 0 20 0 10 7 0 1 0-20 0"/></svg></button>
+            <button data-mode="redact" title="实心遮挡" aria-label="实心遮挡"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v14H3z" fill="currentColor"/></svg></button>
+            <button data-mode="lineTool" title="线段" aria-label="线段"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5"/></svg></button>
+            <button data-mode="arrow" title="箭头" aria-label="箭头"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></svg></button>
+            <button data-mode="mosaic" title="马赛克" aria-label="马赛克"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h4v4H3zM10 3h4v4h-4zM17 3h4v4h-4zM3 10h4v4H3zM10 10h4v4h-4zM17 10h4v4h-4zM3 17h4v4H3zM10 17h4v4h-4zM17 17h4v4h-4z" fill="currentColor"/></svg></button>
+            <button data-mode="blur" title="模糊" aria-label="模糊"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2Q-2 21 12 22Q26 21 12 2Z"/></svg></button>
+            <button data-shape="box" title="框选" aria-label="框选"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/></svg></button>
+            <button data-shape="square" title="方头" aria-label="方头"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" fill="currentColor"/></svg></button>
+            <button data-shape="round" title="圆头" aria-label="圆头"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg></button>
+            <input id="diameter" type="number" min="1" max="256" value="32" title="笔刷大小" aria-label="笔刷大小">
+            <input id="opacity" type="range" min="1" max="100" value="32" title="不透明度" aria-label="不透明度">
+          </div>
         </div>
         <div id="context" hidden>
           <button data-act="copyImage">复制图片<span></span></button>
@@ -127,7 +135,7 @@
     <div class="guidance">
       <p role="status" data-copied="图片已复制" data-pinned="拖选文字后按 ⌘C 复制，右键可查看更多操作。" data-error="浏览器未能复制图片，请使用「保存 PNG」。" data-drawing="在选区内标注 · ⌘Z 撤销 · ⌘C 复制 · 回车确认" data-mobile="轻点蓝色图钉，再点贴图里的订单号。" data-touch="轻点贴图中的文字，选中后点「复制所选文字」。"
          data-start="在模拟桌面上拖动，截取任意区域。" data-ready="点蓝色图钉或按回车贴图，再拖选图中文字。" data-done="文字已复制，试试粘贴到备忘录。" data-failed="请按 ⌘C 或 Ctrl+C 复制所选文字。" data-empty="选区里没有文字，试试框选订单号。" data-paste="按 ⌘V 或 Ctrl+V 粘贴。" data-inserted="文字已添加到备忘录。">点蓝色图钉或按回车贴图，再拖选图中文字。</p>
-      <button id="again">重新框选 ⌃⌥A</button>
+      <button id="again">重新框选 ⌥A</button>
       <button id="reset">重置选区</button>
     </div>
     <p class="sample">演示使用预设文字，不会读取你的屏幕。</p>
@@ -138,10 +146,10 @@
     <div class="gallery">
       <div class="choices">
         <button data-clip="Media/01-capture.mp4" aria-pressed="true">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 3 7 7m-1-1-5 5-.5 4.5-9-9L10 9l5-5M10 14l-7 7"/></svg>贴图选字<span>按 ⌃⌥A 框选，回车贴图。拖选需要的文字，按 ⌘C 复制。</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 3 7 7m-1-1-5 5-.5 4.5-9-9L10 9l5-5M10 14l-7 7"/></svg>贴图选字<span>按 ⌥A 框选，回车贴图。拖选需要的文字，按 ⌘C 复制。</span>
         </button>
         <button data-clip="Media/02-edit.mp4" aria-pressed="false">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 21 5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg>编辑贴图<span>按 ⌘E 添加箭头、高亮和文字。选中已有标注，随时移动或修改样式。</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 21 5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg>编辑贴图<span>按 ⌘E 编辑标注。在线段与箭头之间切换，或用圆形荧光笔标出重点。</span>
         </button>
         <button data-clip="Media/03-zoom.mp4" aria-pressed="false">
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 7v6m-3-3h6"/></svg>缩放与透明度<span>在贴图上滚动即可缩放。按住 Control 滚动，调低透明度就能看见下方的窗口。</span>
@@ -156,15 +164,15 @@
           <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M12 7v10m-4-4 4 4 4-4"/></svg>滚动长截图<span>从菜单栏启动滚动截图，框选要拼接的区域，手动上下滚动即可拼成长图。</span>
         </button>
       </div>
-      <p aria-hidden="true">按 ⌃⌥A 框选，回车贴图。拖选需要的文字，按 ⌘C 复制。</p>
-      <video src="Media/01-capture.mp4" preload="metadata" controls playsinline muted loop aria-label="按 ⌃⌥A 框选，回车贴图。拖选需要的文字，按 ⌘C 复制。"></video>
+      <p aria-hidden="true">按 ⌥A 框选，回车贴图。拖选需要的文字，按 ⌘C 复制。</p>
+      <video src="Media/01-capture.mp4" preload="metadata" controls playsinline muted loop aria-label="按 ⌥A 框选，回车贴图。拖选需要的文字，按 ⌘C 复制。"></video>
     </div>
   </section>
   <div class="reference">
     <section id="shortcuts">
       <h2>快捷键</h2>
       <dl>
-        <div><dt>截图并贴图</dt><dd><kbd>⌃</kbd><kbd>⌥</kbd><kbd>A</kbd></dd></div>
+        <div><dt>截图并贴图</dt><dd><kbd>⌥</kbd><kbd>A</kbd></dd></div>
         <div><dt>截图到剪贴板</dt><dd><kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd></dd></div>
         <div><dt>复制所选文字</dt><dd><kbd>⌘</kbd><kbd>C</kbd></dd></div>
         <div><dt>复制表格</dt><dd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd></dd></div>
@@ -175,9 +183,13 @@
     </section>
     <section id="faq">
       <h2>常见问题</h2>
-      <details><summary>如何安装和开始截图？</summary><p>点击「下载 Mac 版」，打开下载的 DMG，将 CropTack 拖入「应用程序」。打开后按提示授予屏幕录制权限，按 ⌃⌥A 框选，再按回车贴图。</p></details>
+      <details><summary>如何安装和开始截图？</summary><p>点击「下载 Mac 版」，打开下载的 DMG，将 CropTack 拖入「应用程序」。打开后按提示授予屏幕录制权限，按 ⌥A 框选，再按回车贴图。</p></details>
+      <details><summary>怎样让贴图跟着原窗口更新？</summary><p>在同一个窗口内框选并贴图，右键选择「实时观看」。即使窗口被挡住，也能看到进度或画面变化。选择「定格当前画面」后就能选字和标注。实时贴图只显示画面，无法操作原窗口。</p></details>
+      <details><summary>怎么打开截图里的网址？</summary><p>把指针移到贴图中的网址上预览地址。单击可以修正识别结果，点 ↗ 打开。确认无误时也可以按住 ⌘ 单击直接打开。</p></details>
+      <details><summary>怎样安装其他文字识别引擎？</summary><p>默认的 Apple Vision 无需下载。在「文字识别引擎」中选择 MLX、CPU 或实验性的 Core ML，确认后，CropTack 会从 GitHub 下载并安装对应组件，无需重启。</p></details>
+      <details><summary>可以更改选框颜色吗？</summary><p>在「设置」的「外观」中可以调整主题色和菜单栏图标圆点的颜色。导出的图片不受影响。</p></details>
       <details><summary>支持哪些 Mac？</summary><p>CropTack 支持搭载 Apple 芯片、运行 macOS 15.2 或更高版本的 Mac。菜单栏应用提供简体中文和英语界面。</p></details>
-      <details><summary>截图会上传到服务器吗？</summary><p>截图、文字识别、表格提取和扫码都在本机处理。默认使用系统自带的 Apple Vision，无需额外下载。主动打开扫码链接时，网址会交给浏览器。</p></details>
+      <details><summary>截图会上传到服务器吗？</summary><p>截图、实时观看、文字识别、表格提取和扫码都在本机处理。选择安装可选组件时会连接 GitHub。主动打开网址时，地址会交给浏览器。</p></details>
       <details><summary>CropTack 免费吗？</summary><p>免费。你可以直接下载使用，也可以自行编译。源码采用 Apache 2.0 许可证。</p></details>
     </section>
   </div>

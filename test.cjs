@@ -25,24 +25,65 @@ async function check(browser, locale, width) {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async value => window.copied = value } });
   });
   const offline = locale.startsWith('zh');
+  const version = width < 380 ? '0.1.0' : '1.2.3';
   await page.route('https://api.github.com/repos/aolast/CropTack/releases/latest', route =>
     offline ? route.fulfill({status:403}) : route.fulfill({json:{
-      tag_name:'v1.2.3', assets:[
-        { name:'CropTack-1.2.3-arm64.dmg.sha256', state:'uploaded', size:91 },
-        { name:'CropTack-1.2.3-arm64.dmg', state:'uploaded', size:123 }
+      tag_name:'v'+version, assets:[
+        { name:'CropTack-'+version+'-arm64.dmg.sha256', state:'uploaded', size:91 },
+        { name:'CropTack-'+version+'-arm64.dmg', state:'uploaded', size:123 }
       ]
     }}));
   await page.goto(process.env.SITE || 'http://127.0.0.1:8613/', {waitUntil:'commit'});
   await page.waitForSelector('#size');
   assert.equal(await page.locator('html').getAttribute('lang'), locale.startsWith('zh')?'zh-Hans':'en');
   const link = page.locator('#download[download]');
-  if (!offline) await page.waitForSelector('#download[href$="v1.2.3/CropTack-1.2.3-arm64.dmg"]');
+  if (!offline && version==='1.2.3') await page.waitForSelector('#download[href$="v1.2.3/CropTack-1.2.3-arm64.dmg"]');
   assert.match(await link.getAttribute('href'),
     /^https:\/\/github\.com\/aolast\/CropTack\/releases\/download\/v(\d+\.\d+\.\d+)\/CropTack-\1-arm64\.dmg$/);
+  if (offline || version==='0.1.0') {
+    const template = require('node:fs').readFileSync(__dirname+'/template.html','utf8');
+    assert.equal(await link.getAttribute('href'),template.match(/id="download"[^>]*href="([^"]+)"/)[1]);
+  }
+  const before = page.url();
+  await page.route('https://github.com/aolast/CropTack/releases/download/**', route =>
+    route.fulfill({headers:{'Content-Disposition':'attachment; filename="CropTack.dmg"'},body:'test'}));
+  const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+  assert.equal(await download.failure(), null);
+  assert.equal(page.url(),before);
   for (const action of ['#try','#try','#reset']) {
     await page.click(action);
     await checkCapture(page);
   }
+  // Exercise the default shortcut and the grouped tools in the simulated desktop.
+  await page.keyboard.press('Alt+a');
+  await page.waitForSelector('.stage.capturing');
+  await page.click('#reset');
+  const stage = await page.locator('.stage').boundingBox();
+  const toolbar = await page.locator('#toolbar').boundingBox();
+  assert.ok(toolbar.x>=stage.x && toolbar.x+toolbar.width<=stage.x+stage.width);
+  const fixed = await page.locator('#undo').boundingBox();
+  for (const [selector, option] of [
+    ['#rectangle','[data-mode=ellipseTool]'], ['#arrow','[data-mode=lineTool]'],
+    ['#highlight','#diameter'], ['#mosaic','[data-shape=square]'],
+    ['#mosaic','[data-shape=round]']
+  ]) {
+    await page.click(selector);
+    await page.click(option);
+    if (option==='#diameter') await page.fill(option,'40');
+    assert.equal((await page.locator('#undo').boundingBox()).x, fixed.x);
+    const box = await page.locator('#selection').boundingBox();
+    await page.mouse.move(box.x+20,box.y+28);
+    await page.mouse.down();
+    await page.mouse.move(box.x+85,box.y+60,{steps:10});
+    await page.mouse.up();
+    const hasInk = () => page.locator('#ink').evaluate(c =>
+      c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v => v>0));
+    assert.ok(await hasInk(),selector+' '+option);
+    await page.click('#undo');
+    assert.ok(!await hasInk());
+    await page.click(selector);
+  }
+  await page.click('#reset');
   await page.keyboard.press('ArrowLeft');
   await checkCapture(page);
   const rect = await page.locator('#selection').boundingBox();
@@ -72,6 +113,7 @@ async function check(browser, locale, width) {
   try {
     await check(browser,'zh-CN',1440);
     await check(browser,'en-US',390);
+    await check(browser,'en-US',320);
   } finally {
     await browser.close();
   }

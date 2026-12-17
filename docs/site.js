@@ -36,6 +36,10 @@ async function updateDownload() {
   const release = await response.json();
   const match = /^v(\d+\.\d+\.\d+)$/.exec(release.tag_name);
   if (!match || release.draft || release.prerelease) return;
+  // An older cached API response must never downgrade the bundled link.
+  const bundled = /\/v([0-9.]+)\//.exec($('#download').href)[1].split('.').map(Number);
+  const delta = match[1].split('.').map((part,i) => Number(part)-bundled[i]);
+  if (!(delta.find(n => n !== 0) > 0)) return;
   const name = `CropTack-${match[1]}-arm64.dmg`;
   if (release.assets.some(asset => asset.name === name && asset.state === 'uploaded' && asset.size > 0)) {
     $('#download').href = `https://github.com/aolast/CropTack/releases/download/${match[0]}/${name}`;

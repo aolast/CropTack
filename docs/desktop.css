@@ -174,27 +174,31 @@ body:has(.expanded) { overflow: hidden }
 }
 .dragging:not(.pinned) #selection:not(.drawing)::before { inset: 0 33.333%; border-inline: 1px dashed #80808077 }
 .dragging:not(.pinned) #selection:not(.drawing)::after { inset: 33.333% 0; border-block: 1px dashed #80808077 }
-#toolbar { position:absolute; z-index: 3; width: max-content; padding: 6px; border-radius: 13px; color: white; border: 1px solid #ffffff38; background: #171923dd; backdrop-filter: blur(19px); box-shadow: 0 5px 18px #15142b20; flex-direction: column }
-.tools, .strip, #palette { display: flex; align-items: center; gap: 2px }
+#toolbar { position:absolute; z-index: 3; width: max-content; padding: 3px; border-radius: 18px; color: white; border: 1px solid #ffffff38; background: #171923dd; backdrop-filter: blur(19px); box-shadow: 0 5px 18px #15142b20; flex-direction: column }
+.tools, .strip, #palette { display: flex; align-items: center; gap: 4px }
 .strip { overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; overscroll-behavior: contain }
 .strip button { scroll-snap-align: start }
-.tools hr { border: none; border-left: 1px solid #ffffff30; margin: 0 3px; height: 19px }
-#toolbar button { justify-content: center; height: 29px; width: 28px; flex: none; border-radius: 7px; font-size: 14px }
+.tools hr { border: none; border-left: 1px solid #ffffff30; margin: 0 -2.5px; height: 19px }
+#toolbar button { justify-content: center; height: 30px; width: calc(var(--pitch) - 4px); flex: none; border-radius: 50%; font-size: 14px }
 #toolbar button:hover { background: #ffffff25 }
 #toolbar button:disabled { opacity: .33; cursor: default }
 #toolbar [aria-pressed=true] { background: #007aff88 }
-#toolbar :is(#pin,#copy,#done) { width: 34px }
-#toolbar #previousTools, #toolbar #nextTools { width: 24px; font-size: 11px }
-#toolbar :is(#pin,#done), #toolbar :is(#pin,#done):hover { background: #007aff }
-.stage:not(.editing) :is(#done,#larger,#smaller,#fit), .editing :is(#pin,#scanCodes), .dragging #toolbar, .stage:is(.idle,.pinned) #tip { display: none }
-#palette { width: 100%; max-width: 425px; margin-top: 4px; gap: 7px; height: 26px; overflow-x: auto; scrollbar-width: none; position: absolute; bottom: 4px; padding: 0 4px }
+#toolbar .tools button { background: radial-gradient(circle, var(--disk,transparent) 12.5px,transparent 13.5px) }
+#toolbar .tools button:hover { --disk: #ffffff25 }
+#toolbar .tools button[aria-pressed=true] { --disk: #007affaa }
+#toolbar .tools :is(#pin,#done) { --disk: #007aff }
+.stage:not(.editing) :is(#done,#larger,#smaller,#fit), .stage.editing #pin, .dragging #toolbar, .stage:is(.idle,.pinned) #tip { display: none }
+#palette { width: 100%; justify-content: safe center; margin-top: 4px; gap: 7px; height: 26px; overflow-x: auto; scrollbar-width: none; position: absolute; bottom: 4px; padding: 0 4px }
 #toolbar:has(#palette:not([hidden])) { padding-bottom: 36px }
-#toolbar.above:has(#palette:not([hidden])) { padding: 36px 6px 6px }
+#toolbar.above:has(#palette:not([hidden])) { padding: 36px 3px 3px }
 .above #palette { top: 4px }
 #palette button, #palette input { border: 1px solid #ffffff70; height: 18px; width: 18px; border-radius: 50%; flex: none; padding: 0 }
 #palette input { height: 23px; width: 23px; cursor: pointer; margin-right: 6px; overflow: hidden; border: 0 }
 #palette button[aria-checked=true] { border: 2px solid white }
-#palette button:before { content: ""; border-radius: 50%; width: var(--dot); height: var(--dot); background: white }
+#palette button[data-width]:before { content: ""; border-radius: 50%; width: var(--dot); height: var(--dot); background: white }
+#palette button:is([data-mode],[data-shape]) { width: 24px; height: 24px; border: 0 }
+#palette #diameter { width: 52px; border-radius: 7px; text-align: center }
+#palette #opacity { width: 62px }
 #palette output { font: 12px ui-monospace,monospace; white-space: nowrap; margin-left: 8px }
 #context { position:absolute; z-index: 5; width: 225px; background:#fcfcfcf4; backdrop-filter:blur(12px); border:1px solid #12151c22; box-shadow:0 6px 22px #1113; border-radius:12px; padding:5px }
 #context button { width: 100%; display:flex; align-items:center; justify-content:space-between; padding:4px 10px; font-size:14px; line-height:1.4; border-radius:6px }
@@ -217,7 +221,6 @@ body:has(.expanded) { overflow: hidden }
 @media(max-width:748px){
   #guides div { transform:scale(.72); transform-origin:top left }
   #toolbar { padding-inline: 3px }
-  #toolbar button { width:26px }
   #size { font-size:11px }
   #tip { padding: 6px }
   #palette { width: 94% }
@@ -235,7 +238,6 @@ body:has(.expanded) { overflow: hidden }
 #tip { width: max-content }
 #palette input::-webkit-color-swatch-wrapper { padding: 0 }
 #palette input::-webkit-color-swatch { border: none }
-#toolbar .strip [aria-pressed=true]:hover { background:#007affab }
 @media(max-width:748px) {
   .system { gap: 10px }
   .system svg { display: inline-block }
