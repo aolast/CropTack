@@ -78,7 +78,11 @@ async function check(browser, locale, width) {
       await page.fill(option,'40');
       await page.locator(option).blur();
       await page.fill('#opacity','37');
-      await page.locator('#opacity').dispatchEvent('wheel',{deltaY:1,shiftKey:true});
+      const opacity = page.locator('#opacity');
+      await opacity.dispatchEvent('wheel',{deltaY:1,shiftKey:true});
+      assert.equal(await opacity.inputValue(),'37','preserve the input draft');
+      await opacity.blur();
+      await opacity.dispatchEvent('wheel',{deltaY:1,shiftKey:true});
       assert.equal(await page.inputValue('#opacity'),'32');
     }
     assert.equal((await page.locator('#undo').boundingBox()).x, fixed.x);
@@ -87,14 +91,30 @@ async function check(browser, locale, width) {
     if (selector==='#pen') {
       await page.waitForSelector('#brushTip');
       assert.equal(await page.locator('#brushTip').evaluate(t => t.style.borderRadius),option==='#diameter'?'50%':'0px');
+      const selection = page.locator('#selection');
+      const wheel = init => selection.dispatchEvent('wheel',{clientX:box.x+20,clientY:box.y+28,...init});
+      await wheel({deltaY:-1,shiftKey:true});
+      await wheel({deltaY:1,deltaX:8});
+      assert.equal(await page.inputValue('#diameter'),'45');
+      await wheel({deltaY:1,shiftKey:true});
+      await wheel({deltaY:1,ctrlKey:true});
+      assert.equal(await page.inputValue('#opacity'),'31');
+      await wheel({deltaY:-1,metaKey:true});
+      const tipColor = await page.locator('#brushTip').evaluate(t=>getComputedStyle(t).backgroundColor);
+      assert.match(tipColor,/^rgba\(255, 59, 48, 0\.32\d*\)$/);
       await page.keyboard.down('Shift');
     }
     await page.mouse.down();
     await page.mouse.move(box.x+85,box.y+60,{steps:10});
+    if (selector==='#pen') {
+      await page.locator('#selection').dispatchEvent('wheel',{deltaY:-1,buttons:1});
+      assert.equal(await page.inputValue('#diameter'),'40');
+      await page.keyboard.up('Shift');
+      await page.mouse.move(box.x+100,box.y+30,{steps:5});
+    }
     await page.mouse.up();
     if (selector==='#pen') {
-      await page.keyboard.up('Shift');
-      // The endpoint snaps to the 45 degree diagonal.
+      // The diagonal survives resuming freehand in the same stroke.
       assert.equal(await page.locator('#ink').evaluate(c=>c.getContext('2d').getImageData(120,136,1,1).data[3]),82);
     }
     const hasInk = () => page.locator('#ink').evaluate(c =>
@@ -104,6 +124,19 @@ async function check(browser, locale, width) {
     assert.ok(!await hasInk());
     await page.click(selector);
   }
+  await page.click('#number');
+  await page.click('[data-badge=Outline]');
+  await page.click('[data-format=Uppercase]');
+  const frame = await page.locator('#selection').boundingBox();
+  await page.mouse.click(frame.x+35,frame.y+35);
+  const marker = await page.evaluate(async () => {
+    const desktop = document.querySelector('script[src^="desktop.js"]').src;
+    const {markup} = await import(desktop.replace('desktop.js','markup.js'));
+    return markup.marks.at(-1);
+  });
+  assert.equal(marker.value,'A');
+  assert.equal(marker.badge,'Outline');
+  await page.click('#undo');
   await page.click('#reset');
   await page.keyboard.press('ArrowLeft');
   await checkCapture(page);

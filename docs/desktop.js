@@ -1,5 +1,5 @@
 import { $, density, clamp, drawDesktop, drawNote, place } from './workspace.js';
-import { invalidatePatterns, markup, region, setupTools, selectTool, resetMarks, beginMark, redraw, beginEdit, cancelEdit } from './markup.js?v=3';
+import { invalidatePatterns, markup, region, setupTools, selectTool, resetMarks, beginMark, redraw, beginEdit, cancelEdit } from './markup.js?v=4';
 
 const stage = $('.stage');
 const box = $('#selection');
@@ -282,7 +282,7 @@ $('#larger').onclick = () => zoomTo(zoom*1.25);
 $('#smaller').onclick = () => zoomTo(zoom*.8);
 $('#fit').onclick = () => zoomTo(1);
 box.addEventListener('wheel',event=>{
-  if (!pinned) return;
+  if (event.defaultPrevented || !pinned) return;
   event.preventDefault();
   const factor = event.deltaY<0?1:-1;
   if (event.ctrlKey) {
@@ -334,7 +334,7 @@ stage.addEventListener('pointerdown',event => {
   } : origin;
   const mark = inside && markup.tool && !corner;
   if (mark && markup.tool==='picker') return pick(local(origin));
-  const draw = mark ? beginMark(local(origin)) : null;
+  const draw = mark ? beginMark(local(origin),event) : null;
   if (mark && !draw) return;
   if (!mark && inside && !pinned && markup.marks.length) return;
   let moved = false;

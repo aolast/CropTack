@@ -9,8 +9,8 @@
   <link rel="icon" href="CropTack-dark.svg">
   <link rel="stylesheet" href="style.css?v=2">
   <script defer src="site.js?v=4"></script>
-  <link rel="stylesheet" href="desktop.css?v=3">
-  <script type="module" src="desktop.js?v=3"></script>
+  <link rel="stylesheet" href="desktop.css?v=4">
+  <script type="module" src="desktop.js?v=4"></script>
 </head>
 <body>
 <header>
@@ -36,7 +36,7 @@
     <h1>{{headline}} <span>{{accent}}</span></h1>
     <p>{{description}}</p>
     <div class="actions">
-      <a id="download" class="primary" href="https://github.com/aolast/CropTack/releases/download/v0.2.0/CropTack-0.2.0-arm64.dmg" download><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.3 1c.2 1.2-.5 2.7-1.3 3.6-.9 1-2.1 1.7-3.4 1.6-.2-1.3.5-2.7 1.3-3.5C14.7 1.8 16.1 1.1 17.3 1ZM20.9 8.3c-3.6 2.1-3.1 7.1.6 8.5-.6 1.9-2.8 6.3-5 6.3-1.4 0-2.2-.9-3.9-.9-1.7 0-2.7.9-4 .9-2.3 0-5.9-5.6-5.9-10.4 0-3.9 2.5-6.4 5.8-6.4 1.6 0 3.1 1.1 4.1 1.1 1 0 2.8-1.2 4.5-1.2 1.5 0 2.9.6 3.8 2.1Z"/></svg>{{download}}</a>
+      <a id="download" class="primary" href="https://github.com/aolast/CropTack/releases/download/v0.3.0/CropTack-0.3.0-arm64.dmg" download><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.3 1c.2 1.2-.5 2.7-1.3 3.6-.9 1-2.1 1.7-3.4 1.6-.2-1.3.5-2.7 1.3-3.5C14.7 1.8 16.1 1.1 17.3 1ZM20.9 8.3c-3.6 2.1-3.1 7.1.6 8.5-.6 1.9-2.8 6.3-5 6.3-1.4 0-2.2-.9-3.9-.9-1.7 0-2.7.9-4 .9-2.3 0-5.9-5.6-5.9-10.4 0-3.9 2.5-6.4 5.8-6.4 1.6 0 3.1 1.1 4.1 1.1 1 0 2.8-1.2 4.5-1.2 1.5 0 2.9.6 3.8 2.1Z"/></svg>{{download}}</a>
       <a href="#desktop" id="try"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5M12 8v8m-4-4h8"/></svg>{{tryDemo}}</a>
     </div>
     <small>{{requirements}}</small>
@@ -103,6 +103,14 @@
             <button data-shape="box" title="{{blockBrush}}" aria-label="{{blockBrush}}"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/></svg></button>
             <button data-shape="square" title="{{squareBrush}}" aria-label="{{squareBrush}}"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" fill="currentColor"/></svg></button>
             <button data-shape="round" title="{{roundBrush}}" aria-label="{{roundBrush}}"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg></button>
+            <button data-badge="Disk" title="{{badgeDisk}}" aria-label="{{badgeDisk}}" hidden>●</button>
+            <button data-badge="Ring" title="{{badgeRing}}" aria-label="{{badgeRing}}" hidden>○</button>
+            <button data-badge="Square" title="{{badgeSquare}}" aria-label="{{badgeSquare}}" hidden>■</button>
+            <button data-badge="Outline" title="{{badgeOutline}}" aria-label="{{badgeOutline}}" hidden>□</button>
+            <button data-badge="Plain" title="{{badgePlain}}" aria-label="{{badgePlain}}" hidden>T</button>
+            <button data-format="Digits" title="{{badgeDigits}}" aria-label="{{badgeDigits}}" hidden>1</button>
+            <button data-format="Uppercase" title="{{badgeUppercase}}" aria-label="{{badgeUppercase}}" hidden>A</button>
+            <button data-format="Lowercase" title="{{badgeLowercase}}" aria-label="{{badgeLowercase}}" hidden>a</button>
             <input id="diameter" type="number" min="1" max="256" value="5" title="{{brushSize}}" aria-label="{{brushSize}}">
             <span id="alphaControl"><input id="opacity" type="number" min="1" max="100" value="100" title="{{penOpacity}}" aria-label="{{penOpacity}}">%</span>
           </div>

@@ -16,7 +16,7 @@
 "demos" = "看看 CropTack 怎么用";
 "capture" = "贴图选字";
 "captureInfo" = "按 ⌥A 框选，回车贴图。拖选需要的文字，按 ⌘C 复制。";
-"editInfo" = "按 ⌘E 编辑标注。调低画笔不透明度即可高亮文字，按住 ⇧ 拖动可画直线。";
+"editInfo" = "按 ⌘E 编辑。选用画笔后，滚动调大小，按住 ⌘ 滚动调不透明度。按住 ⇧ 画直线，松开继续手绘。步骤可用数字或字母标注。";
 "zoom" = "缩放与透明度";
 "zoomInfo" = "在贴图上滚动即可缩放。按住 Control 滚动，调低透明度就能看见下方的窗口。";
 "table" = "复制表格";
@@ -137,3 +137,11 @@
 "appearanceInfo" = "在「设置」的「外观」中可以调整主题色和菜单栏图标圆点的颜色。导出的图片不受影响。";
 "shapeTool" = "形状";
 "squareBrush" = "方头";
+"badgeDisk" = "实心圆";
+"badgeRing" = "空心圆";
+"badgeSquare" = "实心圆角方形";
+"badgeOutline" = "空心圆角方形";
+"badgePlain" = "纯字符";
+"badgeDigits" = "数字";
+"badgeUppercase" = "大写字母";
+"badgeLowercase" = "小写字母";

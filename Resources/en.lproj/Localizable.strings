@@ -16,7 +16,7 @@
 "demos" = "See CropTack in action";
 "capture" = "Pin and select text";
 "captureInfo" = "Press ⌥A, select an area and hit Return. Drag over the words you need and press ⌘C.";
-"editInfo" = "Press ⌘E to edit annotations. Lower the pen opacity to highlight text, or hold Shift to draw a straight stroke.";
+"editInfo" = "Press ⌘E to edit. With the pen selected, scroll to resize it or hold ⌘ and scroll for opacity. Hold Shift for a straight segment and release to keep drawing. Label steps with numbers or letters.";
 "zoom" = "Zoom and adjust opacity";
 "zoomInfo" = "Scroll over a pin to zoom. Hold Control while scrolling to see the window underneath.";
 "table" = "Copy a table";
@@ -137,3 +137,11 @@
 "appearanceInfo" = "Open Settings and choose Appearance to customize the accent color and the menu bar icon dot. Exported images keep their original colors.";
 "shapeTool" = "Shape";
 "squareBrush" = "Square";
+"badgeDisk" = "Filled circle";
+"badgeRing" = "Outlined circle";
+"badgeSquare" = "Filled rounded square";
+"badgeOutline" = "Outlined rounded square";
+"badgePlain" = "Text only";
+"badgeDigits" = "Numbers";
+"badgeUppercase" = "Uppercase letters";
+"badgeLowercase" = "Lowercase letters";

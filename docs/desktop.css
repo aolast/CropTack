@@ -196,7 +196,7 @@ body:has(.expanded) { overflow: hidden }
 #palette input { height: 23px; width: 23px; cursor: pointer; margin-right: 6px; overflow: hidden; border: 0 }
 #palette button[aria-checked=true] { border: 2px solid white }
 #palette button[data-width]:before { content: ""; border-radius: 50%; width: var(--dot); height: var(--dot); background: white }
-#palette button:is([data-mode],[data-shape]) { width: 24px; height: 24px; border: 0 }
+#palette button:is([data-mode],[data-shape],[data-badge],[data-format]) { width: 24px; height: 24px; border: 0 }
 #palette #diameter { width: 52px; border-radius: 7px; text-align: center }
 #alphaControl { display: flex; align-items: center; font-size: 12px }
 #palette #opacity { width: 50px; border-radius: 7px; text-align: center; margin-right: 3px }
@@ -248,3 +248,6 @@ body:has(.expanded) { overflow: hidden }
 
 #brushTip { pointer-events:none; position:absolute; transform:translate(-50%,-50%); box-shadow:0 0 0 1px white,0 0 0 2px black }
 #selection.drawing:has(#brushTip:not([hidden])) { cursor:none }
+#palette [data-badge="Square"], #palette [data-badge="Outline"] { border-radius: 7px }
+#palette input[type=number] { cursor: text; font-variant-numeric: tabular-nums }
+#palette input[type=number]:not(:hover):not(:focus)::-webkit-inner-spin-button { display: none }
