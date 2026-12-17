@@ -13,6 +13,26 @@ struct TextLink: Sendable {
 
     private static let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
 
+    static func editedURL(_ value: String) -> URL? {
+        let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !text.contains(where: { $0.isWhitespace || $0 == "\\" }),
+              text.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+        let url: URL
+        if text.contains("://") {
+            guard let explicit = URL(string: text) else { return nil }
+            url = explicit
+        } else {
+            // Allow bare domains only when the entire input is a single web link.
+            let range = NSRange(text.startIndex..., in: text)
+            guard let match = detector?.firstMatch(in: text, range: range), match.range == range,
+                  let detected = match.url else { return nil }
+            url = detected
+        }
+        guard url.isWebLink, let host = url.host, !host.hasPrefix("."), !host.contains(".."),
+              (url.port ?? 0) <= 65535 else { return nil }
+        return url
+    }
+
     static func detect(in line: TextLine) -> [TextLink] {
         let text = line.text
         guard text.contains(".") || text.contains(":"), let detector else { return [] }

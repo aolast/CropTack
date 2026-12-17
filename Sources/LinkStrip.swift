@@ -1,17 +1,51 @@
 import AppKit
 
-// A passive child of the pin. Only the picture handles clicks, including
-// when a full-screen pin leaves no room outside the image.
-final class LinkStrip: NSPanel {
-    private let destination = NSTextField(labelWithString: "")
-    private let action = NSTextField(labelWithString: "")
-    private let marks = CAShapeLayer()
-    private let focus = CAShapeLayer()
-    private var current: Int?
-    private var ready = false
-    private var anchor = CGRect.null
+private final class OpenLinkButton: NSButton {
+    private var hovering = false { didSet { needsDisplay = true } }
 
-    init(links: [TextLink]) {
+    init() {
+        super.init(frame: .zero)
+        isBordered = false
+        title = ""
+        image = NSImage(systemSymbolName: "arrow.up.right", accessibilityDescription: nil)
+        imagePosition = .imageOnly
+        symbolConfiguration = .init(pointSize: 14, weight: .semibold)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited],
+                                       owner: self, userInfo: nil))
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func mouseEntered(with event: NSEvent) { hovering = true }
+    override func mouseExited(with event: NSEvent) { resetHover() }
+    func resetHover() { hovering = false }
+
+    override func draw(_ dirtyRect: NSRect) {
+        if isEnabled {
+            let background = NSBezierPath(roundedRect: bounds, xRadius: 7, yRadius: 7)
+            AppColor.accent.color.setFill()
+            background.fill()
+            if hovering || isHighlighted {
+                AppColor.accent.foreground.withAlphaComponent(isHighlighted ? 0.26 : 0.13).setFill()
+                background.fill()
+            }
+        }
+        super.draw(dirtyRect)
+    }
+}
+
+// Hover is passive. A click on the recognized link pins the editor so the
+// pointer can cross other links and the gap between the two windows.
+final class LinkStrip: NSPanel, NSTextFieldDelegate {
+    private static let addressFont = NSFont.systemFont(ofSize: 13)
+    private let destination = NSTextField()
+    private let action = OpenLinkButton()
+    private let focus = CAShapeLayer()
+    private var current = CGRect.null
+    private var anchor = CGRect.null
+    private(set) var selected = false
+    override var canBecomeKey: Bool { selected }
+
+    init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         animationBehavior = .none
@@ -21,96 +55,166 @@ final class LinkStrip: NSPanel {
         isOpaque = false
         hasShadow = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        appearance = NSAppearance(named: .darkAqua)
 
         let surface = contentView!
         surface.wantsLayer = true
-        surface.layer?.cornerRadius = 10
-        surface.layer?.backgroundColor = NSColor(white: 0.10, alpha: 0.96).cgColor
-        surface.layer?.borderWidth = 1
-        surface.layer?.borderColor = NSColor.white.withAlphaComponent(0.18).cgColor
-        let icon = NSImageView(frame: CGRect(x: 12, y: 9, width: 16, height: 16))
+        surface.layer?.cornerRadius = 11
+        surface.layer?.backgroundColor = NSColor(white: 0.10, alpha: 0.97).cgColor
+        let icon = NSImageView(frame: CGRect(x: 11, y: 11, width: 16, height: 16))
         icon.image = NSImage(systemSymbolName: "link", accessibilityDescription: nil)
         icon.contentTintColor = .white
         surface.addSubview(icon)
-        destination.font = .systemFont(ofSize: 12)
-        destination.textColor = NSColor(white: 0.88, alpha: 1)
-        destination.usesSingleLineMode = true
-        destination.lineBreakMode = .byTruncatingTail
-        action.font = .systemFont(ofSize: 13, weight: .semibold)
-        action.textColor = .white
-        surface.addSubview(destination)
-        surface.addSubview(action)
 
-        let path = CGMutablePath()
-        for link in links {
-            path.addRoundedRect(in: link.rect.insetBy(dx: -1, dy: -1), cornerWidth: 3, cornerHeight: 3)
-        }
-        marks.path = path
-        marks.fillColor = NSColor.systemBlue.withAlphaComponent(0.16).cgColor
-        focus.fillColor = NSColor.systemBlue.withAlphaComponent(0.16).cgColor
-        focus.strokeColor = NSColor.systemBlue.cgColor
+        destination.isBordered = false
+        destination.drawsBackground = false
+        destination.focusRingType = .none
+        destination.font = Self.addressFont
+        destination.textColor = .white
+        destination.usesSingleLineMode = true
+        destination.delegate = self
+        surface.addSubview(destination)
+
+        action.target = self
+        action.action = #selector(openDestination)
+        surface.addSubview(action)
+        AppColor.accent.observe(self, #selector(refreshAccent))
     }
 
-    func show(on pin: Pin, links: [TextLink], index: Int?, command: Bool, pointer: CGPoint) {
-        let armed = index != nil && command
-        // Movement inside a link or between non-link characters needs no redraw.
-        guard parent == nil || index != current || armed != ready || anchor != pin.frame
-                || frame.contains(CGPoint(x: anchor.minX + pointer.x, y: anchor.minY + pointer.y)) else { return }
-        current = index
-        ready = armed
-        anchor = pin.frame
+    @objc private func refreshAccent() {
+        focus.strokeColor = AppColor.accent.color.cgColor
+        focus.fillColor = AppColor.accent.color.withAlphaComponent(selected ? 0.32 : 0.16).cgColor
+        updateAction()
+        action.needsDisplay = true
+    }
+
+    func show(on pin: Pin, link: TextLink, select: Bool = false) {
+        guard parent == nil || current != link.rect || selected != select || anchor != pin.frame else { return }
+        current = link.rect
+        selected = select
+        ignoresMouseEvents = !select
+        destination.isEditable = select
+        destination.lineBreakMode = select ? .byClipping : .byTruncatingTail
+        destination.cell?.isScrollable = select
+        destination.stringValue = link.url.absoluteString
+        destination.setAccessibilityLabel(L10n.linkAddress)
+        action.setAccessibilityLabel(L10n.openWebsite)
+        refreshAccent()
+        if parent == nil { pin.picture.layer?.addSublayer(focus) }
+        place(on: pin)
         if parent == nil {
-            pin.picture.layer?.addSublayer(marks)
-            pin.picture.layer?.addSublayer(focus)
+            level = pin.level
+            pin.addChildWindow(self, ordered: .above)
         }
+        if select {
+            makeKey()
+            destination.selectText(nil)
+            // A path or query may contain literal double hyphens and quotes.
+            if let editor = destination.currentEditor() as? NSTextView {
+                editor.isAutomaticDashSubstitutionEnabled = false
+                editor.isAutomaticQuoteSubstitutionEnabled = false
+                editor.isAutomaticTextReplacementEnabled = false
+                editor.isAutomaticSpellingCorrectionEnabled = false
+            }
+        }
+    }
+
+    func place(on pin: Pin) {
+        anchor = pin.frame
+        let rect = current.insetBy(dx: -1, dy: -1)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if let index {
-            let link = links[index]
-            destination.stringValue = link.url.absoluteString
-            let rect = link.rect.insetBy(dx: -1, dy: -1)
-            let path = CGMutablePath()
-            if armed {
-                path.addRoundedRect(in: rect, cornerWidth: 3, cornerHeight: 3)
-            } else {
-                path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-                path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-            }
-            focus.path = path
-            focus.lineWidth = abs(pin.picture.convert(CGSize(width: 1.5, height: 1.5), from: nil).width)
-        } else {
-            destination.stringValue = L10n.textLinkCount(links.count.formatted())
-            focus.path = nil
-        }
+        focus.path = CGPath(roundedRect: rect, cornerWidth: 3, cornerHeight: 3, transform: nil)
+        focus.lineWidth = selected ? abs(pin.picture.convert(CGSize(width: 1.5, height: 1.5), from: nil).width) : 0
         CATransaction.commit()
-        action.stringValue = armed ? L10n.textLinkOpen : L10n.textLinkHint
+        layoutBar(on: pin)
+    }
 
+    private func layoutBar(on pin: Pin) {
         let space = (pin.screen?.visibleFrame ?? pin.frame).insetBy(dx: 5, dy: 5)
-        // Leave room for the field editor's insets and keep short previews
-        // steady as the pointer switches between the count and destinations.
-        let shortcut = ceil(action.intrinsicContentSize.width) + 4
-        let preview = min(460, ceil(destination.intrinsicContentSize.width) + 12)
-        let width = min(space.width, max(min(380, anchor.width), 64 + shortcut + preview))
-        let height: CGFloat = 34
+        let textWidth = ceil((addressText as NSString).size(withAttributes: [.font: Self.addressFont]).width)
+        let fieldStart: CGFloat = 33
+        let fieldEndInset: CGFloat = 38
+        let width = min(space.width, 480, max(160, fieldStart + textWidth + 6 + fieldEndInset))
+        let height: CGFloat = 38
         let x = min(space.maxX - width, max(space.minX, anchor.midX - width / 2))
         let below = anchor.minY - height - 8
         let above = anchor.maxY + 8
         let y: CGFloat
         if below >= space.minY { y = below }
         else if above + height <= space.maxY { y = above }
-        else { y = pointer.y < anchor.height / 2 ? space.maxY - height : space.minY }
-        setFrame(CGRect(x: round(x), y: round(y), width: width, height: height), display: false)
-        destination.frame = CGRect(x: 34, y: 9, width: max(0, width - shortcut - 64), height: 16)
-        action.frame = CGRect(x: width - shortcut - 13, y: 8, width: shortcut, height: 18)
-        if parent == nil {
-            level = pin.level
-            pin.addChildWindow(self, ordered: .above)
+        else {
+            let linkY = pin.picture.convert(current, to: nil).midY
+            y = linkY < anchor.height / 2 ? space.maxY - height : space.minY
         }
+        let target = CGRect(x: round(x), y: round(y), width: width, height: height)
+        guard frame != target else { return }
+        setFrame(target, display: false)
+        destination.frame = CGRect(x: fieldStart, y: 10, width: max(0, width - fieldStart - fieldEndInset), height: 18)
+        action.frame = CGRect(x: width - 33, y: 5, width: 28, height: 28)
+    }
+
+    private var addressText: String {
+        destination.currentEditor()?.string ?? destination.stringValue
+    }
+
+    private var address: URL? {
+        TextLink.editedURL(addressText)
+    }
+
+    private func updateAction() {
+        let valid = !selected || address != nil
+        action.isEnabled = selected && valid
+        action.contentTintColor = action.isEnabled ? AppColor.accent.foreground : .white
+        action.toolTip = valid ? L10n.openWebsite : L10n.invalidLink
+        destination.textColor = valid ? .white : .systemRed
+    }
+
+    func controlTextDidChange(_ obj: Notification) {
+        updateAction()
+        if let pin = parent as? Pin { layoutBar(on: pin) }
+    }
+
+    @objc private func openDestination() {
+        guard selected, let pin = parent as? Pin, let url = address else { return }
+        hide()
+        pin.picture.openLink(url)
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        // The menu-bar app has no standard Edit menu to route field shortcuts.
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if let editor = destination.currentEditor() as? NSTextView, flags == .command || flags == [.command, .shift] {
+            switch event.charactersIgnoringModifiers?.lowercased() {
+            case "a": editor.selectAll(nil)
+            case "c": editor.copy(nil)
+            case "x": editor.cut(nil)
+            case "v": editor.pasteAsPlainText(nil)
+            case "z": if flags.contains(.shift) { editor.undoManager?.redo() } else { editor.undoManager?.undo() }
+            default: return super.performKeyEquivalent(with: event)
+            }
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        let owner = parent
+        hide()
+        owner?.makeKey()
+    }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+        guard command == #selector(cancelOperation(_:)), !textView.hasMarkedText() else { return false }
+        cancelOperation(nil)
+        return true
     }
 
     func hide() {
         guard let parent else { return }
-        marks.removeFromSuperlayer()
+        action.resetHover()
+        if selected { destination.abortEditing() }
+        selected = false
         focus.removeFromSuperlayer()
         parent.removeChildWindow(self)
         orderOut(nil)

@@ -7,7 +7,7 @@ final class PinView: NSView {
         // Keep the original mouseDown only while the button is held.
         case pending(CGPoint, CGPoint, NSEvent?)
         case select(TextLayout.Position)
-        case link(TextLayout.Position, TextLink, CGPoint)
+        case link(TextLayout.Position, TextLink, CGPoint, direct: Bool)
         case export(String?)
     }
     private var selectedRects = [CGRect]()
@@ -17,7 +17,7 @@ final class PinView: NSView {
     private var linkStrip: LinkStrip?
     private(set) var layoutText: TextLayout? {
         didSet {
-            linkStrip?.hide()
+            hideLinks()
             linkStrip = nil
             if hasLinks != (linkTracking != nil) {
                 if let linkTracking { removeTrackingArea(linkTracking) }
@@ -120,33 +120,46 @@ final class PinView: NSView {
             let area = line.hitArea.intersection(interior)
             if !area.isEmpty { addCursorRect(area, cursor: .iBeam) }
         }
-        guard opensLinks(NSEvent.modifierFlags) else { return }
         for link in layoutText?.links ?? [] {
             let area = link.rect.intersection(interior)
             if !area.isEmpty { addCursorRect(area, cursor: .pointingHand) }
         }
     }
 
-    private func opensLinks(_ flags: NSEvent.ModifierFlags) -> Bool {
-        flags.intersection([.command, .control, .option, .shift]) == .command
-    }
-
-    private func link(at point: CGPoint) -> TextLink? {
-        layoutText?.links.first { $0.rect.contains(point) }
+    func link(at point: CGPoint) -> TextLink? {
+        guard textInterior.contains(point) else { return nil }
+        return layoutText?.links.first { $0.rect.contains(point) }
     }
 
     override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
-    override func mouseExited(with event: NSEvent) { hideLinks() }
+    override func mouseExited(with event: NSEvent) {
+        if linkStrip?.selected != true { hideLinks() }
+    }
     override func mouseMoved(with event: NSEvent) {
         updateLinks(at: event.locationInWindow, flags: event.modifierFlags)
     }
 
     func hideLinks() { linkStrip?.hide() }
 
+    func cancelLinkSelection() -> Bool {
+        guard linkStrip?.selected == true else { return false }
+        hideLinks()
+        return true
+    }
+
+    private func showLink(_ link: TextLink, on pin: Pin, select: Bool = false) {
+        if linkStrip == nil { linkStrip = LinkStrip() }
+        linkStrip?.show(on: pin, link: link, select: select)
+    }
+
     // OCR may finish under a stationary pointer. Avoid showing a strip for
     // a pin covered by another window at that location.
     func refreshLinks() {
         guard hasLinks, let window, window.isVisible else { return }
+        if let strip = linkStrip, strip.selected, let pin = window as? Pin {
+            strip.place(on: pin)
+            return
+        }
         let mouse = NSEvent.mouseLocation
         guard window.frame.contains(mouse),
               NSWindow.windowNumber(at: mouse, belowWindowWithWindowNumber: 0) == window.windowNumber
@@ -155,15 +168,12 @@ final class PinView: NSView {
     }
 
     private func updateLinks(at location: CGPoint, flags: NSEvent.ModifierFlags) {
+        guard linkStrip?.selected != true else { return }
         guard gesture == nil, let pin = window as? Pin, pin.isVisible, !pin.ignoresMouseEvents,
-              pin.lens?.active != true, let links = layoutText?.links, !links.isEmpty,
-              !flags.contains(.option), !flags.contains(.shift)
+              pin.lens?.active != true, !flags.contains(.option), !flags.contains(.shift),
+              let link = link(at: convert(location, from: nil))
         else { hideLinks(); return }
-        let point = convert(location, from: nil)
-        guard visibleRect.contains(point) else { hideLinks(); return }
-        let index = textInterior.contains(point) ? links.firstIndex { $0.rect.contains(point) } : nil
-        if linkStrip == nil { linkStrip = LinkStrip(links: links) }
-        linkStrip?.show(on: pin, links: links, index: index, command: opensLinks(flags), pointer: location)
+        showLink(link, on: pin)
     }
 
     func resetReading() {
@@ -196,7 +206,12 @@ final class PinView: NSView {
         pin.performDrag(with: down)
     }
 
+    private func isCommandClick(_ event: NSEvent) -> Bool {
+        event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command
+    }
+
     override func mouseDown(with event: NSEvent) {
+        _ = cancelLinkSelection()
         onNewGesture?()
         if window?.isKeyWindow != true { window?.makeKeyAndOrderFront(nil) }
         if window?.firstResponder !== self { window?.makeFirstResponder(self) }
@@ -212,16 +227,16 @@ final class PinView: NSView {
             return
         }
         let anchor = layoutText?.position(at: point)
-        if let anchor, opensLinks(event.modifierFlags), let link = link(at: point) {
-            gesture = .link(anchor, link, event.locationInWindow)
-            return
-        }
-        if anchor != nil, selectedRects.contains(where: { $0.contains(point) }) {
+        let link = link(at: point)
+        let direct = link != nil && isCommandClick(event)
+        if !direct, anchor != nil, selectedRects.contains(where: { $0.contains(point) }) {
             gesture = .export(selectedText)
             return
         }
-        if !selectedRects.isEmpty { show("", []) }
-        if let anchor {
+        if !direct && !selectedRects.isEmpty { show("", []) }
+        if let anchor, let link {
+            gesture = .link(anchor, link, event.locationInWindow, direct: direct)
+        } else if let anchor {
             gesture = .select(anchor)
         } else if recognizing {
             gesture = .pending(point, point, event)
@@ -235,7 +250,7 @@ final class PinView: NSView {
         switch gesture {
         case let .pending(start, _, down):
             gesture = .pending(start, convert(event.locationInWindow, from: nil), down)
-        case let .link(anchor, _, _), let .select(anchor):
+        case let .link(anchor, _, _, _), let .select(anchor):
             // Dragging back over the original link must not reactivate it.
             gesture = .select(anchor)
             autoscroll(with: event)
@@ -248,28 +263,31 @@ final class PinView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        defer {
-            if hasLinks { updateLinks(at: event.locationInWindow, flags: event.modifierFlags) }
-        }
         if case let .pending(start, _, _) = gesture {
             gesture = .pending(start, convert(event.locationInWindow, from: nil), nil)
             return
         }
         if case .export = gesture { show("", []) }
-        if case let .link(anchor, link, start) = gesture {
+        if case let .link(anchor, link, start, direct) = gesture {
             let end = event.locationInWindow
             let point = convert(end, from: nil)
             gesture = nil
-            if opensLinks(event.modifierFlags), hypot(end.x - start.x, end.y - start.y) < 3,
+            if let pin = window as? Pin, hypot(end.x - start.x, end.y - start.y) < 3,
                textInterior.contains(point), link.rect.contains(point) {
-                openLink(link.url)
+                if direct && isCommandClick(event) {
+                    hideLinks()
+                    openLink(link.url)
+                } else if !direct {
+                    showLink(link, on: pin, select: true)
+                }
+                return
             } else {
                 extend(from: anchor, to: point)
             }
-            return
         }
         if case .select = gesture { mouseDragged(with: event) }
         gesture = nil
+        if hasLinks { updateLinks(at: event.locationInWindow, flags: event.modifierFlags) }
     }
 
     private func extend(from anchor: TextLayout.Position, to point: CGPoint) {

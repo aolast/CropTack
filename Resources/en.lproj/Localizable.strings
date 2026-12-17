@@ -23,9 +23,8 @@
 "fallback" = "Switched to Apple Vision";
 "noText" = "%@ · No text found";
 "selectText" = "%@ · Drag to select text, then press ⌘C";
-"textLinkCount" = "Links (%@)";
-"textLinkHint" = "⌘-click to open link";
-"textLinkOpen" = "Click to open link";
+"linkAddress" = "Web address";
+"invalidLink" = "Enter a valid HTTP or HTTPS web address.";
 "readFailed" = "Text recognition failed";
 "copySelection" = "Copy Selected Text";
 "copyAll" = "Copy All Text";

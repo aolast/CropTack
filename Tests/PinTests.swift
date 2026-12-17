@@ -29,6 +29,20 @@ func testPinUX() {
     check(a.level == .normal,"unpin")
     a.toggleLevel()
     check(a.level == .floating,"repin")
+    b.picture.finishReading(TextLayout(lines: [cell("See a.com b.org", 10, 40)]))
+    check(b.picture.link(at: CGPoint(x: 20, y: 48)) == nil, "no link preview over ordinary text")
+    check(b.picture.link(at: CGPoint(x: 60, y: 48))?.url.host == "a.com", "preview the first link")
+    check(b.picture.link(at: CGPoint(x: 105, y: 48)) == nil, "no link preview between URLs")
+    check(b.picture.link(at: CGPoint(x: 120, y: 48))?.url.host == "b.org", "preview the second link")
+    check(b.picture.link(at: CGPoint(x: 120, y: 80)) == nil, "no link preview in blank space")
+    check(TextLink.editedURL("  example.org/path  ")?.host == "example.org", "allow complete bare domains")
+    check(TextLink.editedURL("https://example.com/a?x=1#b")?.fragment == "b", "keep edited query and fragment")
+    for invalid in ["", "https://", "https://.", "https://example.org:99999", "a.com b.org",
+                    "look at example.org", "file:///tmp/a", "ftp://example.org",
+                    "https://user@example.com", "javascript:alert(1)", "mailto:user@example.com"] {
+        check(TextLink.editedURL(invalid) == nil, "reject invalid or non-web edits")
+    }
+    b.picture.resetReading()
     guard !quietTests else { return }
     a.orderFrontRegardless(); b.orderFrontRegardless()
     let solo = SoloPins()
@@ -299,26 +313,91 @@ func testPinDragZones() {
             context: nil, eventNumber: 1, clickCount: 0, pressure: 0)!)
     }
     func strip() -> LinkStrip? { pin.childWindows?.compactMap { $0 as? LinkStrip }.first }
-    func labels() -> [String] {
-        strip()?.contentView?.subviews.compactMap { ($0 as? NSTextField)?.stringValue } ?? []
+    func marks() -> [CGRect] {
+        pin.picture.layer?.sublayers?.compactMap { ($0 as? CAShapeLayer)?.path?.boundingBoxOfPath }
+            .filter { !$0.isEmpty } ?? []
     }
     check(pin.picture.trackingAreas.contains { $0.options.contains(.activeAlways) }, "track links in inactive pins")
     hover(50, 20)
-    guard let bar = strip() else { check(false, "show link strip on entry"); return }
-    check(labels() == [L10n.textLinkCount("1"), L10n.textLinkHint] && bar.ignoresMouseEvents
-          && bar.isVisible && !bar.frame.intersects(pin.frame), "passive link count and shortcut outside pin")
+    check(strip() == nil && marks().isEmpty, "no link highlight or strip on pin entry")
     hover(50, 48)
-    check(strip() === bar && labels() == [address, L10n.textLinkHint], "immediate destination preview")
+    guard let bar = strip(), let views = bar.contentView?.subviews,
+          let field = views.compactMap({ $0 as? NSTextField }).first,
+          let arrow = views.compactMap({ $0 as? NSButton }).first
+    else { check(false, "show destination and arrow over the URL"); return }
+    check(field.stringValue == address && !field.isEditable && bar.ignoresMouseEvents && !arrow.isEnabled
+          && bar.isVisible && !bar.frame.intersects(pin.frame), "passive preview outside pin")
+    let previewWidth = bar.frame.width
+    check(previewWidth < 240 && field.frame.width >= field.intrinsicContentSize.width
+          && bar.contentView?.layer?.borderWidth == 0, "compact, borderless URL preview")
+    hover(195, 48)
+    check(strip() == nil && !bar.isVisible && marks().isEmpty, "leaving the URL hides the strip and highlight")
     hover(50, 48, flags: .command)
-    check(labels() == [address, L10n.textLinkOpen], "armed link hint")
+    check(!bar.selected && !arrow.isEnabled && views.compactMap { $0 as? NSTextField }.count == 1,
+          "Command keeps the preview free of shortcut labels")
     pin.picture.mouseExited(with: NSEvent())
     check(strip() == nil && !bar.isVisible, "pointer exit hides link strip")
     hover(50, 48)
     mouse(.leftMouseDown, 50, 48)
     mouse(.leftMouseUp, 50, 48)
+    hover(195, 48)
+    pin.picture.mouseExited(with: NSEvent())
+    check(bar.selected && !bar.ignoresMouseEvents && field.isEditable && arrow.isEnabled && opened.isEmpty,
+          "click selects a persistent editor across the gap")
+    check(bar.frame.width == previewWidth && arrow.contentTintColor == AppColor.accent.foreground && !arrow.isBordered,
+          "arrow contrast follows the accent without resizing the strip")
+    func arrowBackground() -> NSColor {
+        let bitmap = arrow.bitmapImageRepForCachingDisplay(in: arrow.bounds)!
+        arrow.cacheDisplay(in: arrow.bounds, to: bitmap)
+        // Sample the padding to the left of the glyph.
+        return bitmap.colorAt(x: bitmap.pixelsWide / 8, y: bitmap.pixelsHigh / 2)!
+    }
+    let idle = arrowBackground()
+    arrow.mouseEntered(with: NSEvent())
+    let hovered = arrowBackground()
+    arrow.highlight(true)
+    check(idle.alphaComponent == 1 && hovered != idle && arrowBackground() != hovered, "accent button responds to hover and press")
+    arrow.highlight(false)
+    arrow.mouseExited(with: NSEvent())
+    check(arrowBackground() == idle && opened.isEmpty, "leaving restores the accent without opening")
+    guard let editor = field.currentEditor() as? NSTextView else { check(false, "URL input has focus"); return }
+    editor.selectAll(nil)
+    editor.insertText("file:///tmp/not-a-website", replacementRange: editor.selectedRange())
+    check(!arrow.isEnabled && arrow.toolTip == L10n.invalidLink, "disable arrow for non-web URLs")
+    arrow.mouseEntered(with: NSEvent())
+    check(arrowBackground().alphaComponent == 0, "invalid URL has no accent or hover affordance")
+    arrow.mouseExited(with: NSEvent())
+    arrow.performClick(nil)
+    check(opened.isEmpty && bar.selected, "invalid URL stays editable")
+    editor.selectAll(nil)
+    editor.insertText("https://a.co", replacementRange: editor.selectedRange())
+    check(bar.frame.width < previewWidth && field.currentEditor() === editor, "short edits shrink without losing focus")
+    let corrected = "https://example.org/fixed--path?q=" + String(repeating: "a", count: 100)
+    editor.selectAll(nil)
+    editor.insertText(corrected, replacementRange: editor.selectedRange())
+    check(bar.frame.width == 480 && field.currentEditor() === editor && editor.string == corrected,
+          "cap the bar without truncating an edited address")
+    pin.picture.refreshLinks()
+    check(arrow.isEnabled && arrow.toolTip == L10n.openWebsite, "enable arrow after correction")
+    arrow.performClick(nil)
+    check(opened == [corrected] && strip() == nil && pin.picture.layoutText?.all == address, "open edit once, preserve OCR")
+    opened.removeAll()
+    hover(50, 48, flags: .command)
+    mouse(.leftMouseDown, 50, 48, flags: .command)
+    check(opened.isEmpty && !bar.selected, "Command-click waits for release")
+    mouse(.leftMouseUp, 50, 48, flags: .command)
+    check(opened == [address] && strip() == nil, "Command-click opens the OCR URL once without editing")
+    opened.removeAll()
     mouse(.leftMouseDown, 50, 48, flags: .command)
     mouse(.leftMouseUp, 50, 48)
-    check(opened.isEmpty, "plain clicks and releasing Command early do not navigate")
+    check(opened.isEmpty && !bar.selected, "releasing Command early cancels direct navigation")
+    mouse(.leftMouseDown, 50, 48)
+    mouse(.leftMouseUp, 50, 48, flags: .command)
+    check(opened.isEmpty && bar.selected && field.stringValue == address, "late Command cannot turn editing into navigation")
+    bar.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+        windowNumber: bar.windowNumber, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
+        isARepeat: false, keyCode: 53)!)
+    check(strip() == nil && pin.isVisible && opened.isEmpty, "Escape closes the editor only")
     move(2, 48)
     mouse(.leftMouseDown, 50, 48, flags: .option)
     mouse(.leftMouseUp, 50, 48, flags: .option)
@@ -336,15 +415,17 @@ func testPinDragZones() {
     check(opened.isEmpty, "returning to drag origin does not open a link")
     pin.setZoom(2)
     hover(370, 96)
-    check(labels() == [address, L10n.textLinkHint], "hover follows zoom")
-    mouse(.leftMouseDown, 370, 96, flags: .command)
-    check(opened.isEmpty, "wait for release")
-    mouse(.leftMouseUp, 370, 96, flags: .command)
-    check(opened == [address] && pin.picture.selectedText.isEmpty, "Command-click zoomed link once")
+    check(strip() === bar && field.stringValue == address, "hover follows zoom")
+    mouse(.leftMouseDown, 370, 96)
+    check(!bar.selected && opened.isEmpty, "wait for release")
+    mouse(.leftMouseUp, 370, 96)
+    check(bar.selected && opened.isEmpty && pin.picture.selectedText.isEmpty, "select zoomed link")
+    arrow.performClick(nil)
+    check(opened == [address], "open unedited URL once")
     pin.picture.selectText()
     mouse(.leftMouseDown, 370, 96, flags: .command)
     mouse(.leftMouseUp, 370, 96, flags: .command)
-    check(opened == [address, address] && pin.picture.selectedText == address, "open a selected link without losing selection")
+    check(opened == [address, address] && pin.picture.selectedText == address, "Command-click preserves selected text at zoom")
     pin.picture.resetReading()
     pin.picture.finishReading(layout)
     check(strip() == nil && !pin.acceptsMouseMovedEvents, "no background tracking without links")
@@ -352,17 +433,39 @@ func testPinDragZones() {
     mouse(.leftMouseUp, 370, 96, flags: .command)
     check(opened == [address, address], "new OCR replaces link targets")
     pin.setZoom(1)
+    pin.picture.finishReading(TextLayout(lines: [fragment(corrected)]))
+    hover(50, 48)
+    check(strip()?.frame.width == 480, "cap long URL previews")
     if let area = pin.screen?.visibleFrame {
         pin.setFrameOrigin(CGPoint(x: area.midX - 120, y: area.minY + 1))
     }
     pin.picture.finishReading(TextLayout(lines: [fragment("a.com b.org")]))
     hover(160, 48)
-    check(labels().first == L10n.textLinkCount("2") && strip()!.frame.minY > pin.frame.maxY,
-          "place count above a bottom-edge pin")
+    check(strip() == nil && marks().isEmpty, "no highlights on entry with multiple links")
     hover(20, 48)
-    check(labels().first?.contains("a.com") == true, "first destination")
+    func shows(_ host: String, at x: CGFloat) -> Bool {
+        let field = strip()?.contentView?.subviews.compactMap { $0 as? NSTextField }.first
+        return field?.stringValue.contains(host) == true && marks().map { $0.midX } == [x]
+    }
+    check(shows("a.com", at: 25) && strip()!.frame.minY > pin.frame.maxY,
+          "highlight only first destination and place above a bottom-edge pin")
+    check(strip()!.frame.width < previewWidth, "fit short domains independently of the pin width")
+    hover(55, 48)
+    check(strip() == nil && marks().isEmpty, "no highlight in the gap between links")
     hover(90, 48)
-    check(labels().first?.contains("b.org") == true, "second destination")
+    check(shows("b.org", at: 85), "highlight only the second destination")
+    mouse(.leftMouseDown, 90, 48)
+    mouse(.leftMouseUp, 90, 48)
+    hover(20, 48)
+    check(shows("b.org", at: 85), "crossing links preserves selection")
+    mouse(.leftMouseDown, 20, 48)
+    mouse(.leftMouseUp, 20, 48)
+    check(shows("a.com", at: 25) && strip()?.selected == true, "click another link to switch")
+    mouse(.leftMouseDown, 55, 48)
+    mouse(.leftMouseUp, 55, 48)
+    check(strip() == nil && marks().isEmpty, "click the gap to dismiss selection")
+    mouse(.leftMouseDown, 20, 48)
+    mouse(.leftMouseUp, 20, 48)
     pin.orderOut(nil)
     check(strip() == nil, "hide link strip with its pin")
     print("OCR link detection, click and drag PASS")

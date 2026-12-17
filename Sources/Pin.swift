@@ -299,6 +299,7 @@ class Pin: KeyPanel {
             }
             if lens?.handle(event) == true { return }
             if event.keyCode == 53 {
+                if picture.cancelLinkSelection() { return }
                 if editing != nil { cancelEditing() } else { close() }
                 return
             }
