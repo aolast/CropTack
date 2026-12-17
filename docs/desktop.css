@@ -244,3 +244,6 @@ body:has(.expanded) { overflow: hidden }
   .system svg:nth-of-type(3) { display: none }
   #tip { width: max-content; max-width: 90%; text-wrap: balance }
 }
+
+#brushTip { pointer-events:none; position:absolute; transform:translate(-50%,-50%); box-shadow:0 0 0 1px white,0 0 0 2px black }
+#selection.drawing:has(#brushTip:not([hidden])) { cursor:none }

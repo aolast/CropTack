@@ -16,7 +16,7 @@
 "demos" = "See CropTack in action";
 "capture" = "Pin and select text";
 "captureInfo" = "Press ⌥A, select an area and hit Return. Drag over the words you need and press ⌘C.";
-"editInfo" = "Press ⌘E to edit annotations. Switch between lines and arrows or draw with the round highlighter.";
+"editInfo" = "Press ⌘E to edit annotations. Choose a round or square highlighter. Hold Shift to draw a straight stroke.";
 "zoom" = "Zoom and adjust opacity";
 "zoomInfo" = "Scroll over a pin to zoom. Hold Control while scrolling to see the window underneath.";
 "table" = "Copy a table";

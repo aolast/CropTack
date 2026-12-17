@@ -83,7 +83,7 @@ function textLayer(lines) {
     }
     if (first < 0) continue;
     const hidden = markup.marks.some(mark => {
-      if (!['redact','mosaic','blur'].includes(mark.effect || mark.tool)) return false;
+      if (!['redact','mosaic','blur'].includes(mark.tool)) return false;
       const r = region(mark);
       return r.x < line.x+line.edges[last+1]-x && r.x+r.w > line.x+line.edges[first]-x &&
         r.y < line.y+line.size/2-y && r.y+r.h > line.y-line.size/2-y;
@@ -353,7 +353,7 @@ stage.addEventListener('pointerdown',event => {
       stage.classList.add('dragging');
       moved = true;
     }
-    if (draw) return draw(local(p));
+    if (draw) return draw(local(p),e);
     if (!pinned) guide(p);
     if (inside && !corner) {
       const x = clamp(prev.x+dx,0,layout.W-prev.w*zoom);

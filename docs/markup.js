@@ -16,7 +16,11 @@ function group(tool) {
   if (effects.includes(tool)) return 'mosaic';
   return tool;
 }
-let shape = 'box', highlightEffect = null, highlightColor = colors[2];
+let effectShape = 'box', highlightShape = 'round', highlightColor = colors[2];
+function brushShape() {
+  if (state.tool==='highlight') return highlightShape;
+  return effects.includes(state.tool) ? effectShape : null;
+}
 let history = [], future = [], editBackup = [], entry;
 export const markup = state;
 
@@ -36,18 +40,30 @@ function renderMark(m) {
   ctx.strokeStyle = ctx.fillStyle = m.color;
   ctx.beginPath();
   if (m.brush) {
-    if (m.brush==='square') {
-      ctx.lineCap = 'square';
-      ctx.lineJoin = 'bevel';
-      ctx.fillStyle = effectPattern(m.effect);
-      for (const p of m.points) ctx.fillRect(p.x-unit/2,p.y-unit/2,unit,unit);
-    }
     if (m.tool==='highlight') ctx.globalAlpha = m.alpha;
-    // Use a single stroke so overlapping parts of one highlight stay translucent.
-    ctx.moveTo(a.x,a.y);
-    for (const p of m.points) ctx.lineTo(p.x,p.y);
-    if (m.effect) ctx.strokeStyle = effectPattern(m.effect);
-    ctx.stroke();
+    else ctx.fillStyle = ctx.strokeStyle = effectPattern(m.tool);
+    // Paint the entire stroke once so overlaps have a uniform opacity.
+    if (m.brush==='square') {
+      const r = unit/2;
+      for (let i=1; i<m.points.length; ++i) {
+        let a = m.points[i-1], b = m.points[i];
+        if (a.x>b.x) [a,b] = [b,a];
+        ctx.moveTo(a.x-r,a.y-r);
+        if (a.y<=b.y) ctx.lineTo(a.x+r,a.y-r);
+        else ctx.lineTo(b.x-r,b.y-r);
+        ctx.lineTo(b.x+r,b.y-r);
+        ctx.lineTo(b.x+r,b.y+r);
+        if (a.y<=b.y) ctx.lineTo(b.x-r,b.y+r);
+        else ctx.lineTo(a.x+r,a.y+r);
+        ctx.lineTo(a.x-r,a.y+r);
+        ctx.closePath();
+      }
+      ctx.fill();
+    } else {
+      ctx.moveTo(a.x,a.y);
+      for (const p of m.points) ctx.lineTo(p.x,p.y);
+      ctx.stroke();
+    }
     return;
   }
   switch (m.tool) {
@@ -169,14 +185,15 @@ export function cancelEdit() {
 
 function paletteState() {
   const tool = state.tool, highlighter = tool==='highlight', effect = effects.includes(tool);
-  const brush = highlighter || (effect && shape!=='box');
+  const shape = brushShape();
+  const brush = shape && shape!=='box';
   for (const button of palette.querySelectorAll('[data-mode]')) {
     const mode = button.dataset.mode;
-    button.hidden = group(mode)!==group(tool) && !(highlighter && effects.includes(mode));
-    button.setAttribute('aria-pressed',String(mode===(highlighter?highlightEffect:tool)));
+    button.hidden = group(mode)!==group(tool);
+    button.setAttribute('aria-pressed',String(mode===tool));
   }
   for (const button of palette.querySelectorAll('[data-shape]')) {
-    button.hidden = !effect;
+    button.hidden = !effect && (!highlighter || button.dataset.shape==='box');
     button.setAttribute('aria-pressed',String(button.dataset.shape===shape));
   }
   $('#diameter').hidden = !brush;
@@ -186,7 +203,7 @@ function paletteState() {
   for (const b of palette.querySelectorAll('[data-color],#custom')) b.hidden = effect;
   const color = highlighter ? highlightColor : state.color;
   for (const b of palette.querySelectorAll('[role=radio]')) {
-    b.setAttribute('aria-checked',String(b.dataset.color===color && !(highlighter && highlightEffect) || Number(b.dataset.width)===state.width));
+    b.setAttribute('aria-checked',String(b.dataset.color===color || Number(b.dataset.width)===state.width));
   }
   $('output').textContent = palette.dataset.px.replace('%@',state.width);
   $('#custom').value = color;
@@ -194,7 +211,6 @@ function paletteState() {
 function change(key,value) {
   if (state.tool==='highlight' && key==='color') {
     highlightColor = value;
-    highlightEffect = null;
   } else state[key] = value;
   if (state.active) {
     remember();
@@ -229,6 +245,7 @@ for (const width of widths) {
 palette.append(document.createElement('output'));
 
 export function selectTool(tool) {
+  $('#brushTip').hidden = true;
   state.tool = tool;
   state.active = null;
   $('#selection').classList.toggle('drawing',Boolean(tool));
@@ -245,23 +262,35 @@ export function setupTools(update) {
   };
   for (const b of palette.querySelectorAll('[data-mode]')) b.onclick = () => {
     const mode = b.dataset.mode;
-    if (state.tool==='highlight') {
-      highlightEffect = mode;
-      paletteState();
-    } else {
-      modes[group(mode)] = mode;
-      $('#'+group(mode)).replaceChildren(b.firstElementChild.cloneNode(true));
-      selectTool(mode);
-    }
+    modes[group(mode)] = mode;
+    $('#'+group(mode)).replaceChildren(b.firstElementChild.cloneNode(true));
+    selectTool(mode);
     update();
   };
   for (const b of palette.querySelectorAll('[data-shape]')) b.onclick = () => {
-    shape = b.dataset.shape;
+    if (state.tool==='highlight') highlightShape = b.dataset.shape;
+    else effectShape = b.dataset.shape;
     paletteState();
     update();
   };
   $('#opacity').oninput = paletteState;
   $('#diameter').onchange = e => e.target.value = clamp(Math.round(Number(e.target.value)),1,256);
+  const box = $('#selection');
+  const outline = document.createElement('div');
+  outline.id = 'brushTip';
+  outline.hidden = true;
+  box.append(outline);
+  box.addEventListener('pointermove', e => {
+    const shape = brushShape();
+    outline.hidden = !shape || shape==='box' || e.pointerType==='touch';
+    if (outline.hidden) return;
+    const size = Math.max(1,Number($('#diameter').value)/scale);
+    const rect = box.getBoundingClientRect();
+    const zoom = rect.width/box.offsetWidth;
+    Object.assign(outline.style,{width:size+'px',height:size+'px',borderRadius:shape==='round'?'50%':'0',
+      left:(e.clientX-rect.left)/zoom+'px',top:(e.clientY-rect.top)/zoom+'px'});
+  });
+  box.onpointerleave = () => outline.hidden = true;
   const page = by => strip.scrollBy({left:by*strip.clientWidth});
   $('#previousTools').onclick = () => page(-1);
   $('#nextTools').onclick = () => page(1);
@@ -314,26 +343,54 @@ export function beginMark(point) {
     if (!target) return;
     remember();
     const origin = target.points;
-    return p => {
-      target.points = origin.map(v=>({x:v.x+p.x-point.x,y:v.y+p.y-point.y}));
+    const duplicate = structuredClone(target);
+    return (p,event) => {
+      let dx = p.x-point.x, dy = p.y-point.y;
+      if (event.shiftKey) {
+        if (Math.abs(dx)>Math.abs(dy)) dy = 0;
+        else dx = 0;
+      }
+      if (event.altKey && state.active===target) {
+        target.points = origin;
+        state.marks.push(duplicate);
+        state.active = duplicate;
+      } else if (!event.altKey && state.active===duplicate) {
+        state.marks.pop();
+        state.active = target;
+      }
+      state.active.points = origin.map(v=>({x:v.x+dx,y:v.y+dy}));
       redraw();
     };
   }
   remember();
   const m = {tool,color,width,points:[point,point]};
-  if (tool==='highlight' || (effects.includes(tool) && shape!=='box')) {
-    m.brush = tool==='highlight' ? 'round' : shape;
+  const shape = brushShape();
+  if (shape && shape!=='box') {
+    m.brush = shape;
     m.width = clamp(Number($('#diameter').value),1,256);
-    m.effect = tool==='highlight' ? highlightEffect : tool;
     m.alpha = Number($('#opacity').value)/100;
     m.color = highlightColor;
   }
   if (tool==='number') m.value = String(1+state.marks.filter(m=>m.tool==='number').length);
   state.marks.push(m);
   redraw();
-  return p => {
-    if (tool==='pen' || m.brush) m.points.push(p);
-    else if (tool!=='number') m.points[1]=p;
+  const samples = [point];
+  return (p,event) => {
+    const freehand = tool==='pen' || m.brush;
+    if (freehand) samples.push(p);
+    let dx = p.x-point.x, dy = p.y-point.y;
+    if (event.shiftKey && (freehand || lines.includes(tool))) {
+      const angle = Math.round(Math.atan2(dy,dx)/(Math.PI/4))*Math.PI/4;
+      const length = dx*Math.cos(angle)+dy*Math.sin(angle);
+      dx = length*Math.cos(angle);
+      dy = length*Math.sin(angle);
+    } else if (event.shiftKey && (group(tool)==='rectangle' || tool==='crop')) {
+      const side = Math.min(Math.abs(dx),Math.abs(dy));
+      dx = Math.sign(dx)*side;
+      dy = Math.sign(dy)*side;
+    }
+    const start = event.altKey && group(tool)==='rectangle' ? {x:point.x-dx,y:point.y-dy} : point;
+    if (tool!=='number') m.points = freehand && !event.shiftKey ? samples : [start,{x:point.x+dx,y:point.y+dy}];
     redraw();
   };
 }
