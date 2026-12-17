@@ -101,7 +101,33 @@ main{padding-block:42px 64px}
 .palette{height:var(--optionRow);padding-bottom:3px;display:flex;align-items:center;justify-content:center;gap:calc(var(--swatchPitch) - var(--swatch))}
 .dot{border-radius:50%;height:var(--swatch);width:var(--swatch);box-shadow:inset 0 0 0 1px #1112}
 .dot.on{outline:1.8px solid currentColor;outline-offset:1px}
-.palette .lineSample{margin-left:8px;display:flex;align-items:center;gap:9px}
+.palette .lineSample{margin-left:8px;display:flex;align-items:center;gap:6px}
+.palette .tip{width:var(--disk);height:var(--disk);border-radius:50%;display:grid;place-items:center}
+.tip[aria-pressed=true]{background:rgb(10 122 255 / var(--selected))}
+.tip:before{content:"";width:12px;height:12px;border:1.5px solid currentColor;border-radius:2px}
+.tip[data-tip=round]:before{border-radius:50%}
+.penValue{display:flex;align-items:center;gap:5px;color:var(--sub)}
+.valueBox{display:flex;align-items:center;height:26px;border-radius:8px;background:var(--bg);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 13%,transparent)}
+.valueBox label{display:flex;align-items:baseline;gap:3px;padding:0 2px 0 5px;cursor:text;line-height:26px;font-size:11px}
+.valueBox input{appearance:textfield;width:26px;min-width:0;padding:0;border:none;background:none;color:var(--text);font:550 12px/1.2 system-ui;font-variant-numeric:tabular-nums;text-align:right}
+.valueBox input[data-value=ordinal]{width:38px;text-align:center}
+.valueBox input::-webkit-inner-spin-button,.valueBox input::-webkit-outer-spin-button{appearance:none;margin:0}
+.valueBox input:focus{outline:none}
+.valueBox:has(input:focus){outline:2px solid var(--blue);outline-offset:1px}
+.valueBox:has([aria-invalid=true]){outline-color:var(--err)}
+.valueBox input[aria-invalid=true]{color:var(--err)}
+/* Reserve both targets even at rest so the value, suffix and adjoining fields stay put. */
+.valueSteps{display:grid;width:18px;box-shadow:inset 1px 0 0 color-mix(in srgb,var(--ink) 10%,transparent)}
+.valueSteps button{width:18px;height:13px;color:var(--sub);border-radius:0 8px 0 0}
+.valueSteps button:last-child{border-radius:0 0 8px 0}
+.valueSteps button:enabled:hover{background:var(--soft);color:var(--ink)}
+.valueSteps button:enabled:active{background:var(--active);color:var(--blue)}
+.valueSteps button:focus-visible{outline-offset:-2px}
+.valueSteps svg{width:8px;height:5px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+.valueSteps button:last-child svg{transform:rotate(180deg)}
+@media(hover:hover) and (pointer:fine){
+ .penValue:not(:hover):not(:has(input:focus,button:focus-visible)) .valueSteps{opacity:0}
+}
 .ruler #fixture>.glass,.ruler .frame .glass,.ruler .bar,.ruler .linkrow{outline:1px dashed #ff663a;outline-offset:1px}
 .ruler .disk{box-shadow:0 0 0 .7px #ff663a}
 .ruler .bar,.ruler .linkrow{position:relative}
@@ -189,16 +215,593 @@ footer .wrap{padding-block:21px}
   .stagecontrols{top:12px;right:12px}.badge{left:12px;top:12px}.section{gap:9px;flex-wrap:wrap}
   footer .line{align-items:flex-start;flex-direction:column;gap:6px}.geometry{min-height:170px}
 }
+.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.choice{border:1px solid var(--line);border-radius:16px;padding:6px}
+.choice h3{font-size:15px;margin:13px 12px 4px}
+.choice p{margin:0 12px 12px;font-size:13px;line-height:1.7}
+.specimen{height:88px;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--stripe);border-radius:11px;font-size:13px}
+.specimen .glass{height:var(--bar);padding:0 5px;gap:calc(var(--pitch) - var(--disk))}
+.specimen .glass:has(.disk){height:var(--link);padding:0 calc((var(--link) - var(--disk))/2);gap:5px;font-size:var(--addressFont)}
+.specimen .glass svg{margin:0 5px}
+.specimen .glass .disk{background:var(--accent);color:white}
+.specimen .action{font-weight:560;padding:4px 12px;border-radius:16px;background:var(--line)}
+.specimen .loss{color:var(--err);background:color-mix(in srgb,var(--err) 10%,transparent)}
+.lab{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(310px,1fr);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.lab .geometry{position:relative;flex-direction:column;gap:19px;border-radius:0;min-height:230px}
+.lab .geometry small{position:absolute;top:14px;left:17px;color:var(--dim)}
+#drawing{height:84px;width:87%;display:grid;place-items:center;overflow:hidden;color:var(--blue);font-weight:560}
+#drawing .selection{border:1.5px solid var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent);height:74px;position:relative}
+#drawing .selection:before,#drawing .selection:after{content:"";width:6px;height:6px;border:1px solid var(--accent);background:var(--bg);border-radius:50%;position:absolute;top:50%;transform:translate(-50%,-50%);left:0}
+#drawing .selection:after{left:100%}
+#drawing .stroke{width:62%;border-radius:18px;background:var(--accent)}
+#readout{font-size:16px;font-weight:560;font-variant-numeric:tabular-nums}
+.labPanel{padding:24px;display:grid;align-content:center;gap:12px}
+.labPanel .line{gap:10px;flex-wrap:wrap}
+.labPanel .switch button{font-size:12px;line-height:18px;padding:4px 10px}
+.labPanel .reset{padding:4px 9px}
+.labPanel p,.labPanel small{font-size:13px;color:var(--dim)}
+.labPanel [aria-invalid=true],#report[data-error]{color:var(--err)}
+.wheelField{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--soft);padding:3px;gap:5px}
+.wheelField:hover,.wheelField:focus-within{border-color:var(--blue)}
+.wheelField button{font-size:18px;height:30px;width:30px;border-radius:9px;background:var(--bg)}
+.wheelField input{border:0;background:transparent;width:56px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.wheelField span{min-width:20px;color:var(--dim);font-size:13px}
+.labPanel .history{display:flex;gap:8px;flex-wrap:wrap}
+.history svg.ico{width:15px}
+@media(min-width:961px) and (max-width:1090px){.nav{gap:18px}header .wrap{gap:32px}}
+@media(max-width:760px){
+ .choices,.lab{grid-template-columns:1fr}
+ .labPanel{padding:18px}.lab .geometry{min-height:200px}
+ .choice{display:grid;grid-template-columns:40% 1fr;align-items:center}
+ .choice .specimen{height:100%;grid-row:1 / 3}
+ .choice h3{margin-top:6px}.choice p{margin-bottom:6px}
+}
+@media(max-width:570px){.choice{display:block}.choice .specimen{height:70px}.choice h3{margin-top:11px}}
+@media(max-width:440px){.nav{gap:4px;font-size:clamp(11px,3.2vw,13px)}}
+/* The proposal has its own controls so the shipped toolbar remains comparable. */
+#paletteDemo .head{margin-bottom:22px}
+#paletteDemo .stage{width:100%;height:auto;aspect-ratio:1000/460;min-height:390px;max-height:460px;background:var(--stripe)}
+#paletteDemo canvas{display:block;width:100%;height:100%;position:absolute;object-fit:cover}
+#paletteDemo .stagecontrols button{min-width:76px}
+#pBlur{position:absolute;inset:0;pointer-events:none}
+#pBlur canvas{filter:blur(var(--blur))}
+@container (max-width:330px){
+ #paletteDemo .barbox .palette{column-gap:5px}
+ #paletteDemo .pMenu{padding:0 2px}
+ #paletteDemo .pColorMenu summary{gap:1px}
+}
+#paletteDemo .badge:before{background:#ffca67}
+#paletteDemo .barbox{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);width:min(550px, 100% - 24px);padding:0 6px 3px}
+#paletteDemo .bar button{width:var(--target);height:var(--target)}
+#paletteDemo .bar .cell{flex-shrink:0}
+#paletteDemo .palette{height:auto;min-height:var(--disk);padding:0 8px;width:max-content;gap:4px 14px;flex-wrap:wrap;max-width:100%}
+#paletteDemo .palette:empty{display:none}
+.pGroup,.pFields,.pColors,.pChoice,.pField,.pMenu{display:flex;align-items:center}
+.pGroup,.pFields{gap:6px;position:relative}
+.pColors{gap:calc(var(--swatchPitch) - var(--swatch));margin:0 4px}
+.pChoice{width:var(--disk);height:var(--disk);border-radius:50%;position:relative}
+.pChoice[aria-pressed=true]{background:rgb(10 122 255 / var(--selected))}
+.pChoice:hover,.pMenu:hover{box-shadow:inset 0 0 0 30px rgb(128 128 128 / .18)}
+.pChoice:active,.pMenu:active{box-shadow:inset 0 0 0 30px rgb(128 128 128 / .28)}
+.pSoft{display:inline-block;width:18px;height:18px;border-radius:50%;background:radial-gradient(closest-side,currentColor 12%,transparent 99%)}
+.pChoice svg.ico,.pField svg.ico,.pLegend svg.ico{width:17px;height:17px}
+.pMenu{position:relative;gap:2px;height:24px;padding:0 6px;border-radius:9px;background:rgb(128 128 128 / .17);font-size:13px;font-weight:600}
+.pMenu svg:last-child{width:11px}
+.pStyle{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;font:650 11px/1 system-ui}
+.pStyle.square{border-radius:4px}
+.pStyle.outline{border:1.6px solid currentColor}
+.pStyle.solid{background:var(--ink);color:var(--bg)}
+.pStyle.plain{font-size:14px}
+.pColorMenu{position:relative}
+.pColorMenu summary{cursor:pointer;list-style:none;gap:5px}
+.pColorMenu summary::-webkit-details-marker{display:none}
+.pColorMenu .pColors{position:absolute;bottom:calc(100% + 41px);left:-10px;background:var(--bg);border-radius:18px;box-shadow:0 2px 14px #0003;margin:0;padding:10px;z-index:1}
+.pColorMenu .dot{display:block}
+.pColorMenu .pColors .pChoice{color:var(--text)}
+.pColorMenu summary .ico{height:12px}
+.pFrames .pChoice{gap:5px;font-size:11px;flex-direction:column;min-width:0}
+.pFrames .pName{white-space:nowrap}
+.pFrames .pThumb{position:relative}
+.pFrames .pChoice[aria-pressed=true]{background:transparent}
+@container (max-width:600px){.pFrames .pChoice .pName{display:none}}
+.pThumb{height:24px;width:42px;display:grid;place-items:center;border-radius:3px;box-shadow:0 0 0 1px #8885}
+.pThumb img{display:block;width:33px;height:16px;object-fit:cover}
+.pThumb[data-look="0"] img{width:100%;height:100%;border-radius:3px}
+.pThumb[data-look="1"] img,.pThumb[data-look="2"] img{height:18px;border-top:4px solid #f8f8fb;border-radius:2px}
+.pThumb[data-look="2"] img{border-color:#222431}
+.pFrames{gap:14px;padding:1px 3px}
+.pFrames button{position:relative}
+.pFrames [aria-pressed=true] .pThumb{outline:2px solid var(--accent);outline-offset:1px}
+.pFrames [aria-pressed=true] .pThumb:after{content:'✓';position:absolute;right:0;bottom:0;background:var(--accent);color:white;border-radius:50%;font:600 10px/13px system-ui;width:13px}
+.pStatus{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+.pStatus button{flex:none}
+.pLegend{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr));gap:20px;margin:16px 0 25px}
+.pLegend h3{display:flex;align-items:center;gap:9px}
+.pLegend p{font-size:13px;margin-top:7px}
+.pLegend .pStyle,.pLegend .pSoft{flex-shrink:0}
+#paletteDemo .info{margin-top:18px}
+@media(max-width:650px){
+ #paletteDemo .barbox{bottom:12px;padding-bottom:8px}
+ #paletteDemo .stage{min-height:415px}
+ #paletteDemo .palette{gap:6px 10px}
+ .pLegend{grid-template-columns:1fr 1fr;gap:16px}
+ .pFrames{gap:6px}
+ .pThumb{width:38px}
+ .pThumb img{width:30px}
+}
+@media(max-width:380px){
+ #paletteDemo .switch button{padding-inline:8px}
+ #paletteDemo .palette{padding-inline:3px}
+ #paletteDemo .stage{min-height:445px}
+ .pFrames{gap:5px}
+}
+#paletteDemo .pColors .pChoice{width:var(--swatch);height:var(--swatch)}
+#paletteDemo .pFrames .pChoice{width:auto;height:auto;border-radius:3px}
+#paletteDemo .pFrames .pChoice:hover{filter:brightness(1.08)}
+#paletteDemo .pColors .pChoice:hover .dot{outline:1px solid currentColor;outline-offset:1px}
+#paletteDemo .pField .pSoft{display:inline-block}
+#language{font-size:13px;height:34px;padding:0 6px;background:var(--bg);border-radius:11px;border:1px solid var(--line);cursor:pointer}
+#language:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+header .wrap{gap:clamp(18px,3vw,46px)}
+.nav{gap:clamp(14px,2vw,28px)}
+.tools a{white-space:nowrap}
+:lang(en) .menu a{font-size:13px;padding-inline:9px;gap:7px}
+:lang(en) .sample,:lang(en) .section,:lang(en) .info{overflow-wrap:anywhere}
+.pFrames{flex-wrap:wrap;justify-content:center}
+:lang(en) .labPanel{min-width:0}
+:lang(en) .panel .pill{white-space:nowrap}
+@media(max-width:1120px){header .brand span,.tools a{display:none}}
+@media(max-width:900px){header .wrap{padding-inline:18px;gap:14px}.nav{gap:13px;font-size:13px}.tools{gap:7px}}
+@media(max-width:760px){
+ header .wrap{gap:0}.nav{gap:8px;overflow-x:auto;scrollbar-width:none}
+ .nav a[aria-current]:after{bottom:0}
+ :lang(en) .states{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:440px){.nav{gap:5px;font-size:clamp(11px,3.2vw,13px)}}
 </style>
 </head>
 <body>
 <header><div class="wrap">
   <div class="brand"><svg width="29" height="29" viewBox="0 0 18 18" aria-hidden="true"><path d="M8 2H5A3 3 0 0 0 2 5V13A3 3 0 0 0 5 16H13A3 3 0 0 0 16 13V10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle fill="#ff673d" cx="14" cy="4" r="3"/></svg>CropTack<span>设计手册</span></div>
-  <nav class="nav" aria-label="章节"><a href="#toolbar">组件预览</a><a href="#foundations">视觉基础</a><a href="#alignment">对齐检查</a><a href="#review">验收清单</a></nav>
-  <div class="tools"><a href="../DESIGN.md">设计导则 <span aria-hidden="true">↗</span></a><button id="theme"></button></div>
+  <nav class="nav" aria-label="章节"><a href="#toolbar">组件预览</a><a href="#interaction">交互规范</a><a href="#foundations">视觉基础</a><a href="#alignment">对齐检查</a><a href="#review">验收清单</a></nav>
+  <div class="tools"><a id="guidelines" href="../DESIGN.md">设计导则 <span aria-hidden="true">↗</span></a><select id="language" aria-label="语言"><option value="zh-Hans" lang="zh-Hans">中文</option><option value="en" lang="en">English</option></select><button id="theme"></button></div>
 </div></header>
 <main class="wrap" id="content"></main>
 <footer><div class="wrap line"><span>CropTack · macOS 设计手册</span><span>网页模拟材质与图标，最终效果以 AppKit 实窗为准。</span></div></footer>
+<script id="messages" type="application/json">
+{
+  "en": {
+    "切换浅色外观": "Switch to light mode",
+    "切换深色外观": "Switch to dark mode",
+    "截图工具栏": "Capture toolbar",
+    "标注、历史与输出操作共用一条水平中线。": "Keep annotation tools, history and output actions on one horizontal axis.",
+    "默认": "Default",
+    "带参数": "Options",
+    "窄屏": "Narrow",
+    "主行高度": "Main row",
+    "圆形高亮": "Highlight",
+    "中心间距": "Center spacing",
+    "图标模板": "Icon template",
+    "点击与高亮": "Hit targets",
+    "普通目标宽 {0} pt，复制和图钉宽 {1} pt。点击范围覆盖高亮外侧，切换状态时圆心不移动。": "Standard targets are {0} pt wide. Copy and Pin use {1} pt. Extend the hit area beyond the highlight and keep its center fixed across states.",
+    "画布操作": "Canvas gestures",
+    "⇧ 单击多选，⌥ 拖动复制。移动时细线标记边缘或中心对齐，带短横的线段表示相等间距。按住 ⌃ 暂停吸附。": "Shift-click to select multiple items. Option-drag to duplicate. Thin guides align edges or centers. End ticks mark equal gaps. Hold Control to suspend snapping.",
+    "工具翻页": "Paging",
+    "两端箭头只移动工具区。分隔线位于空隙中，撤销、重做和输出区保持原位。": "Arrows scroll only the tools. Dividers occupy the gaps. Undo, Redo and output actions stay in place.",
+    "参数区": "Tool options",
+    "标注时追加 {0} pt。色板和图标一起等比适配窄屏，圆形保持正圆。": "Add {0} pt for annotation controls. Scale swatches and symbols together on narrow screens to keep circles round.",
+    "选区提示": "Selection hints",
+    "尺寸跟随选区，操作说明避开工具和已选内容。": "Dimensions follow the selection. Keep instructions clear of tools and selected content.",
+    "尺寸": "Dimensions",
+    "操作提示": "Hint",
+    "尺寸高度": "Label height",
+    "提示高度": "Hint height",
+    "尺寸边距": "Label padding",
+    "提示边距": "Hint padding",
+    "优先级": "Priority",
+    "先保证选区、工具栏与尺寸标签可见。普通提示在空间不足时隐藏。": "Keep the selection, toolbar and dimensions visible. Hide optional hints when space runs out.",
+    "文字": "Text",
+    "尺寸使用等宽数字，提示使用系统中等字重。短提示不抢键盘焦点。": "Use tabular digits for dimensions and medium weight for hints. Hints leave keyboard focus alone.",
+    "尺寸编辑": "Size editor",
+    "保留当前选区，直接调整宽高、单位与锁定状态。": "Adjust dimensions, units and locks while keeping the selection.",
+    "内联": "Inline",
+    "固定尺寸": "Fixed size",
+    "内联高度": "Inline height",
+    "面板圆角": "Panel radius",
+    "数字字号": "Value size",
+    "标题字号": "Title size",
+    "位置": "Position",
+    "选区内联编辑替换尺寸标签。没有选区时，将固定尺寸面板放在遮罩中央。": "Replace the dimension label in place. Without a selection, center the panel in the overlay.",
+    "操作": "Controls",
+    "Tab 在输入框间切换，回车确认，Esc 取消。比例锁和尺寸锁相互独立。": "Tab moves between fields, Return applies and Esc cancels. Aspect ratio and size locks work independently.",
+    "链接预览": "Link preview",
+    "左侧图标、地址与打开按钮始终沿主行居中。": "Center the icon, address and Open button on the main row.",
+    "预览": "Preview",
+    "编辑": "Edit",
+    "长地址": "Long URL",
+    "错误": "Error",
+    "两侧预留": "Side inset",
+    "最大宽度": "Max width",
+    "错误行": "Error row",
+    "可用状态": "Availability",
+    "预览不激活窗口。只有进入编辑且地址有效时才突出打开动作。": "Preview leaves the window inactive. Highlight Open only when editing a valid URL.",
+    "文字布局": "Text layout",
+    "按实际字体测量，行高向上取偶数。输入出错时在主行下方追加说明。": "Measure the actual font and round the line height up to an even number. Show errors below the main row.",
+    "扫码操作条": "Scan bar",
+    "识别结果用独立的黄色主动作指明打开或复制。": "Use a yellow primary action to open or copy the result.",
+    "识别成功": "Detected",
+    "展开详情": "Details",
+    "重试": "Retry",
+    "操作高度": "Button height",
+    "操作字号": "Action size",
+    "详情字号": "Detail size",
+    "层级": "Hierarchy",
+    "网址显示主机名，普通内容提供复制。展开后可以选择详情文字，长内容在内部滚动。": "Show the host for URLs and Copy for plain text. Expanded text is selectable and scrolls internally.",
+    "识别失败": "No result",
+    "保留退出和重试入口，重试沿用当前识别范围。": "Keep Close and Retry available. Retry uses the same scan region.",
+    "滚动截图": "Scrolling capture",
+    "采集期间保留尺寸、状态、采集控制与输出操作。": "Keep dimensions, status, controls and output actions visible during capture.",
+    "收起": "Collapsed",
+    "展开预览": "Show preview",
+    "达到上限": "At limit",
+    "面板宽度": "Panel width",
+    "收起高度": "Collapsed height",
+    "展开上限": "Max height",
+    "控件高度": "Control height",
+    "锚点": "Placement",
+    "优先放在采集区域之外，展开受当前屏幕可用高度限制。": "Stay outside the capture area where possible. Limit expansion to the usable screen.",
+    "主操作": "Primary action",
+    "默认突出贴图。达到采集限制并展开时，突出“分段保存并继续”。收起预览后恢复贴图强调色。": "Highlight Pin by default. At the capture limit, expand to highlight Save Segment and Continue. Collapse to highlight Pin again.",
+    "贴图反馈": "Pin feedback",
+    "连续缩放或调整透明度时，数值原位更新。": "Update zoom and opacity in place during repeated adjustments.",
+    "缩放": "Zoom",
+    "透明度": "Opacity",
+    "反馈高度": "HUD height",
+    "外侧间距": "Outer gap",
+    "停留时间": "Duration",
+    "放置": "Positioning",
+    "优先放在贴图下方，空间不足时翻转到上方。透明度不随原图变化。": "Place the HUD below the pin and flip above as needed. Keep HUD opacity independent of the image.",
+    "连续输入": "Repeated input",
+    "重复操作延长同一个计时器，不堆叠窗口。提示不响应鼠标。": "Extend the same timer. Use one window and let pointer events pass through.",
+    "通知与恢复": "Notifications",
+    "用图标、文字和语义色共同说明操作结果。": "Combine an icon, text and semantic color to explain the outcome.",
+    "成功": "Success",
+    "信息": "Info",
+    "警告": "Warning",
+    "恢复": "Recovery",
+    "通知高度": "Notice height",
+    "恢复高度": "Recovery height",
+    "恢复按钮": "Action height",
+    "显示策略": "Presentation",
+    "同时仅保留一条。长文本按可用宽度换行，图标和按钮沿内容整体居中。": "Show one notice at a time. Wrap long text and vertically center icons and actions against the entire message.",
+    "恢复操作": "Recovery actions",
+    "只有带恢复动作的通知接收点击。悬停或键盘聚焦时暂停倒计时，离开后继续。": "Only actionable notices accept clicks. Pause the timer on hover or keyboard focus, then resume it.",
+    "已复制到剪贴板": "Copied to clipboard",
+    "剪贴板中没有图片": "No image on the clipboard",
+    "无法使用上次的选区": "Previous selection unavailable",
+    "图片导出失败": "Image export failed",
+    "窗口已变化或关闭": "Window changed or closed",
+    "选择": "Select",
+    "形状": "Shape",
+    "线段与箭头": "Lines and arrows",
+    "画笔": "Pen",
+    "编号": "Number",
+    "马赛克": "Mosaic",
+    "裁剪": "Crop",
+    "取色器": "Color picker",
+    "删除": "Delete",
+    "边框": "Border",
+    "示例状态": "Example state",
+    "秒": "s",
+    "960 × 540 像素": "960 × 540 px",
+    "增大{0}": "Increase {0}",
+    "减小{0}": "Decrease {0}",
+    "方头": "Square tip",
+    "圆头": "Round tip",
+    "笔刷大小": "Brush size",
+    "不透明度": "Opacity",
+    "上一页": "Previous page",
+    "下一页": "Next page",
+    "撤销": "Undo",
+    "重做": "Redo",
+    "取消": "Cancel",
+    "保存": "Save",
+    "复制": "Copy",
+    "贴图": "Pin",
+    "红色": "Red",
+    "橙色": "Orange",
+    "黄色": "Yellow",
+    "绿色": "Green",
+    "蓝色": "Blue",
+    "紫色": "Purple",
+    "白色": "White",
+    "黑色": "Black",
+    "方向键移动 1 像素 · 回车确认": "Arrow keys move 1 px · Return confirms",
+    "像素　　点": "Pixels　Points",
+    "☐ 锁定比例": "☐ Lock ratio",
+    "应用尺寸": "Apply size",
+    "请输入有效的链接": "Enter a valid URL",
+    "未识别到二维码": "No QR code found",
+    "768 × 1,280 像素": "768 × 1,280 px",
+    "已达到采集上限": "Capture limit reached",
+    "缓慢滚动，展开可查看预览": "Scroll slowly to capture more",
+    "分段保存并继续…": "Save Segment and Continue…",
+    "收起预览": "Hide preview",
+    "暂停": "Pause",
+    "不透明度 80%": "Opacity 80%",
+    "缩放 125%": "Zoom 125%",
+    "重新选择": "Reselect",
+    "选画笔可切换笔头，在数字上滚动调整像素和不透明度。右侧输出操作仅展示样式。": "Choose Pen to change tips. Scroll over a value to adjust size or opacity. Output actions are for display only.",
+    "示例保持可见，实际停留时间见下方规格。": "These examples stay visible. See the duration below.",
+    "切换上方状态查看布局。示例不执行系统操作。": "Switch states above to compare layouts. Examples do not perform system actions.",
+    "组件": "Components",
+    "截图与标注": "Capture & markup",
+    "识别与采集": "Scan & capture",
+    "状态反馈": "Feedback",
+    "图形参数栏": "Tool options",
+    "设计参数 ↗": "Design tokens ↗",
+    "组件预览": "Components",
+    "辅助线": "Guides",
+    "切换缩放": "Toggle zoom",
+    "试用图形参数栏 →": "Try tool options →",
+    "按钮状态": "Button states",
+    "检查对齐 ↗": "Check alignment ↗",
+    "悬停": "Hover",
+    "按下": "Pressed",
+    "选中": "Selected",
+    "禁用": "Disabled",
+    "使用规范": "Usage",
+    "预览比例 {0}，切换缩放": "Preview scale {0}, toggle zoom",
+    "主要文字": "Primary text",
+    "辅助文字": "Secondary text",
+    "扫码操作": "Scan action",
+    "设置应用名": "App name",
+    "设置分组": "Settings group",
+    "截图选项": "Capture options",
+    "辅助说明": "Help text",
+    "跟随系统设置": "Use system settings",
+    "面板标题": "Panel title",
+    "面板数字": "Panel value",
+    "分组标题": "Group heading",
+    "尺寸输入": "Size input",
+    "详情正文": "Details",
+    "步行周报 · 十二月": "Walking report · December",
+    "扫码动作": "Scan action",
+    "复制内容": "Copy contents",
+    "通知": "Notification",
+    "链接": "Link",
+    "提示和按钮": "Hints and buttons",
+    "回车确认": "Return to confirm",
+    "状态数字": "Status value",
+    "行内错误": "Inline error",
+    "视觉基础": "Foundations",
+    "原生、轻盈、紧凑、圆润、精准。界面让出空间，内容保持清晰。": "Use compact native controls, rounded surfaces and precise spacing to keep content visible.",
+    "语义色": "Semantic colors",
+    "色块仅作示意。原生颜色跟随系统外观和用户设置，语义提示还需配合图标和文字。": "These swatches are illustrative. System colors adapt to appearance and preferences. Pair each status with a symbol and text.",
+    "材质与圆角": "Materials and corners",
+    "单层系统玻璃": "One glass layer",
+    "macOS 26 起使用 NSGlassEffectView，旧系统使用 NSVisualEffectView。文字与控件不再叠加额外玻璃。": "Use NSGlassEffectView on macOS 26 and later and NSVisualEffectView on earlier releases. Keep content above a single material layer.",
+    "圆角跟随组件用途": "Radius follows the component",
+    "单行胶囊使用半行高，扩展内容时保留基础圆角。固定面板半径 {0} pt，设置分组半径 {1} pt。工具高亮直径 {2} pt，圆形色板直径 {3} pt。": "Use half the row height for pills. Preserve that radius when expanding. Panels use {0} pt and settings groups {1} pt. Tool highlights measure {2} pt across and swatches {3} pt.",
+    "间距与尺寸": "Spacing and sizing",
+    "主栏目标间距": "Target gap",
+    "圆形净距": "Circle gap",
+    "色板中心距": "Swatch spacing",
+    "浮窗外侧间距": "Outer gap",
+    "文字层级": "Typography",
+    "示例按原尺寸显示。数字采用等宽字形。英文和中文均由系统字体回退。": "Samples use actual sizes, tabular digits and system font fallback for both languages.",
+    "交互与时间": "States and timing",
+    "状态叠加": "Overlays",
+    "主栏悬停 {0}%，按下 {1}%，选中 {2}%。胶囊次要底色 {3}%，禁用 {4}%。链接区域预览 {5}%，打开按钮悬停 {6}%，按下 {7}%。": "Toolbar hover {0}%, press {1}%, selection {2}%. Secondary pill {3}%, disabled {4}%. Link preview {5}%, Open hover {6}%, press {7}%.",
+    "出现与退出": "Transitions",
+    "截图和反馈窗口即时显示与退出，系统控件沿用原生过渡。减少动态效果时避免额外位移。": "Capture and feedback windows appear and disappear immediately. Keep native transitions and honor Reduce Motion.",
+    "通知时长": "Timeouts",
+    "成功 {0} 秒，信息 {1} 秒，警告 {2} 秒，错误 {3} 秒，带恢复操作 {4} 秒。悬停或聚焦恢复通知时暂停倒计时。": "Success {0} s, info {1} s, warning {2} s, error {3} s, recovery {4} s. Hover or focus pauses a recovery notice.",
+    "指针": "Pointer",
+    "图钉": "Pin",
+    "下载": "Download",
+    "锁定": "Lock",
+    "对齐检查": "Alignment",
+    "放大示意图用于检查几何关系。光学校准以应用最终渲染的像素为准。": "Use the enlarged diagram to check geometry. Verify optical alignment with the pixels rendered by the app.",
+    "三个按钮的高亮、命中范围、模板与圆心示意": "Three buttons showing highlights, hit areas, templates and center lines",
+    "点击范围": "Hit area",
+    "圆形直径": "Diameter",
+    "模板边长": "Template",
+    "最大估算偏移": "Max offset",
+    "检查顺序": "Inspection order",
+    "01　先看布局": "01　Layout",
+    "蓝色虚线是命中范围，内侧虚线是图标模板，橙线穿过圆心。主栏中心距 {0} pt，宽目标 {1} pt，分隔线不占额外位置。": "Blue dashes mark targets, inner dashes mark templates and orange lines cross the centers. Centers are {0} pt apart, wide targets are {1} pt and dividers add no space.",
+    "02　再看笔画": "02　Ink",
+    "按 {0}× 采样，取可见轮廓外接框中心和不透明度加权重心的中点。只移动图标，位移对齐到整个采样像素。": "At {0}×, average the center of the visible bounds with the alpha-weighted centroid. Move only the artwork, in whole sample pixels.",
+    "03　回到原尺寸": "03　Actual size",
+    "检查方向感、细线清晰度、字重和留白。翻页、悬停或切换选中态时，图形与圆盘都应留在原位。": "Check direction, thin strokes, weight and padding. Paging, hovering and selecting should leave each symbol and circle in place.",
+    "← 返回工具栏预览": "← Back to toolbar",
+    "查看像素测试 ↗": "Pixel tests ↗",
+    "局部效果": "Effects",
+    "图片边框": "Image frame",
+    "切换工具，在同一张图上比较样式。": "Switch tools to compare styles on the same image.",
+    "山湖上方的红色缆车": "Red cable car above an alpine lake",
+    "设计提案": "Proposal",
+    "查看原图": "Show original",
+    "示例工具": "Sample tools",
+    "当前工具参数": "Current tool options",
+    "重置示例": "Reset example",
+    "图标与操作": "Icons and actions",
+    "滚轮与输入规范 ↗": "Wheel and input rules ↗",
+    "演示只列出相关工具。画面使用固定样本，切换笔触会重画样本。应用中框选与涂抹互换从下一笔生效。": "This sample shows a subset of tools and redraws the image when you change strokes. In the app, switching between a region and a brush applies to the next stroke.",
+    "← 截图工具栏": "← Capture toolbar",
+    "验收清单 →": "Checklist →",
+    "模糊": "Blur",
+    "框选": "Region",
+    "实心圆": "Solid circle",
+    "空心圆": "Open circle",
+    "实心圆角方形": "Solid rounded square",
+    "空心圆角方形": "Open rounded square",
+    "纯字符": "Text only",
+    "矩形": "Rectangle",
+    "椭圆": "Ellipse",
+    "多边形": "Polygon",
+    "自由形": "Freeform",
+    "无边框": "No frame",
+    "浅色窗口": "Light window",
+    "深色窗口": "Dark window",
+    "雾蓝渐变": "Mist gradient",
+    "白色相纸": "White paper",
+    "色块大小": "Block size",
+    "标记直径": "Badge diameter",
+    "序号": "Sequence",
+    "线宽": "Line width",
+    "标注颜色": "Annotation color",
+    "编号颜色": "Badge color",
+    "模糊半径": "Blur radius",
+    "效果": "Effect",
+    "笔触": "Stroke",
+    "编号外观": "Badge style",
+    "编号格式": "Number format",
+    "绘制方式": "Paint mode",
+    "填充": "Fill",
+    "点缩略图更换整张图片的边框。可用撤销和重做来回比较。": "Choose a thumbnail to frame the entire image. Use Undo and Redo to compare.",
+    "悬停或聚焦数值框，右侧会显示微调箭头。也可滚动或直接输入。回车提交，Esc 放弃。": "Hover over a field or focus it to reveal its arrows. Scroll or type to adjust. Return applies and Esc cancels.",
+    "保留笔迹和范围。调大色块，单个方格会变大。": "Keep the strokes and region. Increase block size for larger squares.",
+    "同一位置切换为柔边圆。半径越大，细节越少。": "Switch to a soft circle in the same spot. A larger radius hides more detail.",
+    "框选与涂抹": "Region and brush",
+    "虚线框选取整块区域。点圆头或方头，试试笔刷大小。": "The dashed box selects an area. Choose a round or square tip to adjust the brush.",
+    "两个像素值": "Two pixel values",
+    "双箭头调涂抹宽度，像素格或柔边圆调效果强度。": "The double arrow controls brush width. The grid or soft circle controls effect strength.",
+    "标记外观": "Badge style",
+    "同一字符对比五款样式。试试白色底，数字会自动换成深色。": "Compare five styles with one character. Choose a white fill to see the number turn dark.",
+    "选择 1、A 或 a。序号 27 对应 AA 或 aa，步进始终为 1。": "Choose 1, A or a. Item 27 displays AA or aa. Each step changes the index by one.",
+    "调整外径，中心保持不动。输入序号 1000，检查四位数的留白。": "Resize around the same center. Enter 1000 to check padding for four digits.",
+    "形状轮廓": "Shape outline",
+    "依次选择矩形、椭圆、多边形或自由形。": "Choose a rectangle, ellipse, polygon or freeform path.",
+    "边框与填充": "Outline and fill",
+    "空心、实心图标跟随当前形状。填充时收起线宽。": "Outlined and filled icons follow the selected shape. Fill hides line width.",
+    "切回边框时沿用上次的线宽。滚动每格 1 px，按住 ⇧ 每格 5 px。": "Switch back to the outline to restore its width. Scroll by 1 px or hold Shift for 5 px.",
+    "窗口样式": "Window style",
+    "比较同一张图的浅色和深色标题栏。": "Compare light and dark title bars on the same image.",
+    "背景与留白": "Background and padding",
+    "比较雾蓝渐变和白色相纸，观察四周留白与圆角。": "Compare corner radii and margins on the mist gradient and white paper.",
+    "整图输出": "Image output",
+    "勾选标识当前样式。选第一项恢复无边框，图片裁切保持不变。": "The check marks the current style. Choose the first option to remove the frame and preserve the crop.",
+    "应用于整张图片": "Applies to the entire image",
+    "正在查看原图": "Viewing original",
+    "返回预览": "Back to preview",
+    "原图": "Original",
+    "回车提交，Esc 放弃。": "Return applies, Esc cancels.",
+    "示例范围为 {0}–{1}，请输入整数。": "Enter an integer from {0} to {1}.",
+    "输入超出示例范围或格式有误，已恢复原值。": "Invalid or out of range. Restored the previous value.",
+    "交互规范": "Interaction",
+    "在点击前看懂结果，在操作中看见变化，出错后能退回上一步。": "Make the outcome clear before a click, show changes as they happen and give people a way back.",
+    "什么时候需要文字？": "When do controls need text?",
+    "工具栏中的撤销和重做": "Undo and Redo in the toolbar",
+    "只用图标": "Icon only",
+    "高频、对象明确、容易撤回。撤销和重做放在固定位置，悬停提示动作和快捷键。": "Use for frequent, familiar actions with a clear target and an easy way back. Keep Undo and Redo in fixed positions. Show names and shortcuts on hover.",
+    "地址旁的箭头打开当前链接": "The arrow opens the adjacent address",
+    "图标配文字": "Icon with text",
+    "图形帮助定位，文字说明对象。链接条保留地址，左侧标识类型，右侧箭头打开该地址。": "Icons help people scan. Text identifies the target. Keep the address visible between the link symbol and the Open arrow.",
+    "确认操作示例，取消或丢弃更改": "Cancel or discard changes",
+    "丢弃更改": "Discard changes",
+    "写出操作结果": "Name the outcome",
+    "涉及损失、范围或相似动作时，写清动词与对象。「丢弃更改」比「确定」更容易预判结果。": "Spell out the action and its scope when choices are similar or data is at risk. “Discard changes” tells people what “OK” would do.",
+    "同一符号，不同场景": "Context matters",
+    "链条放在宽高之间表示约束两者。移到设置面板，写「锁定比例」。↗ 离开地址后，配上「打开链接」。": "A chain between width and height links the two. In Settings, label it “Lock aspect ratio”. Away from an address, pair ↗ with “Open link”.",
+    "窄屏与辅助功能": "Space and access",
+    "先去掉重复装饰，保留单位、风险和恢复动作。图文按钮只有一个焦点，纯图标提供可访问名称和提示，切换项还要读出状态。": "Remove redundant decoration first. Keep units, risks and recovery visible. Give a combined button one focus stop, icons accessible names and hints, and toggles a spoken state.",
+    "标注手势": "Annotation gestures",
+    "画笔与局部效果": "Brush and effects",
+    "拖动画笔或效果笔刷时按 ⇧ 拉直笔迹。先松开 ⇧ 仍保持直线，下一笔可自由绘制。画矩形和椭圆时按 ⌥ 从中心绘制，空格移动正在绘制的框。": "Hold Shift to straighten a brush stroke. Releasing Shift keeps this stroke straight. Draw freely on the next stroke. Option draws rectangles and ellipses from the center. Hold Space to move a shape while drawing.",
+    "多选与移动": "Select and move",
+    "点指针或按住 V 临时切换。⇧ 单击增减选中项，拖框选中完整落在框内的标注。⇧ 拖动锁定方向，方向键微调 1 px，⇧ 加方向键移动 10 px。": "Choose the pointer or hold V temporarily. Shift-click to toggle items or drag around whole marks. Shift-drag constrains movement. Arrows move 1 px, Shift-arrows 10 px.",
+    "对齐与复制": "Align and duplicate",
+    "对齐线仅供预览，按 ⌃ 暂停吸附。指针模式下 ⌥ 拖动复制，Esc 取消拖动，松手后用 ⌘Z 一次撤回。⌘D 继续按相同间距复制。": "Guides appear only in the preview. Control suspends snapping. Option-drag with the pointer to duplicate. Esc cancels, ⌘Z undoes the drop and ⌘D repeats the spacing.",
+    "滚轮调节": "Wheel adjustments",
+    "选区宽度": "Selection width",
+    "标注字号": "Font size",
+    "滚轮调节示例": "Wheel adjustment example",
+    "显示单位": "Display unit",
+    "滚动微调，按住 Shift 加速": "Scroll to adjust. Hold Shift for larger steps.",
+    "减小": "Decrease",
+    "增大": "Increase",
+    "命中与方向": "Target and axis",
+    "悬停在数值、单位或步进按钮上，向上滚增大，向下滚减小。按住 ⇧ 加速。横滑浏览工具，离开目标或进入惯性后停止调值。": "Hover over a value, unit or stepper. Scroll up to increase and down to decrease. Shift accelerates. Swipe sideways to browse tools. Leaving the target or entering momentum stops edits.",
+    "精确输入": "Exact input",
+    "点击数字输入，回车提交，Esc 放弃。输入期间滚轮不覆盖草稿。试着将选区切到 px，输入 243，再切回 pt，应得到 121.5 pt。": "Click to type. Return applies, Esc cancels and scrolling leaves the draft alone. Select px, enter 243, then switch to pt to see 121.5 pt.",
+    "撤销与边界": "Undo and limits",
+    "同一参数连续滚动合并为一步。到达上限继续滚动，不缩放贴图，也不产生多余的撤销记录。网页按滚动事件模拟，精细滚动和惯性以原生实测为准。": "Continuous scrolling on one value creates one undo step. Scrolling at a limit leaves the pin and history unchanged. Test precision and momentum in the native app.",
+    "谁接收操作？": "Which control responds?",
+    "工具栏和贴图": "Toolbar and pins",
+    "滚动工具区只浏览工具。选画笔后，在画布上滚动调大小，按住 ⌘ 或 ⌃ 滚动调画笔不透明度。每格 1 px 或 1 个百分点，⇧ 加速 5 倍。松手后旧笔迹不自动选中，可继续覆盖绘制。其他工具下，贴图画面上普通滚动缩放，⌃ 滚动每格调整贴图透明度 5 个百分点。": "Scroll the tool strip to browse. With Pen active, scroll the canvas to resize the brush or hold Command or Control to change its opacity. Steps are 1 px or one percentage point. Shift multiplies by five. Keep drawing over earlier strokes without selecting them. With other tools, scroll a pin to zoom or Control-scroll to change its opacity by five percentage points.",
+    "编号与效果": "Badges and effects",
+    "编号数字始终逐个调整，其他标记不随之改变。编号直径、马赛克色块和模糊半径每步 2 px，按住 ⇧ 每步 10 px。": "Change one number at a time without renumbering others. Badge diameter, mosaic block size and blur radius change by 2 px, or 10 px with Shift.",
+    "键盘与焦点": "Keyboard focus",
+    "先交给输入法和活动文本框，再交给局部面板和画布。Tab 在尺寸框间移动，Esc 逐层退出。被动预览和提示不抢焦点。": "Input methods and active text fields come first, then panels and the canvas. Tab moves between dimensions. Esc closes one layer at a time. Previews and hints leave focus alone.",
+    "错误与恢复": "Error recovery",
+    "地址有误时，保留输入并在地址下说明问题，修正后再启用打开操作。临时失败提供重试，重要且不可恢复的操作先说明影响。": "Keep invalid addresses editable and explain the issue below the field. Enable Open after correction. Offer Retry for temporary issues and explain irreversible consequences in advance.",
+    "← 工具栏预览": "← Toolbar preview",
+    "交互验收 →": "Review interaction →",
+    "原图像素 · 缩放预览": "Source pixels · Scaled preview",
+    "设计提案 · 2× 屏幕": "Proposal · 2× display",
+    "标注按原图 px 调节，画布缩放不改变步长。示例只演示当前参数。": "Annotations use source pixels. Zooming the canvas leaves step size unchanged. This example adjusts one property at a time.",
+    "选区宽度的滚轮操作是设计提案。现有尺寸编辑器支持输入与单位切换。示例上限为 640 px，实际尺寸受屏幕限制。": "Scrolling to resize the selection is a proposal. The current editor supports typing and unit conversion. This example stops at 640 px. The app uses the screen limit.",
+    "滚动一步 1 {0}，按住 ⇧ 一步 5 {1}。": "Scroll by 1 {0} or hold Shift for 5 {1}.",
+    "已到边界，反向滚动可继续调整。": "Limit reached. Scroll the other way to adjust.",
+    "数值未改变。": "Value unchanged.",
+    "{0}已调至 {1} {2}。": "{0} changed to {1} {2}.",
+    "已重做上次调整。": "Adjustment redone.",
+    "已撤销上次调整。": "Adjustment undone.",
+    "回车提交，Esc 放弃。编辑中滚轮暂停。": "Return applies. Esc cancels. Scrolling pauses during input.",
+    "请在范围内输入整点或半点。": "Enter a whole or half point within the range.",
+    "请在范围内输入整数。": "Enter an integer within the range.",
+    "输入无效，已恢复原值。": "Invalid input. Previous value restored.",
+    "已放弃本次输入。": "Input canceled.",
+    "组件和材质": "Components and materials",
+    "确认复用已有组件。截图区、贴图与弹窗分别检查玻璃层次和遮挡。": "Reuse existing controls. Check glass layers and occlusion in capture windows, pins and panels.",
+    "几何和命中范围": "Geometry and targets",
+    "主栏中心距 {0} pt，选中正圆 {1} pt。复查首尾留白、分隔线、窄屏及翻页后的固定区。": "Check {0} pt center spacing and {1} pt circular highlights. Verify margins, dividers, narrow screens and fixed actions after paging.",
+    "光学对齐": "Optical alignment",
+    "在原尺寸与放大实窗中检查图标重心、笔画清晰度和文字。2× 下估算偏移不超过一个设备像素。": "Check visual centers, strokes and text at original and enlarged sizes. At 2× the estimated offset must stay within one device pixel.",
+    "图标与文字": "Icons and text",
+    "遮住提示，能否说出每个动作的对象和后果？检查纯图标的名称、切换状态、图文按钮的单一焦点和窄屏下的动作文字。": "Can you predict each target and outcome without tooltips? Check accessible names, toggle states, a single focus stop per action and visible labels on narrow screens.",
+    "悬停或用 Tab 聚焦时，箭头在框内出现，数字和单位保持原位。分别调节笔刷和效果。用白色标记、四位数和 AA 检查对比度与留白。切换填充再恢复边框，确认线宽未变。": "Hover or tab into a field. Check that arrows appear inside without shifting the value or unit. Adjust brush size and effect strength separately. Test white badges, four digits and AA. Switch to fill and back to verify stroke width.",
+    "手势与边界": "Gestures and limits",
+    "用鼠标和触控板检查常规、⇧、横滑、移出、反向及惯性。到达边界或编辑数字时，确认贴图和邻项不变。": "Try a mouse and trackpad with Shift, horizontal swipes, exit, reversal and momentum. Reaching a limit or editing a number must leave the pin and nearby values unchanged.",
+    "画布与选中项": "Canvas selection",
+    "在截图和贴图中切换 ⇧、⌥，核对静止指针下的预览。检查多选移动、取消、撤销以及导出图片中没有辅助线。": "Toggle Shift and Option with the pointer stationary on captures and pins. Test multi-selection, movement, cancellation and undo. Verify exports omit guides.",
+    "单位与撤销": "Units and undo",
+    "核对原图 px、逻辑 pt 和百分点。用 2× 下的 243 px 验证单位往返。连续滚动后一次撤销，切换目标分开撤销。": "Check source pixels, logical points and percentage points. Round-trip 243 px at 2×. Undo a continuous scroll in one step. Treat different targets separately.",
+    "交互和键盘": "Interaction and keys",
+    "验证悬停、按下、选中、禁用、错误恢复、焦点返回、Tab 顺序、回车和 Esc。": "Verify hover, press, selection, disabled states, recovery, focus return, Tab order, Return and Esc.",
+    "语言与外观": "Language and appearance",
+    "检查中文、英文、长链接、多行错误、深浅色、自定义主题色与系统辅助功能。": "Check English, Chinese, long URLs, multiline errors, light and dark modes, custom accents and accessibility settings.",
+    "性能和回归": "Performance and tests",
+    "在同一样本下记录首次和连续操作的延迟、CPU 与内存。运行本地化、参数核对、单元与相关窗口测试。": "Measure latency, CPU and memory on the same sample for initial and repeated actions. Run localization, token, unit and relevant window tests.",
+    "文档同步": "Documentation",
+    "更新设计参数、组件用法与验收示例。运行 make design，再用 make check-design 比对手册数据。": "Update tokens, component guidance and review examples. Run make design, then make check-design to verify the embedded values.",
+    "验收清单": "Checklist",
+    "按实际测试结果勾选。本页仅记录当前打开期间的进度。": "Check items after testing. Progress lasts for this visit.",
+    "重置清单": "Reset checklist",
+    "界面交付检查": "Interface review",
+    "验证命令": "Verification commands",
+    "核对手册数据与 Swift 导出值。": "Compare embedded values with the Swift export.",
+    "静默测试，包含本地化、组件几何与符号像素检查。": "Run quiet tests including localization, geometry and symbol pixels.",
+    "验证真实窗口、焦点、采集与贴图交互。": "Test real windows, focus, capture and pin interaction.",
+    "已完成 {0} / {1}": "{0} / {1} complete",
+    "设计手册": "Design Guide",
+    "章节": "Sections",
+    "设计导则": "Guidelines",
+    "CropTack · macOS 设计手册": "CropTack · macOS Design Guide",
+    "网页模拟材质与图标，最终效果以 AppKit 实窗为准。": "Web previews approximate materials and symbols. Verify the final result in AppKit.",
+    "语言": "Language",
+    "笔刷 {0} px": "Brush {0} px",
+    "直径 {0} px": "Diameter {0} px",
+    "序号 {0}": "Index {0}",
+    "显示 {0}": "Display {0}",
+    "边框 {0} px": "Border {0} px",
+    "山湖上方的红色缆车，{0}": "Red cable car above an alpine lake, {0}",
+    "{0} · CropTack 设计手册": "{0} · CropTack Design Guide"
+  }
+}
+</script>
 <script id="tokens" type="application/json">
 {
   "addressFont" : 12.5,
@@ -281,9 +884,38 @@ for(const [key,value] of Object.entries(t)){
   const raw=['hover','pressed','selected','linkHover','linkPressed','linkPreview','secondary','disabled'].includes(key);
   root.style.setProperty('--'+key,key==='scanColor'?'rgb('+value.join(',')+')':raw?value:value+(key.endsWith('Time')?'s':'px'));
 }
+// The handbook is self-contained, including labels for previews and assistive technology.
+const translations=JSON.parse($('#messages').textContent);
+const sourceLocale='zh-Hans';
+const locales=[...$('#language').options].map(option=>option.value);
+let locale=navigator.languages.map(code=>locales.find(item=>item===code||item.split('-')[0]===code.split('-')[0])).find(Boolean)??sourceLocale;
+try{
+ const saved=localStorage.getItem('croptack.guide.lang');
+ if(locales.includes(saved))locale=saved;
+}catch{} // File URLs may not have persistent storage.
+function tr(key,...values){
+ const text=translations[locale]?.[key]??key;
+ return text.replace(/\{(\d+)\}/g,(_,i)=>values[i]);
+}
+function localizeHeader(){
+ root.lang=locale;
+ $('#language').value=locale;
+ $('#language').setAttribute('aria-label',tr('语言'));
+ $('.nav').setAttribute('aria-label',tr('章节'));
+ $('.brand span').textContent=tr('设计手册');
+ const names=[tr('组件预览'),tr('交互规范'),tr('视觉基础'),tr('对齐检查'),tr('验收清单')];
+ document.querySelectorAll('.nav a').forEach((a,i)=>a.textContent=names[i]);
+ const guide=$('#guidelines');
+ guide.firstChild.nodeValue=tr('设计导则')+' ';
+ guide.href=locale===sourceLocale?'../DESIGN.md':'../DESIGN.'+locale+'.md';
+ $('footer span:first-child').textContent=tr('CropTack · macOS 设计手册');
+ $('footer span:last-child').textContent=tr('网页模拟材质与图标，最终效果以 AppKit 实窗为准。');
+}
+localizeHeader();
 const paths={
   moon:'M20 15.3A9 9 0 0 1 8.7 4a8.9 8.9 0 1 0 11.3 11.3Z',
   sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z',
+  palette:'M3 6h4m5 0h9M3 12h10m5 0h3M3 18h5m5 0h8M7 4h5v4H7zM13 10h5v4h-5zM8 16h5v4H8z',
   toolbar:'M5 5h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 10v4m5-4v4m5-4v4',
   hint:'M6 4h12q3 0 3 3v7q0 3-3 3h-6l-5 4v-4H6q-3 0-3-3V7q0-3 3-3ZM7 9h10m-10 4h6',
   size:'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5M4 4l5 5m6 6 5 5m-16 0 5-5m6-6 5-5',
@@ -300,7 +932,6 @@ const paths={
   path:'M3 8h17m-5-5 5 5-5 5M3 18h17M5 18a1.4 1.4 0 1 1-2.8 0 1.4 1.4 0 0 1 2.8 0Zm17 0a1.4 1.4 0 1 1-2.8 0 1.4 1.4 0 0 1 2.8 0Z',
   pen:'M6 21l2-11 4-7 4 7 2 11M8 11h8',
   type:'M3 8V5h12v3M9 5v14m-3 0h6m5-16h5m-5 18h5m-2.5-18v18',
-  marker:'M3 21h18M5 16l3-5 9-9 4 4-9 9-5 3Zm3-5 4 4',
   number:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM10 10l2.5-2v8',
   grid:'M4 4h3v3H4zM10.5 4h3v3h-3zM17 4h3v3h-3zM4 10.5h3v3H4zM10.5 10.5h3v3h-3zM17 10.5h3v3h-3zM4 17h3v3H4zM10.5 17h3v3h-3zM17 17h3v3h-3z',
   crop:'M7 2v15h15M2 7h15v15',
@@ -324,7 +955,7 @@ function theme(dark){
   root.toggleAttribute('data-dark',dark);
   const b=$('#theme');
   b.innerHTML=icon(dark?'sun':'moon');
-  b.title=dark?'切换浅色外观':'切换深色外观';
+  b.title=dark?tr('切换浅色外观'):tr('切换深色外观');
   b.setAttribute('aria-label',b.title);
 }
 theme(matchMedia('(prefers-color-scheme: dark)').matches);
@@ -386,53 +1017,69 @@ function landscape(){
 }
 const scene=landscape();
 
-const components={
- toolbar:['截图工具栏','标注、历史与输出操作共用一条水平中线。','CaptureTools',['默认','带参数','窄屏'],
-   [['主行高度','bar'],['圆形高亮','disk'],['中心间距','pitch'],['图标模板','side']],
-   [['点击与高亮','普通目标宽 '+t.target+' pt，复制和图钉宽 '+t.wideTarget+' pt。点击范围覆盖高亮外侧，切换状态时圆心不移动。'],
-    ['工具翻页','两端箭头只移动工具区。分隔线位于空隙中，撤销、重做和输出区保持原位。'],
-    ['参数区','标注时追加 '+t.optionRow+' pt。色板和图标一起等比适配窄屏，圆形保持正圆。']]],
- hint:['选区提示','尺寸跟随选区，操作说明避开工具和已选内容。','FloatingSurface',['尺寸','操作提示'],
-   [['尺寸高度','dimension'],['提示高度','hint'],['尺寸边距','dimensionPad'],['提示边距','hintPad']],
-   [['优先级','先保证选区、工具栏与尺寸标签可见。普通提示在空间不足时隐藏。'],['文字','尺寸使用等宽数字，提示使用系统中等字重。短提示不抢键盘焦点。']]],
- size:['尺寸编辑','保留当前选区，直接调整宽高、单位与锁定状态。','SizeEditor',['内联','固定尺寸'],
-   [['内联高度','editor'],['面板圆角','radius'],['数字字号','sizeFont'],['标题字号','titleFont']],
-   [['位置','选区内联编辑替换尺寸标签。没有选区时，将固定尺寸面板放在遮罩中央。'],['操作','Tab 在输入框间切换，回车确认，Esc 取消。比例锁和尺寸锁相互独立。']]],
- link:['链接预览','左侧图标、地址与打开按钮始终沿主行居中。','LinkStrip',['预览','编辑','长地址','错误'],
-   [['主行高度','link'],['两侧预留','field'],['最大宽度','linkMax'],['错误行','errorRow']],
-   [['可用状态','预览不激活窗口。只有进入编辑且地址有效时才突出打开动作。'],['文字布局','按实际字体测量，行高向上取偶数。输入出错时在主行下方追加说明。']]],
- scan:['扫码操作条','识别结果用独立的黄色主动作指明打开或复制。','ScanStrip',['识别成功','展开详情','重试'],
-   [['主行高度','scan'],['操作高度','scanButton'],['操作字号','scanFont'],['详情字号','bodyFont']],
-   [['层级','网址显示主机名，普通内容提供复制。展开后可以选择详情文字，长内容在内部滚动。'],['识别失败','保留退出和重试入口，重试沿用当前识别范围。']]],
- scroll:['滚动截图','采集期间保留尺寸、状态、采集控制与输出操作。','Scrolling',['收起','展开预览','达到上限'],
-   [['面板宽度','scrollWidth'],['收起高度','scrollHeight'],['展开上限','scrollMax'],['控件高度','scrollButton']],
-   [['锚点','优先放在采集区域之外，展开受当前屏幕可用高度限制。'],['主操作','默认突出贴图。达到采集限制并展开时，突出“分段保存并继续”。收起预览后恢复贴图强调色。']]],
- hud:['贴图反馈','连续缩放或调整透明度时，数值原位更新。','PinFeedback',['缩放','透明度'],
-   [['反馈高度','hud'],['数字字号','digitsFont'],['外侧间距','anchor'],['停留时间','hudTime']],
-   [['放置','优先放在贴图下方，空间不足时翻转到上方。透明度不随原图变化。'],['连续输入','重复操作延长同一个计时器，不堆叠窗口。提示不响应鼠标。']]],
- notice:['通知与恢复','用图标、文字和语义色共同说明操作结果。','PinFeedback',['成功','信息','警告','错误','恢复'],
-   [['通知高度','notice'],['恢复高度','retry'],['恢复按钮','retryButton'],['停留时间','successTime']],
-   [['显示策略','同时仅保留一条。长文本按可用宽度换行，图标和按钮沿内容整体居中。'],['恢复操作','只有带恢复动作的通知接收点击。悬停或键盘聚焦时暂停倒计时，离开后继续。']]]
-};
-const feedback=[
- ['check','已复制到剪贴板','#228548','successTime'],['info','剪贴板中没有图片','#0879e7','infoTime'],
- ['warning','无法使用上次的选区','#cf7200','warningTime'],['error','图片导出失败','#dc383c','errorTime'],
- ['warning','窗口已变化或关闭','#cf7200','retryTime']
-];
-const tools=[['cursor','选择'],['shape','形状'],['path','线段与箭头'],['pen','画笔'],['type','文字'],['marker','高亮'],['number','编号'],['grid','马赛克'],['crop','裁剪'],['picker','取色器'],['trash','删除'],['window','边框']];
+function componentsForLanguage(){return {
+ toolbar:[tr('截图工具栏'),tr('标注、历史与输出操作共用一条水平中线。'),'CaptureTools',[tr('默认'),tr('带参数'),tr('窄屏')],
+   [[tr('主行高度'),'bar'],[tr('圆形高亮'),'disk'],[tr('中心间距'),'pitch'],[tr('图标模板'),'side']],
+   [[tr('点击与高亮'),tr('普通目标宽 {0} pt，复制和图钉宽 {1} pt。点击范围覆盖高亮外侧，切换状态时圆心不移动。',t.target,t.wideTarget)],
+    [tr('画布操作'),tr('⇧ 单击多选，⌥ 拖动复制。移动时细线标记边缘或中心对齐，带短横的线段表示相等间距。按住 ⌃ 暂停吸附。')],
+    [tr('工具翻页'),tr('两端箭头只移动工具区。分隔线位于空隙中，撤销、重做和输出区保持原位。')],
+    [tr('参数区'),tr('标注时追加 {0} pt。色板和图标一起等比适配窄屏，圆形保持正圆。',t.optionRow)]]],
+ hint:[tr('选区提示'),tr('尺寸跟随选区，操作说明避开工具和已选内容。'),'FloatingSurface',[tr('尺寸'),tr('操作提示')],
+   [[tr('尺寸高度'),'dimension'],[tr('提示高度'),'hint'],[tr('尺寸边距'),'dimensionPad'],[tr('提示边距'),'hintPad']],
+   [[tr('优先级'),tr('先保证选区、工具栏与尺寸标签可见。普通提示在空间不足时隐藏。')],[tr('文字'),tr('尺寸使用等宽数字，提示使用系统中等字重。短提示不抢键盘焦点。')]]],
+ size:[tr('尺寸编辑'),tr('保留当前选区，直接调整宽高、单位与锁定状态。'),'SizeEditor',[tr('内联'),tr('固定尺寸')],
+   [[tr('内联高度'),'editor'],[tr('面板圆角'),'radius'],[tr('数字字号'),'sizeFont'],[tr('标题字号'),'titleFont']],
+   [[tr('位置'),tr('选区内联编辑替换尺寸标签。没有选区时，将固定尺寸面板放在遮罩中央。')],[tr('操作'),tr('Tab 在输入框间切换，回车确认，Esc 取消。比例锁和尺寸锁相互独立。')]]],
+ link:[tr('链接预览'),tr('左侧图标、地址与打开按钮始终沿主行居中。'),'LinkStrip',[tr('预览'),tr('编辑'),tr('长地址'),tr('错误')],
+   [[tr('主行高度'),'link'],[tr('两侧预留'),'field'],[tr('最大宽度'),'linkMax'],[tr('错误行'),'errorRow']],
+   [[tr('可用状态'),tr('预览不激活窗口。只有进入编辑且地址有效时才突出打开动作。')],[tr('文字布局'),tr('按实际字体测量，行高向上取偶数。输入出错时在主行下方追加说明。')]]],
+ scan:[tr('扫码操作条'),tr('识别结果用独立的黄色主动作指明打开或复制。'),'ScanStrip',[tr('识别成功'),tr('展开详情'),tr('重试')],
+   [[tr('主行高度'),'scan'],[tr('操作高度'),'scanButton'],[tr('操作字号'),'scanFont'],[tr('详情字号'),'bodyFont']],
+   [[tr('层级'),tr('网址显示主机名，普通内容提供复制。展开后可以选择详情文字，长内容在内部滚动。')],[tr('识别失败'),tr('保留退出和重试入口，重试沿用当前识别范围。')]]],
+ scroll:[tr('滚动截图'),tr('采集期间保留尺寸、状态、采集控制与输出操作。'),'Scrolling',[tr('收起'),tr('展开预览'),tr('达到上限')],
+   [[tr('面板宽度'),'scrollWidth'],[tr('收起高度'),'scrollHeight'],[tr('展开上限'),'scrollMax'],[tr('控件高度'),'scrollButton']],
+   [[tr('锚点'),tr('优先放在采集区域之外，展开受当前屏幕可用高度限制。')],[tr('主操作'),tr('默认突出贴图。达到采集限制并展开时，突出“分段保存并继续”。收起预览后恢复贴图强调色。')]]],
+ hud:[tr('贴图反馈'),tr('连续缩放或调整透明度时，数值原位更新。'),'PinFeedback',[tr('缩放'),tr('透明度')],
+   [[tr('反馈高度'),'hud'],[tr('数字字号'),'digitsFont'],[tr('外侧间距'),'anchor'],[tr('停留时间'),'hudTime']],
+   [[tr('放置'),tr('优先放在贴图下方，空间不足时翻转到上方。透明度不随原图变化。')],[tr('连续输入'),tr('重复操作延长同一个计时器，不堆叠窗口。提示不响应鼠标。')]]],
+ notice:[tr('通知与恢复'),tr('用图标、文字和语义色共同说明操作结果。'),'PinFeedback',[tr('成功'),tr('信息'),tr('警告'),tr('错误'),tr('恢复')],
+   [[tr('通知高度'),'notice'],[tr('恢复高度'),'retry'],[tr('恢复按钮'),'retryButton'],[tr('停留时间'),'successTime']],
+   [[tr('显示策略'),tr('同时仅保留一条。长文本按可用宽度换行，图标和按钮沿内容整体居中。')],[tr('恢复操作'),tr('只有带恢复动作的通知接收点击。悬停或键盘聚焦时暂停倒计时，离开后继续。')]]]
+}}
+let components=componentsForLanguage();
+function feedbackForLanguage(){return [
+ ['check',tr('已复制到剪贴板'),'#228548','successTime'],['info',tr('剪贴板中没有图片'),'#0879e7','infoTime'],
+ ['warning',tr('无法使用上次的选区'),'#cf7200','warningTime'],['error',tr('图片导出失败'),'#dc383c','errorTime'],
+ ['warning',tr('窗口已变化或关闭'),'#cf7200','retryTime']
+]}
+let feedback=feedbackForLanguage();
+function toolsForLanguage(){return [['cursor',tr('选择')],['shape',tr('形状')],['path',tr('线段与箭头')],['pen',tr('画笔')],['type',tr('文字')],['number',tr('编号')],['grid',tr('马赛克')],['crop',tr('裁剪')],['picker',tr('取色器')],['trash',tr('删除')],['window',tr('边框')]]}
+let tools=toolsForLanguage();
 const index=Object.keys(components);
 let page='',variant=0,zoom=1,ruler=false,first=0,chosen='shape',accent='#ec4844';
 const disk=(name,main=false)=>`<span class="disk ${main?'main':''}">${icon(name,['left','right'].includes(name)?'tiny':'')}</span>`;
 const glyph=(name,cls='')=>`<span class="tool ${cls}">${disk(name,name==='pin'||name==='check')}</span>`;
-const seg=(names,n,kind='variant')=>`<div class="switch" role="group" aria-label="示例状态">${names.map((name,i)=>`<button data-${kind}="${i}" aria-pressed="${i===n}">${name}</button>`).join('')}</div>`;
+const seg=(names,n,kind='variant',label=tr('示例状态'))=>`<div class="switch" role="group" aria-label="${label}">${names.map((name,i)=>`<button data-${kind}="${i}" aria-pressed="${i===n}">${name}</button>`).join('')}</div>`;
 const rows=items=>`<div class="rows">${items.map(([k,v])=>`<div class="row"><b>${k}</b><p>${v}</p></div>`).join('')}</div>`;
-const metrics=items=>`<div class="metrics">${items.map(([n,k])=>`<div class="metric"><span>${n}</span><b>${t[k]??k}<small>${String(k).endsWith('Time')?'秒':'pt'}</small></b></div>`).join('')}</div>`;
+const metrics=items=>`<div class="metrics">${items.map(([n,k])=>`<div class="metric"><span>${n}</span><b>${t[k]??k}<small>${String(k).endsWith('Time')?tr('秒'):'pt'}</small></b></div>`).join('')}</div>`;
 function cropFrame(){
- return `<div class="frame"><span class="glass">960 × 540 像素</span>${[0,50,100].flatMap(x=>[0,50,100].filter(y=>x!==50||y!==50).map(y=>`<i style="left:${x}%;top:${y}%"></i>`)).join('')}</div>`;
+ return `<div class="frame"><span class="glass">${tr('960 × 540 像素')}</span>${[0,50,100].flatMap(x=>[0,50,100].filter(y=>x!==50||y!==50).map(y=>`<i style="left:${x}%;top:${y}%"></i>`)).join('')}</div>`;
 }
 function slots(){
  const available=$('.stage').clientWidth-28-(t.bar-t.pitch);
  return Math.max(1,Math.min(variant===2?3:9,Math.floor(available/t.pitch)-8));
+}
+const pen={tip:'round',size:5,opacity:100};
+function valueBox(input,unit,name,action){
+ const arrow='<svg viewBox="0 0 8 5" aria-hidden="true"><path d="M1 4 4 1 7 4"/></svg>';
+ return `<div class="valueBox"><label>${input}${unit}</label><span class="valueSteps">
+  <button data-${action}="1" aria-label="${tr('增大{0}',name)}">${arrow}</button>
+  <button data-${action}="-1" aria-label="${tr('减小{0}',name)}">${arrow}</button>
+ </span></div>`;
+}
+function penValue(key,label,unit,max){
+ const input=`<input data-param="${key}" type="number" min="1" max="${max}" value="${pen[key]}" aria-label="${label} ${unit}">`;
+ return `<div class="penValue">${valueBox(input,unit,label,'step')}</div>`;
 }
 function toolbar(){
  const n=slots();
@@ -444,52 +1091,54 @@ function toolbar(){
       `<span title="${label}" class="${cls}" style="opacity:${opts.off ? .38 : 1}">${contents}</span>`:
       `<button title="${label}" aria-label="${label}" data-tool="${name}" class="${cls}" ${opts.off?'disabled':''} ${opts.select?`aria-pressed="${chosen===name}"`:''}>${contents}</button>`}</span>`;
  }
+ const tips=['round','square'].map((tip,i)=>`<button class="tip" data-tip="${tip}" aria-label="${i?tr('方头'):tr('圆头')}" aria-pressed="${pen.tip===tip}"></button>`).join('');
+ const sample=chosen==='pen'?tips+penValue('size',tr('笔刷大小'),'px',256)+penValue('opacity',tr('不透明度'),'%',100):`<span style="width:64px;height:4px;border-radius:2px;background:${accent}"></span>4 px`;
  const swatches=['#ec4844','#f99519','#ffc51e','#28bb65','#147dff','#ac50da','#fff','#111'];
- return cropFrame()+`<div class="glass barbox"><div class="bar">${cell('left','上一页',{off:!first})}
+ return cropFrame()+`<div class="glass barbox"><div class="bar">${cell('left',tr('上一页'),{off:!first})}
  ${tools.slice(first,first+n).map(([name,title])=>cell(name,title,{select:true})).join('')}
- ${cell('right','下一页',{off:first+n===tools.length})}
- ${['undo','redo','close','save','copy','pin'].map((key,i)=>cell(key,['撤销','重做','取消','保存','复制','贴图'][i],{static:true,sep:i===0||i===2,off:i<2})).join('')}</div>
- ${variant===1?`<div class="palette">${swatches.map((c,i)=>`<button class="dot ${c===accent?'on':''}" style="background:${c}" data-swatch="${c}" aria-label="${['红','橙','黄','绿','蓝','紫','白','黑'][i]}色" aria-pressed="${c===accent}"></button>`).join('')}<span class="lineSample">${icon('picker')} <span style="width:64px;height:4px;border-radius:2px;background:${accent}"></span>4 px</span></div>`:''}</div>`;
+ ${cell('right',tr('下一页'),{off:first+n===tools.length})}
+ ${['undo','redo','close','save','copy','pin'].map((key,i)=>cell(key,[tr('撤销'),tr('重做'),tr('取消'),tr('保存'),tr('复制'),tr('贴图')][i],{static:true,sep:i===0||i===2,off:i<2})).join('')}</div>
+ ${variant===1||chosen==='pen'?`<div class="palette">${swatches.map((c,i)=>`<button class="dot ${c===accent?'on':''}" style="background:${c}" data-swatch="${c}" aria-label="${[tr('红色'),tr('橙色'),tr('黄色'),tr('绿色'),tr('蓝色'),tr('紫色'),tr('白色'),tr('黑色')][i]}" aria-pressed="${c===accent}"></button>`).join('')}<span class="lineSample">${icon('picker')} ${sample}</span></div>`:''}</div>`;
 }
 function preview(){
  const v=variant;
  switch(page){
  case 'toolbar':return toolbar();
- case 'hint':return v?'<div class="glass hint">方向键移动 1 像素 · 回车确认</div>':cropFrame();
+ case 'hint':return v?`<div class="glass hint">${tr('方向键移动 1 像素 · 回车确认')}</div>`:cropFrame();
  case 'size':return v?`<div class="glass panel" style="width:352px;height:193px;gap:14px;padding:17px">
- <b style="font-size:var(--titleFont);align-self:flex-start">固定尺寸</b><div class="line"><span class="field">像素　　点</span>☐ 锁定比例</div>
+ <b style="font-size:var(--titleFont);align-self:flex-start">${tr('固定尺寸')}</b><div class="line"><span class="field">${tr('像素　　点')}</span>${tr('☐ 锁定比例')}</div>
  <div class="line" style="font-size:var(--panelSizeFont)"><span class="field" style="flex:1">960</span>×<span class="field" style="flex:1">540</span></div>
- <div class="line"><span class="pill">取消</span><span class="main pill">应用尺寸</span></div></div>`:
+ <div class="line"><span class="pill">${tr('取消')}</span><span class="main pill">${tr('应用尺寸')}</span></div></div>`:
  `<div class="glass inline"><span>960</span> × <span>540</span>${glyph('link')}<span>px　 pt</span>${glyph('lock')+glyph('close')+glyph('check')}</div>`;
- case 'link':return `<div class="glass linkbox"><div class="linkrow"><span class="end">${icon('link')}</span><span class="url" style="color:${v===3?'var(--err)':'inherit'}">${v===3?'https://example .com':v===2?'https://example.com/projects/croptack/notes/2026/review?mode=preview&group=alignment':'https://example.com/walk/week-50'}</span><span class="end" style="color:var(--sub)">${disk('arrow',v===1||v===2)}</span></div>${v===3?'<div class="invalid">请输入有效的链接</div>':''}</div>`;
- case 'scan':return `<div class="glass scan">${v===2?`<span style="margin:0 7px">未识别到二维码</span><span class="primary">重试</span>`:`<span class="primary">${icon('arrow')}example.com</span><span>${icon('copy')}</span><span>${icon('more')}</span>`}<span>${icon('close')}</span>${v===1?'<div style="width:100%;text-align:center;padding:9px 22px;font-size:var(--bodyFont);font-weight:400">https://example.com/walk/week-50</div>':''}</div>`;
- case 'scroll':return `<div class="glass panel" style="width:var(--scrollWidth);min-height:var(--scrollHeight)"><h3>滚动截图</h3>${v?'<div style="height:72px;width:88%;background:repeating-linear-gradient(white 0 7px,#bdd8ed 7px 11px);border-radius:5px"></div>':''}<b style="font-size:var(--sizeFont)">768 × 1,280 像素</b>${v===2?'已达到采集上限':'缓慢滚动，展开可查看预览'}
- ${v?'<div class="line"><span class="pill '+(v===2?'main':'')+'">分段保存并继续…</span></div>':''}
- <div class="line"><span class="pill">${v?'收起预览':'展开预览'}</span></div><div class="line"><span class="pill">暂停</span><span class="pill">撤销</span></div>
- <div class="line"><span class="pill ${v===2?'':'main'}">贴图</span><span class="pill">复制</span><span class="pill">保存</span></div></div>`;
- case 'hud':return `<div class="glass hud">${icon(v?'opacity':'hud')}${v?'不透明度 80%':'缩放 125%'}</div>`;
+ case 'link':return `<div class="glass linkbox"><div class="linkrow"><span class="end">${icon('link')}</span><span class="url" style="color:${v===3?'var(--err)':'inherit'}">${v===3?'https://example .com':v===2?'https://example.com/projects/croptack/notes/2026/review?mode=preview&group=alignment':'https://example.com/walk/week-50'}</span><span class="end" style="color:var(--sub)">${disk('arrow',v===1||v===2)}</span></div>${v===3?`<div class="invalid">${tr('请输入有效的链接')}</div>`:''}</div>`;
+ case 'scan':return `<div class="glass scan">${v===2?`<span style="margin:0 7px">${tr('未识别到二维码')}</span><span class="primary">${tr('重试')}</span>`:`<span class="primary">${icon('arrow')}example.com</span><span>${icon('copy')}</span><span>${icon('more')}</span>`}<span>${icon('close')}</span>${v===1?'<div style="width:100%;text-align:center;padding:9px 22px;font-size:var(--bodyFont);font-weight:400">https://example.com/walk/week-50</div>':''}</div>`;
+ case 'scroll':return `<div class="glass panel" style="width:var(--scrollWidth);min-height:var(--scrollHeight)"><h3>${tr('滚动截图')}</h3>${v?'<div style="height:72px;width:88%;background:repeating-linear-gradient(white 0 7px,#bdd8ed 7px 11px);border-radius:5px"></div>':''}<b style="font-size:var(--sizeFont)">${tr('768 × 1,280 像素')}</b>${v===2?tr('已达到采集上限'):tr('缓慢滚动，展开可查看预览')}
+ ${v?'<div class="line"><span class="pill '+(v===2?'main':'')+`">${tr('分段保存并继续…')}</span></div>`:''}
+ <div class="line"><span class="pill">${v?tr('收起预览'):tr('展开预览')}</span></div><div class="line"><span class="pill">${tr('暂停')}</span><span class="pill">${tr('撤销')}</span></div>
+ <div class="line"><span class="pill ${v===2?'':'main'}">${tr('贴图')}</span><span class="pill">${tr('复制')}</span><span class="pill">${tr('保存')}</span></div></div>`;
+ case 'hud':return `<div class="glass hud">${icon(v?'opacity':'hud')}${v?tr('不透明度 80%'):tr('缩放 125%')}</div>`;
  case 'notice':{
   const [symbol,text,color]=feedback[v];
-  return `<div class="glass message ${v===4?'recover':''}"><span style="color:${color}">${icon(symbol)}</span>${text}${v===4?'<span class="main pill">重新选择</span>':''}</div>`;
+  return `<div class="glass message ${v===4?'recover':''}"><span style="color:${color}">${icon(symbol)}</span>${text}${v===4?`<span class="main pill">${tr('重新选择')}</span>`:''}</div>`;
  }
  }
 }
 function instruction(){
- if(page==='toolbar')return '点选工具或翻页查看布局。窄屏会自动减少工具数，右侧输出操作仅展示样式。';
- if(page==='notice'||page==='hud')return '示例保持可见，实际停留时间见下方规格。';
- return '切换上方状态查看布局。示例不执行系统操作。';
+ if(page==='toolbar')return tr('选画笔可切换笔头，在数字上滚动调整像素和不透明度。右侧输出操作仅展示样式。');
+ if(page==='notice'||page==='hud')return tr('示例保持可见，实际停留时间见下方规格。');
+ return tr('切换上方状态查看布局。示例不执行系统操作。');
 }
 function catalog(){
  const [title,intro,source,states,sizes,notes]=components[page];
- $('#content').innerHTML=`<div class="catalog"><aside class="side"><nav class="menu" aria-label="组件">${index.map((key,i)=>
-   (i===0?'<span class="eyebrow">截图与标注</span>':i===3?'<span class="eyebrow">识别与采集</span>':i===6?'<span class="eyebrow">状态反馈</span>':'')+
-   `<a href="#${key}" ${key===page?'aria-current="page"':''}>${icon(key)}${components[key][0]}</a>`).join('')}</nav>
-   <div class="sidefoot"><a href="../Sources/DesignTokens.swift">${icon('code')}设计参数 ↗</a><p>macOS · AppKit</p></div></aside>
+ $('#content').innerHTML=`<div class="catalog"><aside class="side"><nav class="menu" aria-label="${tr('组件')}">${index.map((key,i)=>
+   (i===0?`<span class="eyebrow">${tr('截图与标注')}</span>`:i===3?`<span class="eyebrow">${tr('识别与采集')}</span>`:i===6?`<span class="eyebrow">${tr('状态反馈')}</span>`:'')+
+   `<a href="#${key}" ${key===page?'aria-current="page"':''}>${icon(key)}${components[key][0]}</a>`+(key==='toolbar'?`<a href="#palette">${icon('palette')}${tr('图形参数栏')}</a>`:'')).join('')}</nav>
+   <div class="sidefoot"><a href="../Sources/DesignTokens.swift">${icon('code')}${tr('设计参数 ↗')}</a><p>macOS · AppKit</p></div></aside>
    <section style="min-width:0"><div class="head"><div><h1>${title}</h1><p>${intro}</p></div>${seg(states,variant)}</div>
-   <div class="stage">${scene}<span class="badge">组件预览</span><div class="stagecontrols"><button id="measure" aria-pressed="false">${icon('ruler')}辅助线</button><button class="zoom" id="zoom" title="切换缩放"></button></div><div id="fixture"></div></div>
-   <div class="info">${icon('info')}<span>${instruction()}</span></div><div id="numbers"></div>
-   ${page==='toolbar'?`<div class="section"><h2>按钮状态</h2><a class="subtle" href="#alignment">检查对齐 ↗</a></div><div class="states">${['默认','悬停','按下','选中','主操作','禁用'].map((s,i)=>`<div class="state"><span style="opacity:${i===5 ? .35 : 1}">${glyph(i===4?'pin':'shape',['','demoHover','demoPress','chosen','',''][i])}</span>${s}</div>`).join('')}</div>`:''}
-   <div class="section"><h2>使用规范</h2><a class="subtle" href="../Sources/${source}.swift">${icon('code')}${source}.swift ↗</a></div>
+   <div class="stage">${scene}<span class="badge">${tr('组件预览')}</span><div class="stagecontrols"><button id="measure" aria-pressed="false">${icon('ruler')}${tr('辅助线')}</button><button class="zoom" id="zoom" title="${tr('切换缩放')}"></button></div><div id="fixture"></div></div>
+   <div class="info">${icon('info')}<span>${instruction()}${page==='toolbar'?`　<a href="#palette">${tr('试用图形参数栏 →')}</a>`:''}</span></div><div id="numbers"></div>
+   ${page==='toolbar'?`<div class="section"><h2>${tr('按钮状态')}</h2><a class="subtle" href="#alignment">${tr('检查对齐 ↗')}</a></div><div class="states">${[tr('默认'),tr('悬停'),tr('按下'),tr('选中'),tr('主操作'),tr('禁用')].map((s,i)=>`<div class="state"><span style="opacity:${i===5 ? .35 : 1}">${glyph(i===4?'pin':'shape',['','demoHover','demoPress','chosen','',''][i])}</span>${s}</div>`).join('')}</div>`:''}
+   <div class="section"><h2>${tr('使用规范')}</h2><a class="subtle" href="../Sources/${source}.swift">${icon('code')}${source}.swift ↗</a></div>
    ${rows(notes)}</section></div>`;
  const item=$('.menu a[aria-current]');
  if(item) item.parentElement.scrollLeft=item.offsetLeft-18;
@@ -503,7 +1152,7 @@ function fit(){
  el.style.setProperty('--zoom',factor);
  $('#zoom').textContent=Number(factor.toFixed(2))+'×';
  $('#zoom').disabled=limit<=1.01;
- $('#zoom').setAttribute('aria-label','预览比例 '+$('#zoom').textContent+'，切换缩放');
+ $('#zoom').setAttribute('aria-label',tr('预览比例 {0}，切换缩放',$('#zoom').textContent));
 }
 function update(){
  $('#fixture').innerHTML=preview();
@@ -521,26 +1170,26 @@ function heading(title,lead,extra=''){
 }
 const section=title=>`<div class="section"><h2>${title}</h2></div>`;
 function foundations(){
- const colors=[['主操作','AppColor.accent','var(--accent)'],['主要文字','labelColor','var(--text)'],['辅助文字','secondaryLabelColor','var(--dim)'],['扫码操作','Color.scan','var(--scanColor)'],['成功','systemGreen','#34b65b'],['信息','systemBlue','#1686f5'],['警告','systemOrange','#ff9500'],['错误','systemRed','#ed4740']];
- const fonts=[['设置应用名','appFont','CropTack','Semibold'],['设置分组','settingFont','截图选项','Medium'],['辅助说明','captionFont','跟随系统设置','Regular'],['面板标题','titleFont','固定尺寸','Semibold'],['面板数字','panelSizeFont','1280 × 720','Medium'],['分组标题','headingFont','滚动截图','Semibold'],['尺寸输入','sizeFont','960 × 540','Medium'],['详情正文','bodyFont','步行周报 · 十二月','Regular'],['扫码动作','scanFont','复制内容','Semibold'],['通知','noticeFont','已复制到剪贴板','Medium'],['链接','addressFont','example.com','Regular'],['提示和按钮','hintFont','回车确认','Medium'],['状态数字','digitsFont','125%','Semibold'],['行内错误','errorFont','请输入有效的链接','Medium']];
- return `<div class="page">${heading('视觉基础','原生、轻盈、紧凑、圆润、精准。界面让出空间，内容保持清晰。')}
- ${section('语义色')}<div class="swatches">${colors.map(([title,key,c])=>`<article><div style="background:${c}"></div><h3>${title}</h3><code>${key}</code></article>`).join('')}</div>
- <div class="info">${icon('info')}色块仅作示意。原生颜色跟随系统外观和用户设置，语义提示还需配合图标和文字。</div>
- ${section('材质与圆角')}<div class="split"><article class="sample"><h3>单层系统玻璃</h3><p>macOS 26 起使用 NSGlassEffectView，旧系统使用 NSVisualEffectView。文字与控件不再叠加额外玻璃。</p></article>
- <article class="sample"><h3>圆角跟随组件用途</h3><p>单行胶囊使用半行高，扩展内容时保留基础圆角。固定面板半径 ${t.radius} pt，设置分组半径 ${t.settingsRadius} pt。工具高亮直径 ${t.disk} pt，圆形色板直径 ${t.swatch} pt。</p></article></div>
- ${section('间距与尺寸')}${metrics([['主栏目标间距',t.pitch-t.target],['圆形净距',t.pitch-t.disk],['色板中心距','swatchPitch'],['浮窗外侧间距','anchor']])}
- ${section('文字层级')}<p>示例按原尺寸显示。数字采用等宽字形。英文和中文均由系统字体回退。</p>
+ const colors=[[tr('主操作'),'AppColor.accent','var(--accent)'],[tr('主要文字'),'labelColor','var(--text)'],[tr('辅助文字'),'secondaryLabelColor','var(--dim)'],[tr('扫码操作'),'Color.scan','var(--scanColor)'],[tr('成功'),'systemGreen','#34b65b'],[tr('信息'),'systemBlue','#1686f5'],[tr('警告'),'systemOrange','#ff9500'],[tr('错误'),'systemRed','#ed4740']];
+ const fonts=[[tr('设置应用名'),'appFont','CropTack','Semibold'],[tr('设置分组'),'settingFont',tr('截图选项'),'Medium'],[tr('辅助说明'),'captionFont',tr('跟随系统设置'),'Regular'],[tr('面板标题'),'titleFont',tr('固定尺寸'),'Semibold'],[tr('面板数字'),'panelSizeFont','1280 × 720','Medium'],[tr('分组标题'),'headingFont',tr('滚动截图'),'Semibold'],[tr('尺寸输入'),'sizeFont','960 × 540','Medium'],[tr('详情正文'),'bodyFont',tr('步行周报 · 十二月'),'Regular'],[tr('扫码动作'),'scanFont',tr('复制内容'),'Semibold'],[tr('通知'),'noticeFont',tr('已复制到剪贴板'),'Medium'],[tr('链接'),'addressFont','example.com','Regular'],[tr('提示和按钮'),'hintFont',tr('回车确认'),'Medium'],[tr('状态数字'),'digitsFont','125%','Semibold'],[tr('行内错误'),'errorFont',tr('请输入有效的链接'),'Medium']];
+ return `<div class="page">${heading(tr('视觉基础'),tr('原生、轻盈、紧凑、圆润、精准。界面让出空间，内容保持清晰。'))}
+ ${section(tr('语义色'))}<div class="swatches">${colors.map(([title,key,c])=>`<article><div style="background:${c}"></div><h3>${title}</h3><code>${key}</code></article>`).join('')}</div>
+ <div class="info">${icon('info')}${tr('色块仅作示意。原生颜色跟随系统外观和用户设置，语义提示还需配合图标和文字。')}</div>
+ ${section(tr('材质与圆角'))}<div class="split"><article class="sample"><h3>${tr('单层系统玻璃')}</h3><p>${tr('macOS 26 起使用 NSGlassEffectView，旧系统使用 NSVisualEffectView。文字与控件不再叠加额外玻璃。')}</p></article>
+ <article class="sample"><h3>${tr('圆角跟随组件用途')}</h3><p>${tr('单行胶囊使用半行高，扩展内容时保留基础圆角。固定面板半径 {0} pt，设置分组半径 {1} pt。工具高亮直径 {2} pt，圆形色板直径 {3} pt。',t.radius,t.settingsRadius,t.disk,t.swatch)}</p></article></div>
+ ${section(tr('间距与尺寸'))}${metrics([[tr('主栏目标间距'),t.pitch-t.target],[tr('圆形净距'),t.pitch-t.disk],[tr('色板中心距'),'swatchPitch'],[tr('浮窗外侧间距'),'anchor']])}
+ ${section(tr('文字层级'))}<p>${tr('示例按原尺寸显示。数字采用等宽字形。英文和中文均由系统字体回退。')}</p>
  ${fonts.map(([label,key,text,weight])=>`<div class="type"><span style="font-variant-numeric:tabular-nums;font-size:${t[key]}px;font-weight:${{Regular:400,Medium:500,Semibold:600}[weight]}">${text}</span><span>${label}</span><code>${t[key]} pt · ${weight}</code></div>`).join('')}
- ${section('交互与时间')}${rows([['状态叠加',`主栏悬停 ${t.hover*100}%，按下 ${t.pressed*100}%，选中 ${t.selected*100}%。胶囊次要底色 ${t.secondary*100}%，禁用 ${t.disabled*100}%。链接区域预览 ${t.linkPreview*100}%，打开按钮悬停 ${t.linkHover*100}%，按下 ${t.linkPressed*100}%。`],['出现与退出','截图和反馈窗口即时显示与退出，系统控件沿用原生过渡。减少动态效果时避免额外位移。'],['通知时长',`成功 ${t.successTime} 秒，信息 ${t.infoTime} 秒，警告 ${t.warningTime} 秒，错误 ${t.errorTime} 秒，带恢复操作 ${t.retryTime} 秒。悬停或聚焦恢复通知时暂停倒计时。`]])}</div>`;
+ ${section(tr('交互与时间'))}${rows([[tr('状态叠加'),tr('主栏悬停 {0}%，按下 {1}%，选中 {2}%。胶囊次要底色 {3}%，禁用 {4}%。链接区域预览 {5}%，打开按钮悬停 {6}%，按下 {7}%。',t.hover*100,t.pressed*100,t.selected*100,t.secondary*100,t.disabled*100,t.linkPreview*100,t.linkHover*100,t.linkPressed*100)],[tr('出现与退出'),tr('截图和反馈窗口即时显示与退出，系统控件沿用原生过渡。减少动态效果时避免额外位移。')],[tr('通知时长'),tr('成功 {0} 秒，信息 {1} 秒，警告 {2} 秒，错误 {3} 秒，带恢复操作 {4} 秒。悬停或聚焦恢复通知时暂停倒计时。',t.successTime,t.infoTime,t.warningTime,t.errorTime,t.retryTime)]])}</div>`;
 }
 let alignment=0;
 function alignmentView(){
  const [s,d,p]=[t.side,t.disk,t.pitch],k=6,mid=424,r=d*k/2;
- const names=[['cursor','指针'],['pin','图钉'],['save','下载'],['lock','锁定']];
+ const names=[['cursor',tr('指针')],['pin',tr('图钉')],['save',tr('下载')],['lock',tr('锁定')]];
  const axis='#e16840';
  const dimension=(x1,x2,y,text)=>`<path d="M${x1} ${y}H${x2}m0 -5v10M${x1} ${y-5}v10" stroke="currentColor" stroke-width="1"/><text x="${(x1+x2)/2}" y="${y-9}" fill="currentColor" text-anchor="middle" font-size="13">${text} pt</text>`;
- return `<div class="page">${heading('对齐检查','放大示意图用于检查几何关系。光学校准以应用最终渲染的像素为准。',seg(names.map(n=>n[1]),alignment,'shape'))}
- <div class="geometry"><svg viewBox="0 0 848 340" width="848" xmlns="http://www.w3.org/2000/svg" aria-label="三个按钮的高亮、命中范围、模板与圆心示意">
+ return `<div class="page">${heading(tr('对齐检查'),tr('放大示意图用于检查几何关系。光学校准以应用最终渲染的像素为准。'),seg(names.map(n=>n[1]),alignment,'shape'))}
+ <div class="geometry"><svg viewBox="0 0 848 340" width="848" xmlns="http://www.w3.org/2000/svg" aria-label="${tr('三个按钮的高亮、命中范围、模板与圆心示意')}">
  ${[-1,0,1].map(i=>{
  const cx=mid+i*p*k,name=i===0?names[alignment][0]:i===1?'shape':'crop';
  return `<g transform="translate(${cx} 173)">
@@ -555,47 +1204,567 @@ function alignmentView(){
  ${dimension(mid-p*k-t.target*k/2,mid-p*k+t.target*k/2,302,t.target)}
  ${dimension(mid-r,mid+r,302,d)}${dimension(mid+p*k-s*k/2,mid+p*k+s*k/2,302,s)}
  </svg></div>
- ${metrics([['点击范围','target'],['圆形直径','disk'],['模板边长','side'],['最大估算偏移',1/t.sampleScale]])}
- ${section('检查顺序') + rows([['01　先看布局',`蓝色虚线是命中范围，内侧虚线是图标模板，橙线穿过圆心。主栏中心距 ${p} pt，宽目标 ${t.wideTarget} pt，分隔线不占额外位置。`],['02　再看笔画',`按 ${t.sampleScale}× 采样，取可见轮廓外接框中心和不透明度加权重心的中点。只移动图标，位移对齐到整个采样像素。`],['03　回到原尺寸','检查方向感、细线清晰度、字重和留白。翻页、悬停或切换选中态时，图形与圆盘都应留在原位。']])}
- <div class="section"><a href="#toolbar">← 返回工具栏预览</a><a href="../Tests/AppearanceTests.swift">查看像素测试 ↗</a></div></div>`;
+ ${metrics([[tr('点击范围'),'target'],[tr('圆形直径'),'disk'],[tr('模板边长'),'side'],[tr('最大估算偏移'),1/t.sampleScale]])}
+ ${section(tr('检查顺序')) + rows([[tr('01　先看布局'),tr('蓝色虚线是命中范围，内侧虚线是图标模板，橙线穿过圆心。主栏中心距 {0} pt，宽目标 {1} pt，分隔线不占额外位置。',p,t.wideTarget)],[tr('02　再看笔画'),tr('按 {0}× 采样，取可见轮廓外接框中心和不透明度加权重心的中点。只移动图标，位移对齐到整个采样像素。',t.sampleScale)],[tr('03　回到原尺寸'),tr('检查方向感、细线清晰度、字重和留白。翻页、悬停或切换选中态时，图形与圆盘都应留在原位。')]])}
+ <div class="section"><a href="#toolbar">${tr('← 返回工具栏预览')}</a><a href="../Tests/AppearanceTests.swift">${tr('查看像素测试 ↗')}</a></div></div>`;
 }
-const checks=[
- ['组件和材质','确认复用已有组件。截图区、贴图与弹窗分别检查玻璃层次和遮挡。'],
- ['几何和命中范围',`主栏中心距 ${t.pitch} pt，选中正圆 ${t.disk} pt。复查首尾留白、分隔线、窄屏及翻页后的固定区。`],
- ['光学对齐','在原尺寸与放大实窗中检查图标重心、笔画清晰度和文字。2× 下估算偏移不超过一个设备像素。'],
- ['交互和键盘','验证悬停、按下、选中、禁用、错误恢复、焦点返回、Tab 顺序、回车和 Esc。'],
- ['语言与外观','检查中文、英文、长链接、多行错误、深浅色、自定义主题色与系统辅助功能。'],
- ['性能和回归','在同一样本下记录首次和连续操作的延迟、CPU 与内存。运行本地化、参数核对、单元与相关窗口测试。'],
- ['文档同步','更新设计参数、组件用法与验收示例。运行 make design，再用 make check-design 比对手册数据。']
-];
+
+// A fixed subject makes it possible to compare effects, shapes and exported frames.
+function alpineSample(){
+ const car=`<g stroke="#213748" stroke-width="3" fill="none">
+  <path d="M0 173 1000 12M0 181 1000 20" stroke-width="2"/>
+  <path d="M469 97 531 87M474 104 526 96M488 101l12 18v23" stroke-width="6"/>
+  <path fill="#273d48" d="M442 145h116l-13-8h-90Z"/>
+  <path fill="#d64a32" d="M438 149q62-10 124 0l9 43-9 39q-62 13-124 0l-9-39Z"/>
+  <path fill="#f86d48" stroke="none" d="M440 151h91l4 44-6 40q-51 4-89-5l-9-38Z"/>
+  <path fill="#203a4c" d="M443 156h82l3 32h-91ZM535 156h22l6 32h-25Z"/>
+  <path fill="#a4c8d7" stroke="none" d="M446 159h32l-35 21Zm51 0h25v13l-27 13Z" opacity=".85"/>
+  <path d="M484 154v77M531 149l3 44-5 41" stroke-width="3"/>
+  <path d="M432 198h135" stroke="#ffe2a8" stroke-width="5"/>
+  <path d="M497 218h14m-7-7v14" stroke="white" stroke-width="4"/>
+  <path d="M456 236h88" stroke-width="6"/>
+ </g>`;
+ const svg=scene.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="460" ').replace('</svg>',car+'</svg>');
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+
+function paletteToolsForLanguage(){return [['grid',tr('局部效果')],['number',tr('编号')],['shape',tr('形状')],['window',tr('图片边框')]]}
+let paletteTools=paletteToolsForLanguage();
+function palettePage(){
+ return `<div class="page" id="paletteDemo">
+ ${heading(tr('图形参数栏'),tr('切换工具，在同一张图上比较样式。'),seg(paletteTools.map(pair=>pair[1]),0,'sample'))}
+ <div class="stage"><canvas width="1000" height="460" role="img" aria-label="${tr('山湖上方的红色缆车')}"></canvas><div id="pBlur" aria-hidden="true" hidden></div>
+ <span class="badge">${tr('设计提案')}</span><div class="stagecontrols"><button id="original" aria-pressed="false">${tr('查看原图')}</button></div>
+ <div class="glass barbox"><div class="bar" role="group" aria-label="${tr('示例工具')}"></div>
+ <div class="palette" role="group" aria-label="${tr('当前工具参数')}"></div></div></div>
+ <div class="pStatus"><span role="status" id="pSummary"></span><button class="reset" id="pReset">${tr('重置示例')}</button></div>
+ <div class="section"><h2>${tr('图标与操作')}</h2><a class="subtle" href="#interaction">${tr('滚轮与输入规范 ↗')}</a></div>
+ <div class="pLegend"></div>
+ <div class="info">${icon('info')}<span id="pHint"></span></div>
+ <div class="info">${icon('info')}<span>${tr('演示只列出相关工具。画面使用固定样本，切换笔触会重画样本。应用中框选与涂抹互换从下一笔生效。')}</span></div>
+ <div class="section"><a href="#toolbar">${tr('← 截图工具栏')}</a><a href="#review">${tr('验收清单 →')}</a></div></div>`;
+}
+
+function initPalette(saved){
+ const demo=$('#paletteDemo'),bar=demo.querySelector('.bar'),row=demo.querySelector('.palette');
+ const canvas=demo.querySelector('canvas'),ctx=canvas.getContext('2d'),blur=$('#pBlur');
+ const source=new Image(),base=document.createElement('canvas'),small=document.createElement('canvas');
+ base.width=canvas.width;base.height=canvas.height;blur.append(base);
+ const effects=[tr('马赛克'),tr('模糊')],tips=[tr('框选'),tr('圆头'),tr('方头')];
+ const badges=[tr('实心圆'),tr('空心圆'),tr('实心圆角方形'),tr('空心圆角方形'),tr('纯字符')];
+ const formats=['1','A','a'],shapes=[tr('矩形'),tr('椭圆'),tr('多边形'),tr('自由形')];
+ const frames=[tr('无边框'),tr('浅色窗口'),tr('深色窗口'),tr('雾蓝渐变'),tr('白色相纸')];
+ const surfaces=['transparent','linear-gradient(135deg,#c7dbf5,#e8e7f8,#bdd5ed)','linear-gradient(135deg,#1e2438,#454363,#20263d)','linear-gradient(135deg,#91c5ff,#c7c3ff,#8ee3dc)','#fff'];
+ const colors=['#ec4844','#f99026','#ffcd20','#28bb65','#147dff','#ac50da','#ffffff','#16181d'];
+ const fields={
+  size:[tr('笔刷大小'),1,256,1,'brush'],strength:[tr('色块大小'),2,80,2,'grid'],
+  diameter:[tr('标记直径'),10,256,2,'diameter'],ordinal:[tr('序号'),1,9999,1,'hash'],stroke:[tr('线宽'),1,32,1,'weight']
+ };
+ const defaults=[
+  {effect:0,tip:0,size:80,strength:22},{color:0,badge:0,format:0,diameter:88,ordinal:3},
+  {color:2,kind:0,paint:0,stroke:6},{frame:1}
+ ];
+ const examples=saved?.examples??defaults.map(value=>({value:{...value},undo:[],redo:[]}));
+ let {active=0,original=false}=saved??{};
+ let lastWheel=null,ready=false;
+ const state=()=>examples[active].value;
+ const artwork={
+  box:'<rect x="2.5" y="4.5" width="19" height="15" rx="2" stroke-dasharray="3 3"/>',
+  round:'<circle cx="12" cy="12" r="8.5"/>',square:'<rect x="4" y="4" width="16" height="16" rx="1.5"/>',
+  brush:'<path d="M3 8V5h18v3M3 16v3h18v-3M3 12h18m-4-3 4 3-4 3M7 9l-4 3 4 3"/>',
+  diameter:'<circle cx="12" cy="12" r="9"/><path d="M6 18 18 6m-5 0h5v5M6 13v5h5"/>',
+  hash:'<path d="M9 3 6 21m12-18-3 18M3 9h18M2 15h18"/>',
+  weight:'<path d="M3 5h18M3 11h18" /><path d="M4 18h16" stroke-width="5"/>',
+  down:'<path d="m5 9 7 7 7-7"/>'
+ };
+ const outlines=['M2 5H22V19H2Z','M22 12A10 7 0 1 1 2 12A10 7 0 1 1 22 12Z','M12 2 22 9 18 21H6L2 9Z','M3 10Q4 1 11 6C20 0 25 14 19 16Q12 24 9 18Q1 19 3 10Z'];
+ function symbol(name,fill=false){
+  if(name==='soft')return '<span class="pSoft" aria-hidden="true"></span>';
+  if(paths[name])return icon(name);
+  return `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${artwork[name]||`<path d="${outlines[name]}" style="fill:${fill?'currentColor':'none'}"/>`}</svg>`;
+ }
+ function label(s){
+  if(!s.format)return String(s.ordinal);
+  let n=s.ordinal,text='';
+  while(n>0){n--;text=String.fromCharCode((s.format===1?65:97)+n%26)+text;n=Math.floor(n/26)}
+  return text;
+ }
+ function badgeIcon(i){
+  return `<span aria-hidden="true" class="pStyle ${i===4?'plain':i%2?'outline':'solid'} ${i===2||i===3?'square':''}">1</span>`;
+ }
+ function group(key,title,labels,draw,cls=''){
+  return `<div class="pGroup ${cls}" role="group" aria-label="${title}">${labels.map((name,i)=>
+   `<button class="pChoice" data-set="${key}" data-index="${i}" title="${name}" aria-label="${name}" aria-pressed="${state()[key]===i}">${draw(i)}</button>`).join('')}</div>`;
+ }
+ function field(key){
+  const [name,min,max,,glyph]=fields[key],unit=key==='ordinal'?'':'px';
+  const input=`<input type="text" inputmode="numeric" data-value="${key}" value="${state()[key]}" aria-label="${name} ${unit}" autocomplete="off">`;
+  return `<div class="penValue pField" title="${name} · ${min}–${max} ${unit}">${symbol(glyph)}${valueBox(input,unit,name,'nudge')}</div>`;
+ }
+ function swatches(){
+  const strip=group('color',tr('标注颜色'),[tr('红色'),tr('橙色'),tr('黄色'),tr('绿色'),tr('蓝色'),tr('紫色'),tr('白色'),tr('黑色')],i=>
+   `<span class="dot ${state().color===i?'on':''}" style="background:${colors[i]}"></span>`,'pColors');
+  if(active!==1)return strip;
+  return `<details class="pColorMenu"><summary class="pMenu" aria-label="${tr('编号颜色')}" title="${tr('编号颜色')}"><span class="dot" style="background:${colors[state().color]}"></span>${symbol('down')}</summary>${strip}</details>`;
+ }
+ function params(){
+  const s=state();
+  if(active===0){
+   fields.strength=s.effect?[tr('模糊半径'),2,80,2,'soft']:[tr('色块大小'),2,80,2,'grid'];
+   return group('effect',tr('效果'),effects,i=>symbol(i?'soft':'grid'))+
+    group('tip',tr('笔触'),tips,i=>symbol(['box','round','square'][i]))+
+    `<div class="pFields">${s.tip?field('size'):''}${field('strength')}</div>`;
+  }
+  if(active===1)return swatches()+group('badge',tr('编号外观'),badges,badgeIcon)+
+   `<select class="pMenu" aria-label="${tr('编号格式')}" title="${tr('编号格式')}">${formats.map((item,i)=>`<option value="${i}" ${s.format===i?'selected':''}>${item}</option>`).join('')}</select>
+    <div class="pFields">${field('diameter')}${field('ordinal')}</div>`;
+  if(active===2)return swatches()+group('kind',tr('形状'),shapes,i=>symbol(i))+
+   group('paint',tr('绘制方式'),[tr('边框'),tr('填充')],i=>symbol(s.kind,i===1))+(s.paint?'':field('stroke'));
+  return group('frame',tr('图片边框'),frames,i=>`<span class="pThumb" data-look="${i}" style="background:${surfaces[i]}"><img alt="" src="${source.src}"></span><span class="pName">${frames[i]}</span>`,'pFrames');
+ }
+ function explain(){
+  const s=state();
+  $('#pHint').textContent=active===3?tr('点缩略图更换整张图片的边框。可用撤销和重做来回比较。'):tr('悬停或聚焦数值框，右侧会显示微调箭头。也可滚动或直接输入。回车提交，Esc 放弃。');
+  const notes=[
+   [['grid',tr('马赛克'),tr('保留笔迹和范围。调大色块，单个方格会变大。')],['soft',tr('模糊'),tr('同一位置切换为柔边圆。半径越大，细节越少。')],
+    ['box',tr('框选与涂抹'),tr('虚线框选取整块区域。点圆头或方头，试试笔刷大小。')],['brush',tr('两个像素值'),tr('双箭头调涂抹宽度，像素格或柔边圆调效果强度。')]],
+   [['number',tr('标记外观'),tr('同一字符对比五款样式。试试白色底，数字会自动换成深色。')],['hash',tr('编号格式'),tr('选择 1、A 或 a。序号 27 对应 AA 或 aa，步进始终为 1。')],
+    ['diameter',tr('标记直径'),tr('调整外径，中心保持不动。输入序号 1000，检查四位数的留白。')]],
+   [['shape',tr('形状轮廓'),tr('依次选择矩形、椭圆、多边形或自由形。')],[s.kind,tr('边框与填充'),tr('空心、实心图标跟随当前形状。填充时收起线宽。')],['weight',tr('线宽'),tr('切回边框时沿用上次的线宽。滚动每格 1 px，按住 ⇧ 每格 5 px。')]],
+   [['window',tr('窗口样式'),tr('比较同一张图的浅色和深色标题栏。')],['shape',tr('背景与留白'),tr('比较雾蓝渐变和白色相纸，观察四周留白与圆角。')],['check',tr('整图输出'),tr('勾选标识当前样式。选第一项恢复无边框，图片裁切保持不变。')]]
+  ][active];
+  demo.querySelector('.pLegend').innerHTML=notes.map(([key,title,text])=>`<div><h3>${symbol(key)}${title}</h3><p>${text}</p></div>`).join('');
+ }
+
+ // The landscape is rasterized once. Downsample only when pixelating.
+ function drawEffect(s){
+  const scale=canvas.clientHeight/460,half=canvas.clientWidth/(2*scale);
+  const w=s.tip?Math.max(s.size,Math.min(276+s.size,2*half-24)):218;
+  const [y,h,r]=s.tip?[185-s.size/2,s.size,s.tip===1?s.size/2:0]:[86,177,0];
+  const x=500-w/2;
+  if(s.effect){
+   // Filter the cached source before clipping. WebKit lacks canvas context filters.
+   blur.hidden=false;
+   blur.style.setProperty('--blur',s.strength*scale+'px');
+   blur.style.clipPath=`inset(${y*scale}px ${(half-w/2)*scale}px ${(460-y-h)*scale}px round ${r*scale}px)`;
+   return;
+  }
+  ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.clip();
+  small.width=Math.ceil(1000/s.strength);small.height=Math.ceil(460/s.strength);
+  const g=small.getContext('2d');
+  g.imageSmoothingQuality='high';
+  g.drawImage(base,0,0,small.width,small.height);
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(small,0,0,1000,460);
+ }
+ function drawBadge(s){
+  const d=s.diameter,r=d/2,color=colors[s.color],text=label(s);
+  const rgb=color.match(/[a-f\d]{2}/gi).map(hex=>parseInt(hex,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+  const ink=rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722>.18?'#101215':'white';
+  ctx.translate(500-Math.min(107,canvas.clientWidth/canvas.clientHeight*230-r-6),139);
+  ctx.beginPath();
+  if(s.badge<2)ctx.arc(0,0,s.badge===0?r:r*.95,0,2*Math.PI);
+  else ctx.roundRect(-r*.95,-r*.95,d*.95,d*.95,d*.21);
+  const solid=s.badge===0||s.badge===2;
+  if(solid){ctx.fillStyle=color;ctx.fill()}
+  else if(s.badge!==4){
+   ctx.strokeStyle=ink;ctx.lineWidth=d*.085;ctx.stroke();
+   ctx.strokeStyle=color;ctx.lineWidth=d*.055;ctx.stroke();
+  }
+  ctx.font='bold 100px system-ui';
+  const bounds=ctx.measureText(text);
+  const h=bounds.actualBoundingBoxAscent+bounds.actualBoundingBoxDescent;
+  const scale=Math.min(.53*d/h,.74*d/bounds.width);
+  ctx.scale(scale,scale);
+  ctx.textAlign='center';ctx.lineJoin='round';
+  const y=(bounds.actualBoundingBoxAscent-bounds.actualBoundingBoxDescent)/2;
+  if(!solid){ctx.strokeStyle=ink;ctx.lineWidth=6;ctx.strokeText(text,0,y)}
+  ctx.fillStyle=solid?ink:color;
+  ctx.fillText(text,0,y);
+ }
+ function drawFrame(i){
+  ctx.fillStyle='#617782';ctx.fillRect(0,0,1000,460);
+  const w=Math.min(565,canvas.clientWidth/canvas.clientHeight*460-60),h=w*.46;
+  const pad=i===0?0:i===4?12:24,title=i===1||i===2?20:0;
+  ctx.translate((1000-w)/2,(364-h+title)/2);
+  const gradient=ctx.createLinearGradient(0,0,w,h);
+  surfaces[i].match(/#[\da-f]{6}/g)?.forEach((color,j)=>gradient.addColorStop(j/2,color));
+  ctx.fillStyle=i===4?'#fff':gradient;
+  if(i)ctx.fillRect(-pad,-pad-title,w+2*pad,h+2*pad+title);
+  ctx.beginPath();ctx.roundRect(0,-title,w,h+title,i&&i!==4?8:0);
+  ctx.fillStyle=i===2?'#242530':'#f4f5f7';
+  ctx.shadowColor='#15244055';ctx.shadowBlur=14;ctx.shadowOffsetY=4;ctx.fill();
+  ctx.shadowColor='transparent';ctx.clip();ctx.drawImage(base,0,0,w,h);
+  if(title)['#ff6359','#ffbd44','#28c940'].forEach((color,j)=>{
+   ctx.beginPath();ctx.arc(12+12*j,-10,3.5,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();
+  });
+ }
+ function draw(){
+  if(!ready)return;
+  blur.hidden=true;
+  const s=state();
+  ctx.save();ctx.drawImage(base,0,0);
+  if(!original){
+   if(active===0)drawEffect(s);
+   if(active===1)drawBadge(s);
+   if(active===2){
+    ctx.translate(500,176);ctx.scale(12,12);ctx.translate(-12,-12);
+    const shape=new Path2D(outlines[s.kind]);
+    ctx.fillStyle=ctx.strokeStyle=colors[s.color];ctx.lineJoin='round';ctx.lineWidth=s.stroke/12;
+    if(s.paint)ctx.fill(shape);else ctx.stroke(shape);
+   }
+   if(active===3)drawFrame(s.frame);
+  }
+  ctx.restore();
+ }
+ function refresh(message){
+  const s=state(),current=examples[active];
+  for(const b of bar.querySelectorAll('[data-stack]'))b.disabled=!current[b.dataset.stack].length;
+  const description=[
+   ()=>[effects[s.effect],tips[s.tip],s.tip?tr('笔刷 {0} px',s.size):'',fields.strength[0]+' '+s.strength+' px'],
+   ()=>[badges[s.badge],tr('直径 {0} px',s.diameter),tr('序号 {0}',s.ordinal),tr('显示 {0}',label(s))],
+   ()=>[shapes[s.kind],s.paint?tr('填充'):tr('边框 {0} px',s.stroke)],
+   ()=>[frames[s.frame],tr('应用于整张图片')]
+  ][active]().filter(Boolean).join('　·　');
+  $('#pSummary').textContent=message||(original?tr('正在查看原图'):description);
+  $('#original').setAttribute('aria-pressed',String(original));
+  $('#original').textContent=original?tr('返回预览'):tr('查看原图');
+  canvas.setAttribute('aria-label',tr('山湖上方的红色缆车，{0}',original?tr('原图'):description));
+  for(const input of row.querySelectorAll('input')){
+   const key=input.dataset.value,[,min,max]=fields[key];
+   if(document.activeElement!==input)input.value=s[key];
+   for(const b of input.closest('.valueBox').querySelectorAll('button'))b.disabled=+b.dataset.nudge>0?s[key]>=max:s[key]<=min;
+  }
+  draw();
+ }
+ function renderSample(){
+  const focus=document.activeElement;
+  const selector=focus?.dataset.set?`[data-set="${focus.dataset.set}"][data-index="${focus.dataset.index}"]`:
+   focus?.dataset.stack?'[data-stack="'+focus.dataset.stack+'"]':focus?.matches('select.pMenu')?'select.pMenu':
+   focus?.closest('.bar')&&focus.dataset.sample?'[data-sample="'+focus.dataset.sample+'"]':null;
+  bar.innerHTML=paletteTools.map(([key,title],i)=>
+   `<span class="cell"><button class="tool ${i===active?'chosen':''}" data-sample="${i}" title="${title}" aria-label="${title}" aria-pressed="${i===active}"><span class="disk">${symbol(i===0&&examples[0].value.effect?'soft':key)}</span></button></span>`).join('')+
+   ['undo','redo'].map((key,i)=>`<span class="cell ${i?'':'sep'}"><button class="tool" data-stack="${key}" title="${i?tr('重做'):tr('撤销')}" aria-label="${i?tr('重做'):tr('撤销')}">${disk(key)}</button></span>`).join('');
+  for(const b of demo.querySelectorAll('[data-sample]'))b.setAttribute('aria-pressed',String(+b.dataset.sample===active));
+  row.innerHTML=params();
+  explain();refresh();
+  if(selector){
+   const next=active===1&&focus.dataset.set==='color'?row.querySelector('summary'):demo.querySelector('.barbox '+selector);
+   next?.focus({preventScroll:true});
+  }
+ }
+ function edit(key,value,wheel=false){
+  const item=examples[active],now=performance.now();
+  if(value===item.value[key])return;
+  const merge=wheel&&lastWheel?.key===key&&now-lastWheel.time<=400;
+  if(!merge)item.undo.push(item.value);
+  item.value={...item.value,[key]:value};
+  item.redo.length=0;
+  lastWheel=wheel?{key,time:now}:null;
+  if(merge&&item.undo.at(-1)[key]===value){item.undo.pop();lastWheel=null}
+  original=false;
+  if(fields[key])refresh();else renderSample();
+ }
+ function step(input,direction,fast,wheel=false){
+  const key=input.dataset.value,[,min,max,delta]=fields[key];
+  const next=state()[key]+direction*delta*(fast&&key!=='ordinal'?5:1);
+  edit(key,Math.min(max,Math.max(min,next)),wheel);
+ }
+ function validate(input){
+  const text=input.value.trim(),[,min,max]=fields[input.dataset.value];
+  return /^\d+$/.test(text)&&+text>=min&&+text<=max;
+ }
+ row.addEventListener('focusin',e=>{if(e.target.matches('input')){lastWheel=null;e.target.select()}});
+ row.oninput=e=>{
+  if(!e.target.matches('input'))return;
+  const [,min,max]=fields[e.target.dataset.value];
+  e.target.setAttribute('aria-invalid',String(!validate(e.target)));
+  $('#pSummary').textContent=validate(e.target)?tr('回车提交，Esc 放弃。'):tr('示例范围为 {0}–{1}，请输入整数。',min,max);
+ };
+ row.addEventListener('focusout',e=>{
+  const input=e.target;
+  if(!input.matches('input'))return;
+  const key=input.dataset.value,valid=validate(input);
+  if(valid)edit(key,+input.value);
+  input.removeAttribute('aria-invalid');
+  input.value=state()[key];
+  refresh(valid?'':tr('输入超出示例范围或格式有误，已恢复原值。'));
+ });
+ row.onkeydown=e=>{
+  const menu=row.querySelector('details[open]');
+  if(menu&&e.key==='Escape'){menu.open=false;menu.querySelector('summary').focus();return}
+  if(!e.target.matches('input')||e.isComposing)return;
+  if(e.key==='Enter'||e.key==='Escape'){
+   e.preventDefault();
+   if(e.key==='Escape')e.target.value=state()[e.target.dataset.value];
+   e.target.blur();
+  }
+ };
+ row.onchange=e=>{if(e.target.matches('select'))edit('format',+e.target.value)};
+ row.addEventListener('wheel',e=>{
+  const input=e.target.closest('.pField')?.querySelector('input');
+  if(!input||e.ctrlKey||e.metaKey||e.altKey||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+  e.preventDefault();
+  if(document.activeElement!==input)step(input,-Math.sign(e.deltaY),e.shiftKey,true);
+ },{passive:false});
+ demo.onpointerdown=e=>{
+  const menu=row.querySelector('details[open]');
+  if(menu&&!menu.contains(e.target))menu.open=false;
+ };
+ demo.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const {sample,set,index,nudge,stack}=b.dataset;
+  lastWheel=null;
+  if(b.id==='original'){original=!original;refresh();return}
+  if(nudge){step(b.closest('.pField').querySelector('input'),+nudge,e.shiftKey);return}
+  if(set){
+   if(set==='color'&&active===1)row.querySelector('details').open=false;
+   edit(set,+index);return
+  }
+  if(sample!==undefined)active=+sample;
+  else if(stack){
+   const item=examples[active];
+   if(!item[stack].length)return;
+   item[stack==='undo'?'redo':'undo'].push(item.value);
+   item.value=item[stack].pop();
+  }else if(b.id==='pReset')examples[active]={value:{...defaults[active]},undo:[],redo:[]};
+  else return;
+  original=false;renderSample();
+ };
+ source.onload=()=>{
+  base.getContext('2d').drawImage(source,0,0);
+  ready=true;
+  if(demo.isConnected)draw();
+ };
+ source.src=alpineSample();
+ renderSample();
+ const observer=new ResizeObserver(()=>{if(demo.isConnected)draw();else observer.disconnect()});
+ observer.observe(canvas);
+ return ()=>({active,original,examples});
+}
+
+function interaction(){
+ return `<div class="page">
+ ${heading(tr('交互规范'),tr('在点击前看懂结果，在操作中看见变化，出错后能退回上一步。'))}
+ <div class="section"><h2>${tr('什么时候需要文字？')}</h2><a href="#palette">${tr('试用图形参数栏 →')}</a></div>
+ <div class="choices">
+  <article class="choice"><div class="specimen" role="img" aria-label="${tr('工具栏中的撤销和重做')}"><div class="glass">${icon('undo')}${icon('redo')}</div></div>
+   <h3>${tr('只用图标')}</h3><p>${tr('高频、对象明确、容易撤回。撤销和重做放在固定位置，悬停提示动作和快捷键。')}</p></article>
+  <article class="choice"><div class="specimen" role="img" aria-label="${tr('地址旁的箭头打开当前链接')}"><div class="glass">${icon('link')}example.com<span class="disk">${icon('arrow')}</span></div></div>
+   <h3>${tr('图标配文字')}</h3><p>${tr('图形帮助定位，文字说明对象。链接条保留地址，左侧标识类型，右侧箭头打开该地址。')}</p></article>
+  <article class="choice"><div class="specimen" role="img" aria-label="${tr('确认操作示例，取消或丢弃更改')}"><span class="action">${tr('取消')}</span><span class="action loss">${tr('丢弃更改')}</span></div>
+   <h3>${tr('写出操作结果')}</h3><p>${tr('涉及损失、范围或相似动作时，写清动词与对象。「丢弃更改」比「确定」更容易预判结果。')}</p></article>
+ </div>
+ ${rows([[tr('同一符号，不同场景'),tr('链条放在宽高之间表示约束两者。移到设置面板，写「锁定比例」。↗ 离开地址后，配上「打开链接」。')],
+ [tr('窄屏与辅助功能'),tr('先去掉重复装饰，保留单位、风险和恢复动作。图文按钮只有一个焦点，纯图标提供可访问名称和提示，切换项还要读出状态。')]])}
+ ${section(tr('标注手势'))+rows([
+ [tr('画笔与局部效果'),tr('拖动画笔或效果笔刷时按 ⇧ 拉直笔迹。先松开 ⇧ 仍保持直线，下一笔可自由绘制。画矩形和椭圆时按 ⌥ 从中心绘制，空格移动正在绘制的框。')],
+ [tr('多选与移动'),tr('点指针或按住 V 临时切换。⇧ 单击增减选中项，拖框选中完整落在框内的标注。⇧ 拖动锁定方向，方向键微调 1 px，⇧ 加方向键移动 10 px。')],
+ [tr('对齐与复制'),tr('对齐线仅供预览，按 ⌃ 暂停吸附。指针模式下 ⌥ 拖动复制，Esc 取消拖动，松手后用 ⌘Z 一次撤回。⌘D 继续按相同间距复制。')]])}
+ <div class="section"><h2>${tr('滚轮调节')}</h2>${seg([tr('选区宽度'),tr('标注字号'),tr('线宽')],0,'example')}</div>
+ <div class="lab" id="lab" role="group" aria-label="${tr('滚轮调节示例')}">
+  <div class="geometry"><small id="scaleNote"></small><div id="drawing" aria-hidden="true"></div><div id="readout"></div></div>
+  <div class="labPanel">
+   <div class="line"><label for="amount" id="parameter"></label><div id="units">${seg(['pt','px'],0,'unit',tr('显示单位'))}</div></div>
+   <div class="line"><div class="wheelField" title="${tr('滚动微调，按住 Shift 加速')}">
+    <button data-change="-1" aria-label="${tr('减小')}">−</button><input type="text" inputmode="decimal" id="amount" aria-describedby="limits report" autocomplete="off"><span id="suffix"></span><button data-change="1" aria-label="${tr('增大')}">+</button>
+   </div><small id="limits"></small></div>
+   <p id="report" role="status"></p>
+   <div class="history"><button class="reset" id="back">${icon('undo')}${tr('撤销')}</button><button class="reset" id="forward">${icon('redo')}${tr('重做')}</button><button class="reset" id="restart">${tr('重置示例')}</button></div>
+  </div>
+ </div>
+ <div class="info">${icon('info')}<span id="exampleNote"></span></div>
+ ${rows([[tr('命中与方向'),tr('悬停在数值、单位或步进按钮上，向上滚增大，向下滚减小。按住 ⇧ 加速。横滑浏览工具，离开目标或进入惯性后停止调值。')],
+ [tr('精确输入'),tr('点击数字输入，回车提交，Esc 放弃。输入期间滚轮不覆盖草稿。试着将选区切到 px，输入 243，再切回 pt，应得到 121.5 pt。')],
+ [tr('撤销与边界'),tr('同一参数连续滚动合并为一步。到达上限继续滚动，不缩放贴图，也不产生多余的撤销记录。网页按滚动事件模拟，精细滚动和惯性以原生实测为准。')]])}
+ ${section(tr('谁接收操作？'))+rows([
+ [tr('工具栏和贴图'),tr('滚动工具区只浏览工具。选画笔后，在画布上滚动调大小，按住 ⌘ 或 ⌃ 滚动调画笔不透明度。每格 1 px 或 1 个百分点，⇧ 加速 5 倍。松手后旧笔迹不自动选中，可继续覆盖绘制。其他工具下，贴图画面上普通滚动缩放，⌃ 滚动每格调整贴图透明度 5 个百分点。')],
+ [tr('编号与效果'),tr('编号数字始终逐个调整，其他标记不随之改变。编号直径、马赛克色块和模糊半径每步 2 px，按住 ⇧ 每步 10 px。')],
+ [tr('键盘与焦点'),tr('先交给输入法和活动文本框，再交给局部面板和画布。Tab 在尺寸框间移动，Esc 逐层退出。被动预览和提示不抢焦点。')],
+ [tr('错误与恢复'),tr('地址有误时，保留输入并在地址下说明问题，修正后再启用打开操作。临时失败提供重试，重要且不可恢复的操作先说明影响。')]
+ ])}
+ <div class="section"><a href="#toolbar">${tr('← 工具栏预览')}</a><a href="#review">${tr('交互验收 →')}</a></div></div>`;
+}
+
+// Values remain in source pixels even when the demo displays points.
+function initInteraction(saved){
+ const examples=[
+  {name:tr('选区宽度'),initial:240,min:1,max:640},
+  {name:tr('标注字号'),initial:36,min:8,max:256},
+  {name:tr('线宽'),initial:5,min:1,max:32}
+ ];
+ const input=$('#amount'),lab=$('#lab'),field=$('.wheelField');
+ let {index=0,points=true}=saved??{};
+ let lastWheel=null;
+ const state=saved?.state??examples.map(item=>({value:item.initial,undo:[],redo:[]}));
+ const factor=()=>!index&&points?2:1;
+ const unit=()=>factor()===2?'pt':'px';
+ function report(message,error=false){
+   $('#report').textContent=message;
+   $('#report').toggleAttribute('data-error',error);
+ }
+ function paint(message,error=false){
+   const {name,min,max}=examples[index],{value,undo,redo}=state[index],scale=factor();
+   for(const b of document.querySelectorAll('[data-example]'))b.setAttribute('aria-pressed',String(+b.dataset.example===index));
+   $('#units').hidden=index!==0;
+   $('#parameter').textContent=name;
+   $('#suffix').textContent=unit();
+   input.value=value/scale;
+   input.setAttribute('aria-label',name+' '+unit());
+   input.removeAttribute('aria-invalid');
+   $('#limits').textContent=`${min/scale}–${max/scale} ${unit()}`;
+   $('#scaleNote').textContent=index?tr('原图像素 · 缩放预览'):tr('设计提案 · 2× 屏幕');
+   $('#exampleNote').textContent=index?tr('标注按原图 px 调节，画布缩放不改变步长。示例只演示当前参数。'):tr('选区宽度的滚轮操作是设计提案。现有尺寸编辑器支持输入与单位切换。示例上限为 640 px，实际尺寸受屏幕限制。');
+   $('#drawing').innerHTML=[
+    `<div class="selection" style="width:max(2px,${value/640*95}%)"></div>`,
+    `<span style="font-size:${Math.sqrt(value)*4.5}px;line-height:1">Aa</span>`,
+    `<div class="stroke" style="height:${value}px"></div>`
+   ][index];
+   $('#readout').textContent=index?value+' px':`${value/2} pt ＝ ${value} px`;
+   $('#back').disabled=!undo.length;
+   $('#forward').disabled=!redo.length;
+   for(const b of lab.querySelectorAll('[data-unit]'))b.setAttribute('aria-pressed',String(+b.dataset.unit===Number(!points)));
+   report(message||tr('滚动一步 1 {0}，按住 ⇧ 一步 5 {1}。',unit(),unit()),error);
+ }
+ function change(next,wheel=false){
+   const s=state[index],{min,max}=examples[index],now=performance.now();
+   const value=Math.max(min,Math.min(max,next));
+   const merge=wheel && lastWheel!==null && now-lastWheel<=400;
+   if(value===s.value){
+     if(!wheel)lastWheel=null;
+     paint(next!==value?tr('已到边界，反向滚动可继续调整。'):tr('数值未改变。'));
+     return;
+   }
+   if(!merge)s.undo.push(s.value);
+   s.value=value;
+   s.redo.length=0;
+   if(s.undo.at(-1)===value){s.undo.pop();lastWheel=null}
+   else lastWheel=wheel?now:null;
+   paint(tr('{0}已调至 {1} {2}。',examples[index].name,value/factor(),unit()));
+ }
+ function historyStep(redo){
+   const s=state[index],from=redo?s.redo:s.undo,to=redo?s.undo:s.redo;
+   if(!from.length)return;
+   lastWheel=null;
+   to.push(s.value);s.value=from.pop();
+   paint(redo?tr('已重做上次调整。'):tr('已撤销上次调整。'));
+ }
+ function parse(){
+   const raw=input.value.trim(),px=Number(raw)*factor(),{min,max}=examples[index];
+   return /^\d+(\.\d+)?$/.test(raw)&&Number.isInteger(px)&&px>=min&&px<=max?px:null;
+ }
+ input.onfocus=()=>{lastWheel=null;input.select();report(tr('回车提交，Esc 放弃。编辑中滚轮暂停。'))};
+ input.oninput=()=>{
+   const invalid=parse()===null;
+   input.setAttribute('aria-invalid',String(invalid));
+   report(invalid?(factor()===2?tr('请在范围内输入整点或半点。'):tr('请在范围内输入整数。')):tr('回车提交，Esc 放弃。'),invalid);
+ };
+ input.onblur=()=>{
+   const value=parse();
+   if(value===null)paint(tr('输入无效，已恢复原值。'),true);
+   else if(value!==state[index].value)change(value);
+   else paint();
+ };
+ input.onkeydown=e=>{
+   if(e.isComposing||!['Enter','Escape'].includes(e.key))return;
+   e.preventDefault();
+   if(e.key==='Escape')input.value=state[index].value/factor();
+   input.blur();
+   if(e.key==='Escape')report(tr('已放弃本次输入。'));
+ };
+ function step(direction,fast,wheel=false){
+   change(state[index].value+direction*(fast?5:1)*factor(),wheel);
+ }
+ field.addEventListener('wheel',e=>{
+   const direction=wheelDirection(e);
+   if(!direction)return;
+   e.preventDefault();
+   if(document.activeElement!==input)step(direction,e.shiftKey,true);
+ },{passive:false});
+ for(const b of lab.querySelectorAll('[data-change]'))b.onclick=e=>{input.blur();step(+b.dataset.change,e.shiftKey)};
+ for(const b of lab.querySelectorAll('[data-unit]'))b.onclick=()=>{
+   input.blur();lastWheel=null;points=b.dataset.unit==='0';paint();
+ };
+ for(const b of document.querySelectorAll('[data-example]'))b.onclick=()=>{
+   input.blur();lastWheel=null;index=+b.dataset.example;
+   paint();
+ };
+ $('#back').onclick=()=>historyStep(false);
+ $('#forward').onclick=()=>historyStep(true);
+ $('#restart').onclick=()=>{
+   input.blur();lastWheel=null;
+   state[index]={value:examples[index].initial,undo:[],redo:[]};
+   paint();
+ };
+ paint();
+ return ()=>({index,points,state});
+}
+
+function checksForLanguage(){return [
+ [tr('组件和材质'),tr('确认复用已有组件。截图区、贴图与弹窗分别检查玻璃层次和遮挡。')],
+ [tr('几何和命中范围'),tr('主栏中心距 {0} pt，选中正圆 {1} pt。复查首尾留白、分隔线、窄屏及翻页后的固定区。',t.pitch,t.disk)],
+ [tr('光学对齐'),tr('在原尺寸与放大实窗中检查图标重心、笔画清晰度和文字。2× 下估算偏移不超过一个设备像素。')],
+ [tr('图标与文字'),tr('遮住提示，能否说出每个动作的对象和后果？检查纯图标的名称、切换状态、图文按钮的单一焦点和窄屏下的动作文字。')],
+ [tr('图形参数栏'),tr('悬停或用 Tab 聚焦时，箭头在框内出现，数字和单位保持原位。分别调节笔刷和效果。用白色标记、四位数和 AA 检查对比度与留白。切换填充再恢复边框，确认线宽未变。')],
+ [tr('手势与边界'),tr('用鼠标和触控板检查常规、⇧、横滑、移出、反向及惯性。到达边界或编辑数字时，确认贴图和邻项不变。')],
+ [tr('画布与选中项'),tr('在截图和贴图中切换 ⇧、⌥，核对静止指针下的预览。检查多选移动、取消、撤销以及导出图片中没有辅助线。')],
+ [tr('单位与撤销'),tr('核对原图 px、逻辑 pt 和百分点。用 2× 下的 243 px 验证单位往返。连续滚动后一次撤销，切换目标分开撤销。')],
+ [tr('交互和键盘'),tr('验证悬停、按下、选中、禁用、错误恢复、焦点返回、Tab 顺序、回车和 Esc。')],
+ [tr('语言与外观'),tr('检查中文、英文、长链接、多行错误、深浅色、自定义主题色与系统辅助功能。')],
+ [tr('性能和回归'),tr('在同一样本下记录首次和连续操作的延迟、CPU 与内存。运行本地化、参数核对、单元与相关窗口测试。')],
+ [tr('文档同步'),tr('更新设计参数、组件用法与验收示例。运行 make design，再用 make check-design 比对手册数据。')]
+]}
+let checks=checksForLanguage();
 const marked=new Set();
 function review(){
- return `<div class="page">${heading('验收清单','按实际测试结果勾选。本页仅记录当前打开期间的进度。','<button class="reset" id="clear">重置清单</button>')}
- <div class="section"><h2>界面交付检查</h2><span id="count" role="status"></span></div>
+ return `<div class="page">${heading(tr('验收清单'),tr('按实际测试结果勾选。本页仅记录当前打开期间的进度。'),`<button class="reset" id="clear">${tr('重置清单')}</button>`)}
+ <div class="section"><h2>${tr('界面交付检查')}</h2><span id="count" role="status"></span></div>
  <div class="progress"><div></div></div>
  ${checks.map(([label,help],i)=>`<label class="task"><input type="checkbox" data-item="${i}" ${marked.has(i)?'checked':''}><span><b>${label}</b><p>${help}</p></span></label>`).join('')}
- ${section('验证命令')+rows([['make check-design','核对手册数据与 Swift 导出值。'],['make test','静默测试，包含本地化、组件几何与符号像素检查。'],['make test-full','验证真实窗口、焦点、采集与贴图交互。']])}</div>`;
+ ${section(tr('验证命令'))+rows([['make check-design',tr('核对手册数据与 Swift 导出值。')],['make test',tr('静默测试，包含本地化、组件几何与符号像素检查。')],['make test-full',tr('验证真实窗口、焦点、采集与贴图交互。')]])}</div>`;
 }
 function progress(){
- $('#count').textContent=`已完成 ${marked.size} / ${checks.length}`;
+ $('#count').textContent=tr('已完成 {0} / {1}',marked.size,checks.length);
  $('.progress div').style.width=marked.size/checks.length*100+'%';
  $('#clear').disabled=!marked.size;
 }
-function render(){
- const other={foundations,alignment:alignmentView,review};
+let snapshot;
+function render(keepState=false){
+ const saved=keepState?snapshot?.():undefined;
+ snapshot=undefined;
+ const other={palette:palettePage,interaction,foundations,alignment:alignmentView,review};
  const key=location.hash.slice(1);
  page=index.includes(key)||Object.hasOwn(other,key)?key:'toolbar';
- variant=first=0;chosen='shape';zoom=1;ruler=false;
+ if(!keepState){variant=first=0;chosen='shape';zoom=1;ruler=false;}
  document.querySelectorAll('.nav a').forEach(a=>{
-   if(a.hash==='#'+(index.includes(page)?'toolbar':page))a.setAttribute('aria-current','page');
+   if(a.hash==='#'+(index.includes(page)||page==='palette'?'toolbar':page))a.setAttribute('aria-current','page');
    else a.removeAttribute('aria-current');
  });
  if(index.includes(page)) catalog();else $('#content').innerHTML=other[page]();
+ if(page==='interaction')snapshot=initInteraction(saved);
+ if(page==='palette')snapshot=initPalette(saved);
  if(page==='review')progress();
- document.title=$('h1').textContent+' · CropTack 设计手册';
+ document.title=tr('{0} · CropTack 设计手册',$('h1').textContent);
+ const current=$('.nav [aria-current]');
+ if(current)current.parentElement.scrollLeft=current.offsetLeft-current.parentElement.offsetLeft-12;
  window.scrollTo(0,0);
 }
+function wheelDirection(e){
+ if(e.ctrlKey||e.metaKey||e.altKey||Math.abs(e.deltaX)>Math.abs(e.deltaY))return 0;
+ return -Math.sign(e.deltaY);
+}
+function adjustPen(input,step){
+ const value=Math.round(Number(input.value))+step;
+ pen[input.dataset.param]=input.value=Math.min(+input.max,Math.max(1,value));
+}
+$('#content').addEventListener('wheel',e=>{
+ const input=e.target.closest('.penValue:not(.pField)')?.querySelector('input');
+ if(!input||!wheelDirection(e))return;
+ e.preventDefault();
+ if(document.activeElement!==input)adjustPen(input,wheelDirection(e)*(e.shiftKey?5:1));
+},{passive:false});
 $('#content').addEventListener('change',e=>{
+ if(e.target.matches('[data-param]'))adjustPen(e.target,0);
  if(e.target.matches('[data-item]')){
    const i=+e.target.dataset.item;
    if(e.target.checked)marked.add(i);else marked.delete(i);
@@ -613,6 +1782,8 @@ $('#content').addEventListener('click',e=>{
  if(b.id==='measure')ruler=!ruler;
  else if(b.id==='zoom')zoom=zoom===1?2:1;
  else if(state!==undefined){variant=+state;first=0;chosen=variant===1?'pen':'shape';zoom=1}
+ else if(b.dataset.step){adjustPen(b.closest('.penValue').querySelector('input'),+b.dataset.step*(e.shiftKey?5:1));return}
+ else if(b.dataset.tip)pen.tip=b.dataset.tip;
  else if(swatch)accent=swatch;
  else if(tool){
    const step=slots();
@@ -626,7 +1797,19 @@ $('#content').addEventListener('click',e=>{
  }
 });
 window.addEventListener('resize',()=>{if(page==='toolbar')update();else fit()});
-window.addEventListener('hashchange',render);
+window.addEventListener('hashchange',()=>render());
+$('#language').onchange=e=>{
+ locale=e.target.value;
+ try{localStorage.setItem('croptack.guide.lang',locale)}catch{}
+ localizeHeader();
+ theme(root.hasAttribute('data-dark'));
+ components=componentsForLanguage();
+ feedback=feedbackForLanguage();
+ tools=toolsForLanguage();
+ paletteTools=paletteToolsForLanguage();
+ checks=checksForLanguage();
+ render(true);
+};
 render();
 </script>
 </body>

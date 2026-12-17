@@ -3,6 +3,38 @@ import AppKit
 /// Embed the shipped measurements so the handbook also works directly over file://.
 @main
 enum DesignGuide {
+    // Keep the offline handbook independent of the application's language bundles.
+    private static func checkMessages(_ html: String) throws {
+        guard let start = html.range(of: #"<script id="messages" type="application/json">"#),
+              let end = html.range(of: "</script>", range: start.upperBound..<html.endIndex) else {
+            print("Missing handbook translations")
+            exit(1)
+        }
+        let data = Data(html[start.upperBound..<end.lowerBound].utf8)
+        let tables = try JSONDecoder().decode([String: [String: String]].self, from: data)
+        let keys = Set(html[end.upperBound...].matches(of: #/\btr\('([^']+)'/#).map { String($0.1) })
+        let languages = Set(html.matches(of: #/<option value="([^"]+)" lang="/#).map { String($0.1) })
+        guard !keys.isEmpty, languages.contains("en"), languages.contains("zh-Hans"),
+              Set(tables.keys) == languages.subtracting(["zh-Hans"]) else {
+            print("Check the handbook language selector and translation tables")
+            exit(1)
+        }
+        func fields(_ text: String) -> [String] {
+            text.matches(of: #/\{\d+\}/#).map { String($0.output) }.sorted()
+        }
+        for (language, table) in tables {
+            for key in keys.union(table.keys) {
+                guard keys.contains(key), let value = table[key],
+                      !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                      fields(key) == fields(value) else {
+                    print("Missing, unused or invalid handbook translation (\(language)): \(key)")
+                    exit(1)
+                }
+            }
+        }
+        print("Checked \(keys.count) handbook strings in \(languages.sorted().joined(separator: ", "))")
+    }
+
     @MainActor static func main() throws {
         typealias Bar = DesignTokens.Toolbar
         typealias Symbol = DesignTokens.Symbol
@@ -45,6 +77,7 @@ enum DesignGuide {
         ]
         let url = URL(fileURLWithPath: "Design/guide.html")
         let html = try String(contentsOf: url, encoding: .utf8)
+        try checkMessages(html)
         let start = #"<script id="tokens" type="application/json">"#
         guard let marker = html.range(of: start),
               let end = html.range(of: "</script>", range: marker.upperBound..<html.endIndex) else {
