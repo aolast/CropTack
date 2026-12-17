@@ -29,10 +29,14 @@ func testInlineEditing() async {
     func button(_ title: String) -> NSButton {
         edit.tools.testButton(title)
     }
+    let initialTool = edit.canvas.tool
+    check(initialTool == Tool.preferredLine, "pin starts with the remembered line or arrow")
     edit.tools.testScrollTools(pin: true)
     edit.position(on: pin)
-    check(pin.frame == initial && edit.canvas.tool == .arrow, "tool scrolling leaves pin zoom and tool unchanged")
-    for tool in Tool.allCases { check(button(tool.title).image != nil, "all inline tools have icons") }
+    check(pin.frame == initial && edit.canvas.tool == initialTool, "tool scrolling leaves pin zoom and tool unchanged")
+    for tool in Tool.allCases where !tool.isEffect && !tool.isLine { check(button(tool.title).image != nil, "all inline tools have icons") }
+    check(button(L10n.effectTool).image != nil, "shared effect tool has an icon")
+    check(button(L10n.lineAndArrow).image === LineControls.icon, "shared line and arrow icon on pin")
     await inspect(pin, "inline-strip")
     pin.orderOut(nil)
     check(!strip.isVisible, "hide pin with tools")
@@ -41,7 +45,9 @@ func testInlineEditing() async {
     mouse(.leftMouseDown, 80, 20, count: 2)
     mouse(.leftMouseUp, 80, 20, count: 2)
     check(pin.isVisible && pin.editing != nil, "editing suppresses double-click close")
-    button(L10n.redact).performClick(nil)
+    button(L10n.shapeTool).performClick(nil)
+    edit.canvas.shape = ShapeStyle(filled: true)
+    edit.canvas.color = .black
     mouse(.leftMouseDown, 80, 20)
     mouse(.leftMouseDragged, 210, 60)
     mouse(.leftMouseUp, 210, 60)
@@ -84,6 +90,70 @@ func testInlineEditing() async {
     check(pin.editing?.canvas.model.state.frame == ImageFrame.none, "re-edit applied document")
     key(14, "e", .command)
     check(pin.bitmap.width == image.width && pin.editing == nil, "toggle commits")
+
+    let savedLine = UserDefaults.standard.object(forKey: "lineStyle")
+    defer { UserDefaults.standard.set(savedLine, forKey: "lineStyle") }
+    pin.edit()
+    let poly = pin.editing!.canvas
+    poly.tool = .line
+    poly.changeLineStyle(LineStyle(route: .polyline, start: .dot, end: .filled))
+    func vertex(_ x: CGFloat, _ y: CGFloat) {
+        mouse(.leftMouseDown, x, y)
+        mouse(.leftMouseUp, x, y)
+    }
+    vertex(30, 15)
+    vertex(80, 40)
+    mouse(.rightMouseDown, 80, 40)
+    mouse(.rightMouseUp, 80, 40)
+    check(poly.placingPoints && poly.canRedo && poly.model.state.marks.isEmpty, "right-click removes the last pin vertex")
+    key(53)
+    check(pin.editing != nil && poly.model.state.marks.isEmpty && !poly.placingPoints, "escape discards only the pin path")
+    poly.tool = .arrow
+    let acceptsMoves = pin.acceptsMouseMovedEvents
+    vertex(50, 15)
+    check(pin.acceptsMouseMovedEvents && poly.placingPoints, "pin enables arrow preview")
+    mouse(.rightMouseDown, 55, 15)
+    mouse(.rightMouseUp, 55, 15)
+    check(!poly.placingPoints && pin.editing != nil && pin.acceptsMouseMovedEvents == acceptsMoves,
+          "right-click cancels just the pin arrow and restores tracking")
+    vertex(50, 15)
+    vertex(190, 55)
+    check(poly.selectedMark?.points == [CGPoint(x:100,y:30), CGPoint(x:380,y:110)], "click both ends of a retina pin arrow")
+    poly.history(redo: false)
+    poly.tool = .line
+    vertex(40, 15)
+    vertex(90, 45)
+    vertex(180, 20)
+    key(36)
+    check(pin.editing != nil && poly.selectedMark?.points.count == 3, "finish pin path before applying edits")
+    key(36)
+    pin.edit()
+    check(pin.editing?.canvas.model.state.marks.first?.line == poly.lineStyle, "pin reopens with styled polyline")
+    let shapeEditor = pin.editing!
+    shapeEditor.tools.testButton(L10n.shapeTool).performClick(nil)
+    shapeEditor.tools.testButton(L10n.polygonTool).performClick(nil)
+    vertex(240, 10)
+    vertex(290, 55)
+    vertex(360, 15)
+    mouse(.rightMouseDown, 360, 15)
+    mouse(.rightMouseUp, 360, 15)
+    vertex(370, 15)
+    mouse(.leftMouseDown, 370, 15, count: 2)
+    mouse(.leftMouseUp, 370, 15, count: 2)
+    check(shapeEditor.canvas.selectedMark?.points == [CGPoint(x:480,y:20), CGPoint(x:580,y:110), CGPoint(x:740,y:30)],
+          "pin polygon retracts and double-click closes without repeating a vertex")
+    shapeEditor.tools.testButton(L10n.freeformTool).performClick(nil)
+    mouse(.leftMouseDown, 450, 10)
+    mouse(.leftMouseDragged, 470, 60)
+    mouse(.leftMouseDragged, 520, 40)
+    mouse(.leftMouseUp, 510, 10)
+    check(shapeEditor.canvas.selectedMark?.shape.kind == .freeform, "draw a closed freeform shape on a pin")
+    shapeEditor.tools.testButton(L10n.rectangle).performClick(nil)
+    let shapes = shapeEditor.canvas.model.state.marks
+    pin.applyEditing()
+    pin.edit()
+    check(shapes.count == 3 && pin.editing?.canvas.model.state.marks == shapes, "pin retains editable contours")
+    pin.cancelEditing()
 
     let tallImage = rgbaContext(480, 9600)!.makeImage()!
     let top = NSScreen.main!.visibleFrame.maxY

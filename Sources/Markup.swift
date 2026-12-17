@@ -2,7 +2,10 @@ import AppKit
 import CoreImage
 
 enum Tool: Int, CaseIterable {
-    case select, shape, line, arrow, pen, text, highlight, number, redact, mosaic, blur, crop, picker
+    case select, shape, line, arrow, pen, text, highlight, number, mosaic, blur, crop, picker
+
+    static let effects: [Tool] = [.mosaic, .blur]
+    var isEffect: Bool { Self.effects.contains(self) }
 
     var presentation: (icon: String, title: String) {
         switch self {
@@ -14,7 +17,6 @@ enum Tool: Int, CaseIterable {
         case .text: ("character.cursor.ibeam", L10n.textTool)
         case .highlight: ("highlighter", L10n.highlight)
         case .number: ("1.circle", L10n.number)
-        case .redact: ("lock.rectangle.fill", L10n.redact)
         case .mosaic: ("square.grid.3x3.fill", L10n.mosaic)
         case .blur: ("drop", L10n.blur)
         case .crop: ("crop", L10n.crop)
@@ -27,9 +29,24 @@ enum Tool: Int, CaseIterable {
 
 struct ShapeStyle: Equatable {
     enum Kind: Int, CaseIterable {
-        case rectangle, ellipse
-        var title: String { self == .rectangle ? L10n.rectangle : L10n.ellipseTool }
-        var icon: String { self == .rectangle ? "rectangle" : "oval" }
+        case rectangle, ellipse, polygon, freeform
+        var usesContour: Bool { self == .polygon || self == .freeform }
+        var title: String {
+            switch self {
+            case .rectangle: L10n.rectangle
+            case .ellipse: L10n.ellipseTool
+            case .polygon: L10n.polygonTool
+            case .freeform: L10n.freeformTool
+            }
+        }
+        var icon: String {
+            switch self {
+            case .rectangle: "rectangle"
+            case .ellipse: "oval"
+            case .polygon: "pentagon"
+            case .freeform: "lasso"
+            }
+        }
     }
     var kind: Kind = .rectangle
     var filled = false
@@ -81,6 +98,8 @@ struct Mark: Equatable {
     var color: NSColor = .systemRed
     var width: CGFloat = 5
     var shape = ShapeStyle()
+    var lineStyle: LineStyle?
+    var line: LineStyle { lineStyle ?? .standard(for: tool) }
     var opacity: CGFloat = 0.32
     var text = ""
     var typeset: AnnotationLayout?
@@ -121,7 +140,7 @@ struct Mark: Equatable {
     @MainActor func draw(_ g: CGContext, original: CGImage) {
         g.saveGState()
         defer { g.restoreGState() }
-        let r = rect, a = points[0], b = points.last!
+        let r = rect, a = points[0]
         g.setStrokeColor(color.cgColor)
         g.setFillColor(color.cgColor)
         g.setLineWidth(width)
@@ -135,20 +154,14 @@ struct Mark: Equatable {
             switch shape.kind {
             case .rectangle: g.addRect(r)
             case .ellipse: g.addEllipse(in: r)
+            case .polygon, .freeform:
+                g.addPath(contourPath())
+                g.drawPath(using: shape.filled && points.count >= 3 ? .eoFill : .stroke)
+                return
             }
             g.drawPath(using: shape.filled ? .fill : .stroke)
-        case .line:
-            g.move(to: a)
-            g.addLine(to: b)
-            g.strokePath()
-        case .arrow:
-            g.move(to: a)
-            g.addLine(to: b)
-            for wing in arrowWings {
-                g.move(to: b)
-                g.addLine(to: wing)
-            }
-            g.strokePath()
+        case .line, .arrow:
+            if points.count > 1 { LineGeometry(line, points: points, width: width).draw(in: g) }
         case .pen:
             g.addLines(between: points)
             g.strokePath()
@@ -166,10 +179,6 @@ struct Mark: Equatable {
         case .highlight:
             g.setAlpha(opacity)
             g.fill(r)
-        case .redact:
-            g.setShouldAntialias(false)
-            g.setFillColor(NSColor.black.cgColor)
-            g.fill(r.integral)
         case .blur, .mosaic:
             let image = CIImage(cgImage: original)
             let area = r.integral.intersection(image.extent)
@@ -280,17 +289,14 @@ struct Markup {
         if !overlay { g.draw(original, in: CGRect(x: 0, y: 0, width: original.width, height: original.height)) }
         g.clip(to: state.crop)
         if let mask { g.addPath(mask); g.clip() }
-        // Keep opaque masks above every other operation, including filters that sample the source.
-        for masks in [false, true] {
-            for (i, saved) in state.marks.enumerated() where (saved.tool == .redact) == masks {
-                // Preserve stacking order during drags, including under a mask.
-                guard let mark = i == index ? draft : saved else { continue }
-                if mark.rect.insetBy(dx: -mark.width * 5, dy: -mark.width * 5).intersects(g.boundingBoxOfClipPath) {
-                    mark.draw(g, original: original)
-                }
+        // Preserve stacking order while dragging an existing mark.
+        for (i, saved) in state.marks.enumerated() {
+            guard let mark = i == index ? draft : saved else { continue }
+            if mark.rect.insetBy(dx: -mark.width * 6, dy: -mark.width * 6).intersects(g.boundingBoxOfClipPath) {
+                mark.draw(g, original: original)
             }
-            if index == nil, let draft, (draft.tool == .redact) == masks { draft.draw(g, original: original) }
         }
+        if index == nil { draft?.draw(g, original: original) }
     }
 
     func render(_ area: CGRect? = nil) -> CGImage? {

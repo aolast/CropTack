@@ -296,6 +296,7 @@ class Pin: KeyPanel {
             close()
             return
         case .rightMouseDown:
+            if let canvas = editing?.canvas, canvas.placingPoints { canvas.rightMouseDown(with: event); return }
             if editing != nil { super.sendEvent(event); return }
             if lens?.active == true { lens?.dismiss(); return }
             picture.hideLinks()
@@ -306,6 +307,7 @@ class Pin: KeyPanel {
                 input.keyDown(with: event)
                 return
             }
+            if editing?.canvas.handlePathKey(event) == true { return }
             if lens?.handle(event) == true { return }
             if event.keyCode == 53 {
                 if picture.cancelLinkSelection() { return }
@@ -630,7 +632,7 @@ class Pin: KeyPanel {
         guard let editing else { return }
         if action == .cancel { cancelEditing(); return }
         guard action == .copy || action == .save else { return }
-        editing.canvas.finishText()
+        editing.canvas.finishEditing()
         guard let image = editing.canvas.model.render() else { PinFeedback.notify(L10n.renderError, kind: .error, near: self); return }
         if action == .copy { copyImage(image, to: board) } else { PNG.save(image, on: self) }
     }
@@ -649,7 +651,7 @@ class Pin: KeyPanel {
 
     func applyEditing() {
         guard let session = editing else { return }
-        session.canvas.finishText()
+        session.canvas.finishEditing()
         let model = session.canvas.model
         // Keep the cached OCR and bitmap for an unchanged draft, including
         // undo back to the starting point. Retain any new redo history.

@@ -67,7 +67,7 @@ PP-OCRv6 使用官方 [检测模型](https://huggingface.co/PaddlePaddle/PP-OCRv
 | `.build/check size-ui inspect -interfaceLanguage zh-Hans` | 用合成图检查尺寸输入、焦点、键盘操作及靠边布局，英语使用 en |
 | `.build/check panels inspect -interfaceLanguage zh-Hans` | 仅使用合成图复查原地文字、快捷键冲突、长图面板和分段文件，英语使用 en |
 | `.build/check panels font-perf` | 检查截图和贴图文字框的字体、字号、焦点和撤销，记录字体菜单构建延迟和 CPU 时间 |
-| `.build/check marks` | 验证各标注的选择、缩放、线段端点、专属设置、重叠选择、方向键微调、副本撤销与重做、遮挡优先级和贴图再编辑。附加 `inspect` 只记录合成测试窗口 |
+| `.build/check marks` | 验证各标注的选择、缩放、线段端点、专属设置、重叠选择、方向键微调、副本撤销与重做、图层顺序和贴图再编辑。附加 `inspect` 只记录合成测试窗口 |
 | `.build/check wheel-ui` | 用合成事件验证工具栏参数、连续撤销、方向及惯性，附加 `inspect` 查看合成图 |
 | `.build/check nudge-perf` | 在同一选区内模拟按住方向键，记录首步与后续 20 步的延迟、CPU 时间和进程峰值内存 |
 | `.build/check wheel-perf` | 画一支箭头并连续滚动线宽 21 次，记录首次、连续操作及 CPU 和峰值内存 |

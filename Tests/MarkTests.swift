@@ -2,6 +2,10 @@ import AppKit
 
 @MainActor
 func testMarkLayers() async {
+    testLineStyles()
+    let preference = UserDefaults.standard.object(forKey: "preferBlur")
+    defer { UserDefaults.standard.set(preference, forKey: "preferBlur") }
+    UserDefaults.standard.removeObject(forKey: "preferBlur")
     let size = CGRect(x: 0, y: 0, width: 600, height: 400)
     let panel = KeyPanel(size.offsetBy(dx: 120, dy: 140))
     defer { panel.close() }
@@ -21,7 +25,7 @@ func testMarkLayers() async {
     view.mouseDown(with: event(.leftMouseDown, 50, 100))
     view.mouseUp(with: event(.leftMouseUp, 550, 360))
     let tools = view.subviews.compactMap { $0 as? CaptureTools }.first!
-    tools.testButton(L10n.arrow).performClick(nil)
+    tools.testButton(L10n.lineAndArrow).performClick(nil)
     let canvas = view.subviews.compactMap { $0 as? Canvas }.first!
     let empty = canvas.model
     func drag(_ x: CGFloat, _ y: CGFloat, _ dx: CGFloat = 0, _ dy: CGFloat = 0, flags: NSEvent.ModifierFlags = []) {
@@ -44,8 +48,45 @@ func testMarkLayers() async {
         check(i >= 0, "available property")
         menu.performActionForItem(at: i)
     }
-    let cases: [(Tool, ShapeStyle.Kind)] = ShapeStyle.Kind.allCases.map { (.shape, $0) }
-        + [Tool.highlight, .mosaic, .blur, .redact, .pen, .line, .arrow].map { ($0, .rectangle) }
+    let effect = tools.testButton(L10n.effectTool)
+    let row = effect.superview!.subviews.compactMap { $0 as? CaptureButton }
+    check(row.filter { Tool(rawValue: $0.tag)?.isEffect == true }.count == 1 && effect.tag == Tool.mosaic.rawValue,
+          "one effect button defaults to pixelate")
+    effect.performClick(nil)
+    let picker = tools.subviews.flatMap(\.subviews).compactMap { $0 as? NSSegmentedControl }.first { !$0.isHidden }!
+    check(picker.label(forSegment: 0) == L10n.mosaic && picker.label(forSegment: 1) == L10n.blur &&
+          picker.selectedSegment == 0 && effect.visibleRect == effect.bounds, "visible effect options")
+    func chooseEffect(_ index: Int) {
+        picker.selectedSegment = index
+        check(picker.sendAction(picker.action, to: picker.target), "switch effect")
+    }
+    let mosaicIcon = effect.image
+    chooseEffect(1)
+    check(canvas.tool == .blur && effect.tag == Tool.blur.rawValue && effect.image != nil && effect.image !== mosaicIcon &&
+          !canvas.model.canUndo, "switch the drawing effect without adding history")
+    tools.testButton(L10n.lineAndArrow).performClick(nil)
+    check(picker.isHidden, "hide effect options for other tools")
+    effect.performClick(nil)
+    check(canvas.tool == .blur && CaptureTools().testButton(L10n.effectTool).tag == Tool.blur.rawValue,
+          "reuse blur in this capture and a new pin editor")
+    drag(110, 160, 120, 80)
+    property(32)
+    let blurred = canvas.selectedMark!
+    var pixelated = blurred
+    pixelated.tool = .mosaic
+    chooseEffect(0)
+    check(canvas.selectedMark == pixelated && canvas.model.state.marks == [pixelated], "convert the same region and strength")
+    canvas.history(redo: false)
+    check(canvas.selectedMark == blurred && picker.selectedSegment == 1 && effect.tag == Tool.blur.rawValue, "undo effect change")
+    canvas.history(redo: true)
+    check(canvas.selectedMark == pixelated && picker.selectedSegment == 0 && canvas.tool == .mosaic, "redo effect change")
+    canvas.tool = .select
+    drag(170, 200)
+    chooseEffect(1)
+    check(canvas.tool == .select && canvas.selectedMark == blurred, "convert a selected region without leaving pointer mode")
+
+    let cases: [(Tool, ShapeStyle.Kind)] = ShapeStyle.Kind.allCases.filter { !$0.usesContour }.map { (.shape, $0) }
+        + [Tool.highlight, .mosaic, .blur, .pen, .line, .arrow].map { ($0, .rectangle) }
     for (tool, kind) in cases {
         canvas.model = empty
         canvas.tool = tool
@@ -76,8 +117,6 @@ func testMarkLayers() async {
             property(32)
             check(canvas.selectedMark?.width == 8, "filter strength")
             check(!tools.subviews.flatMap(\.subviews).contains { $0 is NSColorWell && !$0.isHidden }, "filter palette")
-        } else if tool == .redact {
-            check(canvas.model.hex(at: CGPoint(x:310,y:240)) == "#000000", "opaque after resize")
         } else {
             canvas.color = .systemBlue
             canvas.stroke = 8
@@ -98,7 +137,7 @@ func testMarkLayers() async {
     canvas.model = empty
     tools.testButton(L10n.shapeTool).performClick(nil)
     let palette = tools.testButton(L10n.rectangle).superview!
-    let paint = palette.subviews.compactMap { $0 as? NSSegmentedControl }.first!
+    let paint = palette.subviews.compactMap { $0 as? NSSegmentedControl }.first { !$0.isHidden }!
     let pixels = palette.subviews.compactMap { $0 as? PixelControls }.first!
     func fill(_ enabled: Bool) {
         paint.selectedSegment = enabled ? 1 : 0
@@ -147,6 +186,69 @@ func testMarkLayers() async {
           "switch back to outline with previous width")
     canvas.tool = .shape
     fill(false)
+    canvas.model = empty
+    let polygon = tools.testButton(L10n.polygonTool)
+    let freeform = tools.testButton(L10n.freeformTool)
+    for button in [polygon, freeform] {
+        let p = button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: view)
+        check(button.image != nil && view.hitTest(p) === button, "new shape icons are visible and clickable")
+    }
+    polygon.performClick(nil)
+    drag(110, 160)
+    drag(230, 160)
+    drag(230, 240)
+    canvas.rightMouseDown(with: event(.rightMouseDown, 230, 240))
+    check(canvas.placingPoints && canvas.canRedo && !canvas.model.canUndo, "right-click undoes one polygon vertex")
+    canvas.history(redo: true)
+    canvas.mouseMoved(with: event(.mouseMoved, 150, 280))
+    drag(112, 161)
+    let triangle = canvas.selectedMark!
+    let inside = CGPoint(x: 300, y: 160)
+    let outside = CGPoint(x: 140, y: 250)
+    check(triangle.isPolygon && triangle.points.count == 3 && !canvas.placingPoints &&
+          triangle.hits(CGPoint(x: 240, y: 200), tolerance: 1, interior: false), "close on the first vertex without preview points")
+    check(!triangle.hits(inside, tolerance: 1, interior: false) && triangle.hits(inside, tolerance: 1, interior: true) &&
+          !triangle.hits(outside, tolerance: 1, interior: true), "polygon hits respect outline and empty corners")
+    drag(230, 240, -20, 10)
+    check(canvas.selectedMark?.points.last == CGPoint(x: 320,y: 300), "drag a polygon vertex")
+    canvas.history(redo: false)
+    check(canvas.model.state.marks == [triangle], "undo vertex edit")
+    canvas.history(redo: false)
+    check(canvas.model.state.marks.isEmpty, "closed polygon undoes in one step")
+    canvas.history(redo: true)
+    drag(200, 160)
+    fill(true)
+    check(canvas.model.hex(at: inside) != "#FFFFFF" && canvas.model.hex(at: outside) == "#FFFFFF", "polygon fill")
+    let filledTriangle = canvas.model.state.marks[0]
+    freeform.performClick(nil)
+    check(canvas.model.state.marks == [filledTriangle] && !canvas.hasSelection, "a new drawing gesture retains existing geometry")
+    drag(300, 160, 120, 80)
+    check(canvas.model.state.marks.count == 1, "a straight drag has no enclosed area")
+    canvas.mouseDown(with: event(.leftMouseDown, 300, 160))
+    for (x,y) in [(300,200),(310,240),(360,250),(410,245),(420,190)] {
+        canvas.mouseDragged(with: event(.leftMouseDragged, CGFloat(x), CGFloat(y)))
+    }
+    canvas.mouseUp(with: event(.leftMouseUp, 420, 160))
+    let traced = canvas.selectedMark!
+    let middle = CGPoint(x: 620, y: 200)
+    check(traced.shape.kind == .freeform && traced.points.count == 7 && traced.hits(middle, tolerance: 1, interior: false)
+          && canvas.model.hex(at: middle) != "#FFFFFF", "freeform closes and fills on release")
+    fill(false)
+    check(canvas.model.hex(at: middle) == "#FFFFFF" && canvas.model.hex(at: CGPoint(x: 620, y: 120)) != "#FFFFFF",
+          "freeform outline includes closing edge")
+    drag(422, 252, 20, 15)
+    check(canvas.selectedMark?.points.count == traced.points.count && canvas.selectedMark?.rect.width == traced.rect.width + 40,
+          "resizing retains each freeform point")
+    polygon.performClick(nil)
+    drag(90, 290)
+    drag(170, 290)
+    view.keyDown(with: key(53))
+    check(!canvas.placingPoints && canvas.model.state.marks.count == 2, "escape discards just the unfinished polygon")
+    drag(90, 290)
+    drag(170, 290)
+    drag(170, 330)
+    view.keyDown(with: key(36))
+    check(canvas.selectedMark?.isPolygon == true && canvas.model.state.marks.count == 3, "return closes polygon")
     tools.testButton(L10n.rectangle).performClick(nil)
 
     canvas.model = empty
@@ -174,27 +276,28 @@ func testMarkLayers() async {
           !pixelsEqual(original, canvas.model.render()!), "send behind without flattening")
     canvas.history(redo: false)
     check(pixelsEqual(original, canvas.model.render()!), "undo stacking")
-    canvas.tool = .redact
+    canvas.tool = .mosaic
     drag(190, 195, 100, 60)
     canvas.tool = .blur
     drag(180, 185, 120, 85)
-    let maskMenu = canvas.layerMenu(at: overlap)!
-    check(maskMenu.item(withTitle: L10n.markFront) == nil && maskMenu.item(withTitle: L10n.markBack) == nil &&
-          maskMenu.item(withTitle: L10n.duplicateMark) != nil && canvas.styleTool == .redact &&
-          canvas.model.hex(at: overlap) == "#000000", "opaque mask stays on top for hits and render")
+    let effectMenu = canvas.layerMenu(at: overlap)!
+    check(effectMenu.item(withTitle: L10n.markFront)?.isEnabled == false &&
+          effectMenu.item(withTitle: L10n.markBack)?.isEnabled == true &&
+          effectMenu.item(withTitle: L10n.duplicateMark) != nil && canvas.styleTool == .blur,
+          "top effect can be duplicated or sent back")
 
     let stack = canvas.model.state
-    let choices = maskMenu.item(withTitle: L10n.chooseLayer)!.submenu!
-    check(choices.items.map(\.tag) == [2,3,1,0] && choices.items.first?.state == .on, "layer menu follows hit priority")
+    let choices = effectMenu.item(withTitle: L10n.chooseLayer)!.submenu!
+    check(choices.items.map(\.tag) == [3,2,1,0] && choices.items.first?.state == .on, "layer menu follows hit priority")
     choices.performActionForItem(at: 3)
     check(canvas.selectedMark == first, "select a covered layer from the menu")
     drag(210, 220, flags: .command)
-    check(canvas.styleTool == .redact, "cycle to top")
+    check(canvas.styleTool == .blur, "cycle to top")
     drag(210, 220, flags: [.command, .shift])
     check(canvas.selectedMark == first && canvas.model.state == stack, "reverse cycle without reordering")
     drag(210, 220, 6, 4)
-    check(canvas.selectedMark == first.moved(dx: 12, dy: 8) && canvas.model.state.marks.dropFirst() == stack.marks.dropFirst()
-          && canvas.model.hex(at: overlap) == "#000000", "drag covered layer without moving the mask")
+    check(canvas.selectedMark == first.moved(dx: 12, dy: 8) && canvas.model.state.marks.dropFirst() == stack.marks.dropFirst(),
+          "drag covered layer without moving the effects")
 
     canvas.model = empty
     canvas.tool = .shape
@@ -279,5 +382,5 @@ func testMarkLayers() async {
     pin.applyEditing()
     pin.edit()
     check(pin.editing!.canvas.model.state.marks.last?.tool == .arrow, "pin retains reordered editable layers")
-    print("Annotation layers, grips, endpoints, styles, ordering, mask priority and pin re-edit PASS")
+    print("Annotation layers, grips, endpoints, styles, ordering and pin re-edit PASS")
 }

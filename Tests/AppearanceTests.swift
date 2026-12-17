@@ -14,6 +14,7 @@ private func checkFloatingSymbols() {
     for name in ["chevron.left", "chevron.right"] {
         images.append((name, FloatingSymbol.image(name, size: 11)!))
     }
+    images.append(("line group", LineControls.icon))
     images.append(("open link", FloatingSymbol.image("arrow.up.right", weight: .semibold)!))
     for (name, image) in images {
         check(image.isTemplate && image.size == CGSize(width: 20, height: 20), "toolbar template \(name)")

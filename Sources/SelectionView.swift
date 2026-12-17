@@ -184,8 +184,7 @@ final class SelectionView: NSView {
     }
     func choose(_ action: CaptureAction) {
         guard loadingWindow == nil || action == .cancel else { return }
-        canvas?.finishText(commit: action != .cancel)
-        if action == .scan { scanCodes(automatic:false); return }
+        canvas?.finishEditing(commit: action != .cancel)
         self.action = action
         finish(self, action == .cancel ? nil : selection)
     }
@@ -269,9 +268,13 @@ final class SelectionView: NSView {
         else if let canvas {
             if canvas.input != nil { hint.stringValue = L10n.textEntryHint }
             else if canvas.isTextStyle { hint.stringValue = L10n.textBoxHint }
+            else if canvas.drawingShape == .polygon { hint.stringValue = L10n.polygonHint }
+            else if canvas.drawingShape == .freeform { hint.stringValue = L10n.freeformHint }
+            else if canvas.pathRoute == .polyline && !canvas.hasSelection { hint.stringValue = L10n.polylineHint }
+            else if canvas.pathRoute == .curve && canvas.hasSelection { hint.stringValue = L10n.curveHint }
+            else if canvas.pathRoute != nil && !canvas.hasSelection { hint.stringValue = L10n.linePlacementHint }
             else if let mark = canvas.selectedMark {
-                if mark.tool == .redact { hint.stringValue = L10n.maskHint }
-                else { hint.stringValue = mark.hasEndpoints ? L10n.endpointHint : L10n.markHint }
+                hint.stringValue = mark.hasEndpoints ? L10n.endpointHint : L10n.markHint
             } else { hint.stringValue = L10n.inlineHelp }
         }
         else if fixed { hint.stringValue = L10n.fixedHelp }
@@ -687,7 +690,7 @@ final class SelectionView: NSView {
         guard waiting, let tools, loadingWindow == nil else { return }
         stopScan()
         if let canvas {
-            canvas.finishText()
+            canvas.finishEditing()
             if canvas.tool == tool && markedDocument == nil {
                 stopDrawing()
                 aids.update(nil,selection:selection,adjusting:false,showHandles:!fixed)
@@ -698,7 +701,7 @@ final class SelectionView: NSView {
         }
         if let target, let window {
             // Edit the real target, including occluded pixels. Keep the same
-            // image for export so dynamic content can't move under a redaction.
+            // image for export so dynamic content can't move under an annotation.
             let area = window.convertToScreen(selection)
             loadingWindow = Task { [weak self] in
                 do {
@@ -738,10 +741,13 @@ final class SelectionView: NSView {
         canvas = view
         addSubview(view, positioned: .below, relativeTo: dimensions)
         view.pickedColor = { [weak self] in self?.tools?.showHex($0) }
-        var typing = false, selectionTool: Tool?
+        var typing = false, selectionTool: Tool?, route: LineStyle.Route?, shape: ShapeStyle.Kind?
         view.changed = { [weak self, weak view] in
             guard let self, let view else { return }
-            if typing != (view.input != nil) || selectionTool != view.selectedMark?.tool {
+            if typing != (view.input != nil) || selectionTool != view.selectedMark?.tool ||
+                route != view.pathRoute || shape != view.drawingShape {
+                shape = view.drawingShape
+                route = view.pathRoute
                 typing = view.input != nil
                 selectionTool = view.selectedMark?.tool
                 updateHint()
@@ -844,7 +850,11 @@ final class SelectionView: NSView {
         }
         confirm(event)
     }
-    override func rightMouseDown(with event: NSEvent) { if lens?.active == true { lens?.dismiss() } else { cancelOperation(nil) } }
+    override func rightMouseDown(with event: NSEvent) {
+        if lens?.active == true { lens?.dismiss() }
+        else if let canvas, canvas.placingPoints { canvas.rightMouseDown(with: event) }
+        else { cancelOperation(nil) }
+    }
     override func cancelOperation(_ sender: Any?) {
         if sizePanel != nil { closeSize(); return }
         cancelDetection()
@@ -856,6 +866,7 @@ final class SelectionView: NSView {
     override func keyDown(with event: NSEvent) {
         if lens?.handle(event) == true || lens?.active == true { return }
         if sizePanel != nil { if event.keyCode == 53 { closeSize() }; return }
+        if canvas?.handlePathKey(event) == true { return }
         if event.keyCode == 53 {
             if loadingWindow != nil || (canvas != nil && markedDocument == nil) {
                 stopDrawing()
@@ -915,11 +926,14 @@ final class SelectionView: NSView {
         guard waiting, start == nil else { return }
         if mode != .scroll && event.modifierFlags.contains(.command) {
             switch event.charactersIgnoringModifiers {
-            case "b": choose(.scan); return
+            case "b":
+                canvas?.finishEditing()
+                scanCodes(automatic: false)
+                return
             case "c": choose(.copy); return
             case "s": choose(.save); return
             case "e":
-                if canvas == nil { activateTool(.arrow) }
+                if canvas == nil { activateTool(.preferredLine) }
                 else { canvas?.tool = .select }
                 return
             default: break

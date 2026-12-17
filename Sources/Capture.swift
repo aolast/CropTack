@@ -254,7 +254,7 @@ final class Capture {
         case .copy: copyImage(image)
         case .save: PNG.save(image)
         case .pin: completion(image, pinFrame ?? region.frame, document)
-        case .scan, .cancel: return
+        case .cancel: return
         }
         last = region
     }

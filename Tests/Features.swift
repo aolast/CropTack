@@ -162,10 +162,10 @@ func testFeatures(_ image: CGImage, size: CGSize) async {
     if !quietTests { await testLongWheel() }
     var model = Markup(image)
     check(pixelsEqual(model.render()!, image), "unchanged image render")
-    let mask = Mark(tool: .redact, points: [CGPoint(x: 0, y: 120), CGPoint(x: 960, y: 280)])
-    model.change { $0.marks.append(mask) }
-    model.change { $0.marks.append(Mark(tool: .mosaic, points: mask.points)) }
-    check(model.hex(at: CGPoint(x: 32, y: 180)) == "#000000", "mask drawn above effects")
+    let points = [CGPoint(x: 0, y: 120), CGPoint(x: 960, y: 280)]
+    model.change { $0.marks.append(Mark(tool: .mosaic, points: points)) }
+    model.change { $0.marks.append(Mark(tool: .shape, points: points, color: .black, shape: ShapeStyle(filled: true))) }
+    check(model.hex(at: CGPoint(x: 32, y: 180)) == "#000000", "filled rectangle drawn above earlier effects")
     model.undo()
     check(model.canRedo && model.state.marks.count == 1, "markup undo")
     model.redo()
@@ -177,7 +177,7 @@ func testFeatures(_ image: CGImage, size: CGSize) async {
     let reopened = CGImageSourceCreateImageAtIndex(CGImageSourceCreateWithData(png as CFData, nil)!, 0, nil)!
     check(pixelsEqual(rendered, reopened), "PNG round trip")
     let read = try! await Reader.shared.recognize(reopened, size: size, engine: .vision)
-    check(!read.all.contains("Snapin") && read.all.contains("截图"), "OCR on redacted output")
+    check(!read.all.contains("Snapin") && read.all.contains("截图"), "OCR on composited output")
     let promise = ImagePromise(rendered)
     check(promise.pasteboardPropertyList(forType: .png) as? Data == png, "drag image matches PNG")
     for style in Tool.allCases where style != .crop && style != .select && style != .picker {
@@ -211,7 +211,7 @@ func testFeatures(_ image: CGImage, size: CGSize) async {
     for y in [1140, 1900] { long.draw(image, in: CGRect(x: 0, y: y, width: 960, height: 280)) }
     let layout = try! await Reader.shared.strips(long.makeImage()!, size: CGSize(width: 480, height: 1280), engine: .vision, dense: false)
     check(layout.all.components(separatedBy: "Snapin").count == 3 && layout.lines.count == 4, "long OCR strip overlap")
-    print("Markup, crop, redaction, PNG, recovery, columns and strip OCR PASS")
+    print("Markup, crop, filled shapes, PNG, recovery, columns and strip OCR PASS")
     await testTextPage()
     guard !quietTests else { return }
     await testWindow(image, size: size)

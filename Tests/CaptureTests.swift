@@ -71,6 +71,7 @@ extension CaptureTools {
               "history has its own section before the output actions")
         check(zip(actions, actions.dropFirst()).allSatisfy { $0.frame.maxX < $1.frame.minX }, "output action order")
         check(history.allSatisfy { !$0.isEnabled }, "history is disabled before editing")
+        check(!(subviews + subviews.flatMap(\.subviews)).contains { $0.toolTip == L10n.scanCodes }, "no scan button")
         func fixedVisible() -> Bool {
             fixed.allSatisfy { $0.superview === self && !$0.isHidden && bounds.contains($0.frame) }
         }
@@ -182,7 +183,6 @@ func testToolbar() async {
         check(b.title.isEmpty && b.imagePosition == .imageOnly && b.image != nil, "icon-only output action")
         check(b.accessibilityLabel() == action.title, "localized output action label")
     }
-    check(button(L10n.cancel).frame.maxX < button(L10n.scanCodes).frame.minX, "cancel separated from copy and pin")
     check(button(L10n.copyResult).frame.width >= 32 && button(L10n.pinResult).frame.width >= 32, "primary targets")
     let prefs = UserDefaults(suiteName:"local.snapin.tests.toolbar")!
     prefs.removeObject(forKey:"disableCaptureTools")
@@ -197,9 +197,12 @@ func testToolbar() async {
     }
     check(!view.subviews.contains { $0 is Canvas },"no canvas until drawing")
     if CommandLine.arguments.contains("inspect") { panel.makeKeyAndOrderFront(nil); await inspect(panel,"bar-compact") }
-    view.keyDown(with: NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
-        windowNumber: panel.windowNumber, context: nil, characters: "e", charactersIgnoringModifiers: "e",
-        isARepeat: false, keyCode: 14)!)
+    func command(_ key: String, code: UInt16) {
+        view.keyDown(with: NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+            windowNumber: panel.windowNumber, context: nil, characters: key, charactersIgnoringModifiers: key,
+            isARepeat: false, keyCode: code)!)
+    }
+    command("e", code: 14)
     check(choice == nil, "shortcut edits without finishing the selection")
     guard let canvas = view.subviews.first(where: { $0 is Canvas }) as? Canvas else { check(false,"inline canvas");return }
     check(view.hitTest(CGPoint(x:200,y:200)) === canvas,"draw in place")
@@ -217,7 +220,7 @@ func testToolbar() async {
     canvas.history(redo: false)
     canvas.history(redo: false)
     check(view.previewRect == source && view.markedDocument == nil && canvas.overlay, "undo crop and frame")
-    button(L10n.arrow).performClick(nil)
+    button(L10n.lineAndArrow).performClick(nil)
     canvas.mouseDown(with:mouse(.leftMouseDown,210,200))
     canvas.mouseDragged(with:mouse(.leftMouseDragged,329,260))
     canvas.mouseUp(with:mouse(.leftMouseUp,329,260))
@@ -226,19 +229,22 @@ func testToolbar() async {
     button(L10n.undo).performClick(nil)
     check(view.markedDocument == nil && button(L10n.redo).isEnabled,"inline undo")
     button(L10n.redo).performClick(nil)
-    button(L10n.redact).performClick(nil)
+    button(L10n.shapeTool).performClick(nil)
+    canvas.shape = ShapeStyle(filled: true)
+    canvas.color = .black
     canvas.mouseDown(with:mouse(.leftMouseDown,370,196))
     canvas.mouseUp(with:mouse(.leftMouseUp,480,244))
-    check(view.markedDocument?.hex(at:CGPoint(x:660,y:160)) == "#000000","inline redaction")
+    check(view.markedDocument?.hex(at:CGPoint(x:660,y:160)) == "#000000","inline filled rectangle")
     check(view.markedDocument?.hex(at:CGPoint(x:660,y:12)) == "#FFFFFF","no toolbar pixels")
+    if !quietTests { // The scan strip is a child window.
+        command("b", code: 11)
+        check(view.lens?.active == true && view.markedDocument != nil, "scan the marked result with Command-B")
+        view.lens?.dismiss()
+        check(view.markedDocument != nil && !bar.isHidden, "back to annotations after scan")
+    }
     for action in CaptureAction.allCases {
-        if quietTests && action == .scan { continue } // The scan strip is a child window.
         button(action.title).performClick(nil)
-        if action == .scan {
-            check(view.lens?.active == true && view.markedDocument != nil, "scan the marked result in place")
-            view.lens?.dismiss()
-            check(view.markedDocument != nil && !bar.isHidden,"back to annotations after scan")
-        } else { check(choice == action, "correct toolbar action") }
+        check(choice == action, "correct toolbar action")
     }
     if CommandLine.arguments.contains("inspect") {
         let room = CGRect(x:0,y:0,width:1000,height:600)
@@ -255,7 +261,7 @@ func testToolbar() async {
         toolbar.testButton(L10n.nextTools).performClick(nil)
         await inspect(preview,"bar-next")
         toolbar.testButton(L10n.previousTools).performClick(nil)
-        toolbar.testButton(L10n.arrow).performClick(nil)
+        toolbar.testButton(L10n.lineAndArrow).performClick(nil)
         let c = v.subviews.compactMap { $0 as? Canvas }.first!
         c.mouseDown(with:mouse(.leftMouseDown,370,270))
         c.mouseUp(with:mouse(.leftMouseUp,520,400))

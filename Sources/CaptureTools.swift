@@ -1,7 +1,7 @@
 import AppKit
 
 enum CaptureAction: Int, CaseIterable {
-    case copy, save, pin, cancel, scan
+    case copy, save, pin, cancel
     // Keep each command's symbol and localized title together. Raw values
     // are only used for AppKit button tags, never to index parallel arrays.
     var presentation: (title: String, symbol: String) {
@@ -10,7 +10,6 @@ enum CaptureAction: Int, CaseIterable {
         case .save: (L10n.save, "square.and.arrow.down")
         case .pin: (L10n.pinResult, "pin.fill")
         case .cancel: (L10n.cancel, "xmark")
-        case .scan: (L10n.scanCodes, "qrcode.viewfinder")
         }
     }
     var title: String { presentation.title }
@@ -119,10 +118,14 @@ final class CaptureTools: FloatingSurface {
         NSColorSampler().show { color in MainActor.assumeIsolated { apply(color) } }
     }
     private var shapeButtons = [CaptureButton]()
+    private let lineButton = CaptureButton(image: LineControls.icon, L10n.lineAndArrow)
+    private let effectButton: CaptureButton
+    private var effectPicker: NSSegmentedControl?
     private lazy var paint = NSSegmentedControl(labels: [L10n.shapeOutline, L10n.shapeFill],
                                                 trackingMode: .selectOne, target: self, action: #selector(changePaint))
     private lazy var pixels = PixelControls()
     private var fontControls: FontControls?
+    private var lineControls: LineControls?
     private var propertyButton: NSButton?
     private var numberButton: NSButton?
     private var paletteAxis: CGFloat = 0
@@ -136,6 +139,8 @@ final class CaptureTools: FloatingSurface {
     // A pin commits to the existing image. A capture creates a new pin or copies.
     init(defaultAction: CaptureAction? = nil) {
         forPin = defaultAction == nil
+        let effect: Tool = UserDefaults.standard.bool(forKey: "preferBlur") ? .blur : .mosaic
+        effectButton = CaptureButton(effect.icon, L10n.effectTool)
         super.init(radius: 18, withinWindow: defaultAction != nil)
         viewport.wantsLayer = true
         viewport.clipsToBounds = true
@@ -146,9 +151,13 @@ final class CaptureTools: FloatingSurface {
             b.action = #selector(page(_:))
             addSubview(b)
         }
+        let line = Tool.preferredLine
         for tool in Tool.allCases {
-            let (icon, title) = tool.presentation
-            let b = CaptureButton(icon, title)
+            if (tool.isEffect && tool != effect) || (tool.isLine && tool != line) { continue }
+            let b: CaptureButton
+            if tool.isLine { b = lineButton }
+            else if tool.isEffect { b = effectButton }
+            else { b = CaptureButton(tool.icon, tool.title) }
             b.tag = tool.rawValue
             b.action = #selector(toolPressed(_:))
             drawing.append(b)
@@ -177,7 +186,7 @@ final class CaptureTools: FloatingSurface {
             viewport.addSubview(b)
             contentWidth += pitch
         }
-        let commands: [CaptureAction] = forPin ? [.cancel, .save, .copy] : [.cancel, .scan, .save, .copy, .pin]
+        let commands: [CaptureAction] = forPin ? [.cancel, .save, .copy] : [.cancel, .save, .copy, .pin]
         var actions = [CaptureButton]()
         for action in commands {
             let (title, symbol) = action.presentation
@@ -258,6 +267,39 @@ final class CaptureTools: FloatingSurface {
         palette.addSubview(paint)
     }
 
+    private func showEffect(_ effect: Tool) {
+        guard effectButton.tag != effect.rawValue else { return }
+        effectButton.tag = effect.rawValue
+        effectButton.image = FloatingSymbol.image(effect.icon)
+    }
+
+    private func syncEffectPicker(_ kind: Tool) {
+        guard let index = Tool.effects.firstIndex(of: kind) else {
+            effectPicker?.isHidden = true
+            return
+        }
+        if effectPicker == nil {
+            let picker = NSSegmentedControl(labels: Tool.effects.map(\.title), trackingMode: .selectOne,
+                                            target: self, action: #selector(changeEffect(_:)))
+            picker.controlSize = .small
+            picker.frame = CGRect(x: 0, y: 1, width: 130, height: 24)
+            picker.setAccessibilityLabel(L10n.effectTool)
+            palette.addSubview(picker)
+            effectPicker = picker
+        }
+        effectPicker?.isHidden = false
+        effectPicker?.selectedSegment = index
+    }
+
+    @objc private func changeEffect(_ picker: NSSegmentedControl) {
+        guard let canvas, Tool.effects.indices.contains(picker.selectedSegment) else { return }
+        let effect = Tool.effects[picker.selectedSegment]
+        canvas.changeEffect(effect)
+        guard canvas.styleTool == effect else { syncEffectPicker(canvas.styleTool); return }
+        showEffect(effect)
+        UserDefaults.standard.set(effect == .blur, forKey: "preferBlur")
+    }
+
     private func layoutPalette() {
         let width = paletteWidth
         // Never squeeze a circular swatch or highlight into an ellipse.
@@ -280,10 +322,12 @@ final class CaptureTools: FloatingSurface {
         frameButton.highlightedTool = (canvas?.model.state.frame ?? .none) != .none
         value.isHidden = canvas?.styleTool != .picker
         if !value.isHidden && value.stringValue.isEmpty { value.stringValue = L10n.picker }
-        undo.isEnabled = canvas?.model.canUndo == true
-        redo.isEnabled = canvas?.model.canRedo == true
+        undo.isEnabled = canvas?.placingPoints == true || canvas?.model.canUndo == true
+        redo.isEnabled = canvas?.canRedo == true
         if selectedTool != canvas?.tool {
             selectedTool = canvas?.tool
+            if let selectedTool, selectedTool.isEffect { showEffect(selectedTool) }
+            if let selectedTool, selectedTool.isLine { lineButton.tag = selectedTool.rawValue }
             pendingReveal = drawing.first { $0.tag == selectedTool?.rawValue }
             revealSelection()
         }
@@ -292,10 +336,11 @@ final class CaptureTools: FloatingSurface {
             b.setAccessibilityValue(b.highlightedTool)
         }
         let kind = canvas?.styleTool ?? .select
-        palette.isHidden = [.select, .crop, .picker, .redact].contains(kind)
+        palette.isHidden = [.select, .crop, .picker].contains(kind)
         if let canvas, !palette.isHidden {
             if palette.superview == nil { buildPalette() }
-            let effect = kind == .mosaic || kind == .blur
+            let effect = kind.isEffect
+            syncEffectPicker(kind)
             let hasProperty = effect || kind == .highlight || kind == .number
             if kind == .text {
                 if fontControls == nil {
@@ -328,6 +373,20 @@ final class CaptureTools: FloatingSurface {
                 for button in shapeButtons { button.isHidden = true }
                 paint.isHidden = true
             }
+            if kind.isLine {
+                if lineControls == nil {
+                    let controls = LineControls()
+                    controls.setFrameOrigin(CGPoint(x: optionsX, y: 0))
+                    controls.finishSize = { [weak self] in self?.finishSize() }
+                    palette.addSubview(controls)
+                    lineControls = controls
+                }
+                if let lineControls {
+                    lineControls.sync(canvas)
+                    pixelX = lineControls.frame.maxX + 4
+                }
+            }
+            lineControls?.isHidden = !kind.isLine
             if kind == .text, let fontControls { pixelX = fontControls.frame.maxX + 4 }
             pixels.isHidden = !canvas.hasStroke && kind != .text
             if !pixels.isHidden {
@@ -337,7 +396,7 @@ final class CaptureTools: FloatingSurface {
             // Keep the color and shape buttons stationary when fill hides the width.
             paletteWidth = pixelX + pixels.frame.width
             if hasProperty {
-                let x: CGFloat = effect ? 0 : optionsX
+                let x = effect ? (effectPicker?.frame.maxX ?? 0) + 8 : optionsX
                 let label = propertyTitle(kind, value: propertyValue(canvas))
                 propertyButton = optionButton(propertyButton, x: x, width: effect ? 184 : 140,
                                               title: label, action: #selector(showProperty))
@@ -469,8 +528,7 @@ final class CaptureTools: FloatingSurface {
     @objc private func changeShape(_ button: CaptureButton) {
         guard let canvas, let kind = ShapeStyle.Kind(rawValue: button.tag) else { return }
         finishSize()
-        canvas.shape.kind = kind
-        applyStyle(canvas)
+        canvas.changeShape(kind)
     }
     @objc private func changePaint() {
         guard let canvas else { return }

@@ -5,6 +5,7 @@ final class Canvas: NSView {
     var overlay = false
     // Remember individual drawing styles across editors without retaining images.
     private static var styles = [Tool: (NSColor, CGFloat)]()
+    private(set) var lineStyle: LineStyle
     private static var preferredShape = ShapeStyle()
     var shape = Canvas.preferredShape
     private static var preferredOpacity: CGFloat = 0.32
@@ -12,9 +13,13 @@ final class Canvas: NSView {
     private static var preferredFont = AnnotationFont()
     var textFont = Canvas.preferredFont
     private(set) var input: AnnotationText?
-    var tool = Tool.arrow {
-        willSet { finishText() }
-        didSet {
+    private var activeTool: Tool
+    var tool: Tool {
+        get { activeTool }
+        set {
+            finishEditing()
+            activeTool = newValue
+            if tool.isLine { lineStyle = .preferred(for: tool) }
             if tool == .shape { shape = Self.preferredShape }
             if tool == .highlight { opacity = Self.preferredOpacity }
             if tool == .text { textFont = Self.preferredFont }
@@ -27,6 +32,16 @@ final class Canvas: NSView {
     var stroke: CGFloat = 5
     var changed: (() -> Void)?
     private var draft: Mark?
+    // Confirmed vertices are separate from the cursor preview and never include it on export.
+    private var vertices = [CGPoint]()
+    private var removedVertices = [CGPoint]()
+    private var vertexTracking: NSTrackingArea?
+    private weak var previewWindow: NSWindow?
+    var placingPoints: Bool { !vertices.isEmpty }
+    private var placingPolygon: Bool { draft?.isPolygon == true }
+    var drawingShape: ShapeStyle.Kind? { tool == .shape && !hasSelection ? shape.kind : nil }
+    var canRedo: Bool { placingPoints ? !removedVertices.isEmpty : model.canRedo }
+    var pathRoute: LineStyle.Route? { styleTool.isLine ? lineStyle.route : nil }
     private var selected: Int?
     private var pickedLayer = false
     private var nudgeGroup: UUID?
@@ -62,18 +77,15 @@ final class Canvas: NSView {
     private func hitMark(at p: CGPoint, picking: Bool) -> Int? {
         if !picking && [.crop, .picker].contains(tool) { return nil }
         let marks = model.state.marks, tolerance = 3*pointSize
-        var hit: Int?, interior: Int?
+        var interior: Int?
         for i in marks.indices.reversed() {
             let mark = marks[i]
             if !picking && mark.tool != tool { continue }
-            if hit != nil && mark.tool != .redact { continue }
-            if mark.hits(p, tolerance: tolerance, interior: false) {
-                if mark.tool == .redact || !picking { return i }
-                hit = i
-            } else if picking && interior == nil && mark.tool == .shape
-                        && mark.hits(p, tolerance: tolerance, interior: true) { interior = i }
+            if mark.hits(p, tolerance: tolerance, interior: false) { return i }
+            if picking && interior == nil && mark.tool == .shape &&
+                mark.hits(p, tolerance: tolerance, interior: true) { interior = i }
         }
-        return hit ?? interior
+        return interior
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -83,6 +95,7 @@ final class Canvas: NSView {
     }
 
     func markCursor(at p: CGPoint) -> NSCursor? {
+        if placingPoints { return .crosshair }
         if let drag { return drag.grip.cursor(dragging: true) }
         guard model.state.crop.contains(p) else { return nil }
         if let grip = controls?.grip(at: p) { return grip.cursor(dragging: false) }
@@ -93,7 +106,10 @@ final class Canvas: NSView {
 
     init(_ model: Markup) {
         self.model = model
-        (color, stroke) = Self.styles[.arrow] ?? (.systemRed, 5)
+        let initial = Tool.preferredLine
+        activeTool = initial
+        lineStyle = .preferred(for: initial)
+        (color, stroke) = Self.styles[initial] ?? (.systemRed, 5)
         super.init(frame: CGRect(origin: .zero, size: model.state.output.size))
         bounds = model.state.output
         AppColor.accent.observe(self, #selector(refreshAccent))
@@ -105,7 +121,7 @@ final class Canvas: NSView {
         addCursorRect(visibleRect, cursor: tool == .select ? .arrow : .crosshair)
         guard superview is PinEditing else { return }
         for mark in model.state.marks where tool == .select || tool == mark.tool {
-            guard !mark.hasEndpoints, mark.tool != .pen, mark.rect.intersects(visibleRect) else { continue }
+            guard !mark.hasEndpoints, !mark.usesContour, mark.tool != .pen, mark.rect.intersects(visibleRect) else { continue }
             addCursorRect(mark.rect.intersection(visibleRect), cursor: .openHand)
         }
         controls?.handles { c, grip in
@@ -114,8 +130,25 @@ final class Canvas: NSView {
         }
     }
 
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow !== window { stopPreviewEvents() }
+        super.viewWillMove(toWindow: newWindow)
+    }
+
+    private func stopPreviewEvents() {
+        previewWindow?.acceptsMouseMovedEvents = false
+        previewWindow = nil
+    }
+
     func clear(keeping index: Int? = nil) {
         model.endAdjustment()
+        if let vertexTracking {
+            stopPreviewEvents()
+            removeTrackingArea(vertexTracking)
+            self.vertexTracking = nil
+            vertices.removeAll()
+            removedVertices.removeAll()
+        }
         selected = index
         pickedLayer = false
         nudgeGroup = nil
@@ -128,7 +161,7 @@ final class Canvas: NSView {
         changed?()
     }
     func setFrameStyle(_ style: ImageFrame) {
-        finishText()
+        finishEditing()
         guard model.state.frame != style else { return }
         model.change { $0.frame = style }
         clear()
@@ -136,7 +169,20 @@ final class Canvas: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let g = NSGraphicsContext.current?.cgContext else { return }
         model.draw(in: g, draft: draft, replacing: draft == nil && input == nil ? nil : selected, overlay:overlay)
-        controls?.draw(in: g, crop: model.state.crop)
+        if placingPoints {
+            g.saveGState()
+            g.setFillColor(NSColor.white.cgColor)
+            g.setStrokeColor(AppColor.accent.color.cgColor)
+            let unit = pointSize
+            g.setLineWidth(unit)
+            for (i, point) in vertices.enumerated() {
+                let radius = (placingPolygon && i == 0 ? 5 : 3)*unit
+                let box = CGRect(origin: point, size: .zero).insetBy(dx: -radius, dy: -radius)
+                g.fillEllipse(in: box)
+                g.strokeEllipse(in: box)
+            }
+            g.restoreGState()
+        } else { controls?.draw(in: g, crop: model.state.crop) }
     }
     private func beginText(_ mark: Mark) {
         var box = mark.rect
@@ -177,9 +223,117 @@ final class Canvas: NSView {
         clear(keeping: index)
     }
 
+    func finishEditing(commit: Bool = true) {
+        finishText(commit: commit)
+        guard placingPoints else { return }
+        if commit, vertices.count >= 2, var mark = draft, !mark.isPolygon || Mark.spansArea(vertices) {
+            mark.points = vertices
+            model.change { $0.marks.append(mark) }
+            clear(keeping: model.state.marks.count-1)
+        } else { clear() }
+    }
+
+    private func beginPath(_ mark: Mark, at origin: CGPoint) {
+        start = nil
+        vertices = [origin]
+        draft = mark
+        draft?.points = vertices
+        let area = NSTrackingArea(rect: .zero, options: [.inVisibleRect, .activeAlways, .mouseMoved, .mouseEnteredAndExited],
+                                  owner: self)
+        // Capture overlays already receive moves. Enable them on a pin only while placing points.
+        if let window, !window.acceptsMouseMovedEvents {
+            previewWindow = window
+            window.acceptsMouseMovedEvents = true
+        }
+        addTrackingArea(area)
+        vertexTracking = area
+        needsDisplay = true
+        changed?()
+    }
+
+    private func path(to endpoint: CGPoint) -> [CGPoint] {
+        if placingPolygon || lineStyle.route == .polyline { return vertices + [endpoint] }
+        return lineStyle.vertices(from: vertices[0], to: endpoint, in: model.state.crop)
+    }
+
+    private func vertex(at p: CGPoint, snap: Bool) -> CGPoint? {
+        guard let last = vertices.last else { return nil }
+        let q = snap ? MarkDrag.snapped(p, from: last) : p
+        return hypot(q.x-last.x, q.y-last.y) > 1 ? q : nil
+    }
+
+    private func previewVertex(_ point: CGPoint?) {
+        guard let old = draft else { return }
+        let points = point.map { path(to: $0) } ?? vertices
+        guard old.points != points else { return }
+        draft?.points = points
+        let pad = max(6*pointSize, stroke*6)
+        if placingPolygon || lineStyle.route == .curve {
+            setNeedsDisplay(old.rect.union(draft!.rect).insetBy(dx: -pad, dy: -pad))
+            return
+        }
+        let last = vertices.last!
+        var dirty = CGRect(origin: last, size: .zero)
+        for p in [old.points.last!, points.last!] { dirty = dirty.union(CGRect(origin: p, size: .zero)) }
+        setNeedsDisplay(dirty.insetBy(dx: -pad, dy: -pad))
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        guard placingPoints else { super.mouseMoved(with: event); return }
+        let p = convert(event.locationInWindow, from: nil)
+        previewVertex(model.state.crop.contains(p) ? vertex(at: p, snap: event.modifierFlags.contains(.shift)) : nil)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        if placingPoints { previewVertex(nil) }
+        else { super.mouseExited(with: event) }
+    }
+
+    func handlePathKey(_ event: NSEvent) -> Bool {
+        guard placingPoints else { return false }
+        switch event.keyCode {
+        case 36, 76: finishEditing()
+        case 53: clear()
+        case 51, 117: removeVertex()
+        default: return false
+        }
+        return true
+    }
+
+    private func removeVertex() {
+        guard vertices.count > 1 else { clear(); return }
+        removedVertices.append(vertices.removeLast())
+        draft?.points = vertices
+        needsDisplay = true
+        if removedVertices.count == 1 { changed?() }
+    }
+
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
         guard model.state.crop.contains(p) else { return }
+        if placingPoints {
+            let multiple = placingPolygon || lineStyle.route == .polyline
+            if placingPolygon && vertices.count >= 3 && hypot(p.x-vertices[0].x, p.y-vertices[0].y) <= 6*pointSize {
+                finishEditing()
+                return
+            }
+            if multiple && event.clickCount >= 2 { finishEditing(); return }
+            if let q = vertex(at: p, snap: event.modifierFlags.contains(.shift)) {
+                if !multiple {
+                    vertices = path(to: q)
+                    finishEditing()
+                    return
+                }
+                vertices.append(q)
+                if !removedVertices.isEmpty {
+                    removedVertices.removeAll()
+                    changed?()
+                }
+                draft?.points = vertices
+                needsDisplay = true
+            }
+            return
+        }
         if event.modifierFlags.contains(.command), input == nil {
             let layers = layers(at: p)
             guard !layers.isEmpty else { return }
@@ -214,7 +368,20 @@ final class Canvas: NSView {
         clear()
         if picking { return }
         var mark = Mark(tool: tool, points: [p], color: color, width: stroke)
-        if tool == .shape { mark.shape = shape }
+        if tool.isLine {
+            mark.lineStyle = lineStyle
+            if lineStyle.route == .polyline {
+                beginPath(mark, at: p)
+                return
+            }
+        }
+        if tool == .shape {
+            mark.shape = shape
+            if mark.isPolygon {
+                beginPath(mark, at: p)
+                return
+            }
+        }
         if tool == .highlight { mark.opacity = opacity }
         switch tool {
         case .picker:
@@ -238,6 +405,7 @@ final class Canvas: NSView {
         }
     }
     override func mouseDragged(with event: NSEvent) {
+        if placingPoints { mouseMoved(with: event); return }
         guard start != nil || drag != nil else { return }
         autoscroll(with: event)
         var p = convert(event.locationInWindow, from: nil)
@@ -269,7 +437,7 @@ final class Canvas: NSView {
                     guard extent.intersects(crop) else { return }
                 }
                 draft = mark
-                let pad = max(10*unit, max(old.width,mark.width) * (mark.tool == .arrow ? 5 : 1))
+                let pad = max(10*unit, max(old.width,mark.width) * (mark.hasEndpoints ? 6 : 1))
                 setNeedsDisplay(old.rect.union(mark.rect).insetBy(dx: -pad, dy: -pad))
             }
             return
@@ -287,7 +455,17 @@ final class Canvas: NSView {
         }
         p.x = min(model.state.crop.maxX, max(model.state.crop.minX, p.x))
         p.y = min(model.state.crop.maxY, max(model.state.crop.minY, p.y))
-        if tool == .pen {
+        if tool == .shape && shape.kind == .freeform {
+            guard let tail = draft?.points.suffix(2), let last = tail.last,
+                  hypot(p.x-last.x, p.y-last.y) >= pointSize else { return }
+            // Only the last curve and the closing edge change as the hand moves.
+            var dirty = CGRect(origin: start, size: .zero)
+            for q in tail { dirty = dirty.union(CGRect(origin: q, size: .zero)) }
+            draft?.points.append(p)
+            let pad = stroke/2 + 2*pointSize
+            setNeedsDisplay(dirty.union(CGRect(origin: p, size: .zero)).insetBy(dx: -pad, dy: -pad))
+            return
+        } else if tool == .pen {
             draft?.points.append(p)
         } else {
             if event.modifierFlags.contains(.shift) {
@@ -295,11 +473,11 @@ final class Canvas: NSView {
                 if tool == .shape {
                     let d = min(abs(dx), abs(dy))
                     p = CGPoint(x:start.x + (dx < 0 ? -d : d), y:start.y + (dy < 0 ? -d : d))
-                } else if tool == .line || tool == .arrow {
+                } else if tool.isLine {
                     p = MarkDrag.snapped(p, from: start)
                 }
             }
-            draft?.points = [start, p]
+            draft?.points = tool.isLine ? lineStyle.vertices(from: start, to: p, in: model.state.crop) : [start, p]
         }
         needsDisplay = true
     }
@@ -326,7 +504,15 @@ final class Canvas: NSView {
             changed?()
             return
         }
-        guard start != nil else { return }
+        guard let origin = start else { return }
+        if tool.isLine, let draft {
+            // A click fixes the first endpoint. Longer drags still draw in one gesture.
+            let p = convert(event.locationInWindow, from: nil)
+            if hypot(p.x-origin.x, p.y-origin.y) <= 2*pointSize {
+                beginPath(draft, at: origin)
+                return
+            }
+        }
         mouseDragged(with: event)
         start = nil
         guard let mark = draft else { return }
@@ -336,7 +522,7 @@ final class Canvas: NSView {
             if area.width >= 2 && area.height >= 2 {
                 model.change { $0.crop = area }
             }
-        } else if max(mark.rect.width, mark.rect.height) > 1 {
+        } else if mark.usesContour ? Mark.spansArea(mark.points) : max(mark.rect.width, mark.rect.height) > 1 {
             model.change { $0.marks.append(mark) }
             selected = model.state.marks.count - 1
         }
@@ -346,6 +532,7 @@ final class Canvas: NSView {
         let mark = model.state.marks[index]
         (color, stroke) = (mark.color, mark.width)
         if mark.tool == .text { textFont = mark.textFont }
+        if mark.hasEndpoints { lineStyle = mark.line }
         if mark.tool == .shape { shape = mark.shape }
         if mark.tool == .highlight { opacity = mark.opacity }
         clear(keeping: index)
@@ -376,6 +563,12 @@ final class Canvas: NSView {
             if tool == .shape { Self.preferredShape = shape }
             if tool == .highlight { Self.preferredOpacity = opacity }
         }
+        if placingPoints {
+            draft?.color = color
+            draft?.width = stroke
+            if placingPolygon { draft?.shape = shape }
+            needsDisplay = true
+        }
         if let selected {
             let color = color, stroke = stroke
             var mark = model.state.marks[selected]
@@ -398,11 +591,95 @@ final class Canvas: NSView {
         let old = model.state.marks[index]
         if let group { model.adjust(mark, at: index, group: group) }
         else { model.change { $0.marks[index] = mark } }
-        let pad = max(10*pointSize, max(old.width,mark.width) * (mark.tool == .arrow ? 5 : 1))
+        let pad = max(10*pointSize, max(old.width,mark.width) * (mark.hasEndpoints ? 6 : 1))
         setNeedsDisplay(old.rect.union(mark.rect).insetBy(dx: -pad, dy: -pad))
         if old.rect != mark.rect { window?.invalidateCursorRects(for: self) }
         // Holding an arrow changes no style, selection or canvas geometry.
         if !positionOnly || history != (model.canUndo, model.canRedo) { changed?() }
+    }
+
+    func changeShape(_ kind: ShapeStyle.Kind) {
+        guard styleTool == .shape, kind != shape.kind, canAdjustStyle else { return }
+        // A bounding box cannot describe a hand-drawn path. Keep that mark
+        // intact and start a new shape when changing drawing gestures.
+        if kind.usesContour || shape.kind.usesContour {
+            finishEditing()
+            if tool == .select { activeTool = .shape }
+            shape.kind = kind
+            clear()
+            restyle()
+        } else {
+            shape.kind = kind
+            restyle(group: UUID())
+            if !hasSelection { changed?() }
+        }
+    }
+
+    func changeLineTool(_ kind: Tool) {
+        guard kind.isLine, styleTool.isLine, kind != styleTool, canAdjustStyle else { return }
+        if tool.isLine { Tool.preferredLine = kind }
+        guard hasSelection || placingPoints else {
+            tool = kind
+            return
+        }
+        // A path already on the canvas keeps its geometry, stroke and dash pattern.
+        let preset = LineStyle.preferred(for: kind)
+        lineStyle.start = preset.start
+        lineStyle.end = preset.end
+        if tool.isLine { activeTool = kind }
+        if let selected, var mark = selectedMark {
+            mark.tool = kind
+            mark.lineStyle = lineStyle
+            replaceMark(mark, at: selected, group: UUID())
+            window?.invalidateCursorRects(for: self)
+        } else {
+            draft?.tool = kind
+            draft?.lineStyle = lineStyle
+            needsDisplay = true
+            changed?()
+        }
+    }
+
+    func changeLineStyle(_ style: LineStyle) {
+        guard styleTool.isLine, canAdjustStyle, style != lineStyle else { return }
+        if placingPoints && lineStyle.route != style.route {
+            if vertices.count > 1 { finishEditing() }
+            else {
+                draft?.points = vertices
+                removedVertices.removeAll()
+            }
+        }
+        let previous = lineStyle
+        lineStyle = style
+        style.remember(for: styleTool)
+        if let selected, var mark = selectedMark {
+            if previous.route != style.route {
+                let a = mark.points[0], b = mark.points.last!
+                if style.route == .straight || mark.points.count != 3 {
+                    mark.points = style.vertices(from: a, to: b, in: model.state.crop)
+                }
+            }
+            mark.lineStyle = style
+            replaceMark(mark, at: selected, group: UUID())
+            window?.invalidateCursorRects(for: self)
+        } else {
+            draft?.lineStyle = style
+            if placingPoints { needsDisplay = true }
+            changed?()
+        }
+    }
+
+    func changeEffect(_ effect: Tool) {
+        guard canAdjustStyle, effect.isEffect, styleTool.isEffect, effect != styleTool else { return }
+        guard let selected, var mark = selectedMark else {
+            tool = effect
+            return
+        }
+        // Keep the selected region and its strength, including in pointer mode.
+        mark.tool = effect
+        if tool.isEffect { activeTool = effect }
+        replaceMark(mark, at: selected, group: UUID())
+        window?.invalidateCursorRects(for: self)
     }
 
     func renumber(_ number: Int, group: UUID? = nil) {
@@ -480,17 +757,17 @@ final class Canvas: NSView {
     // Enumerate the full stack only for an explicit selection command.
     // Keep the common hover path allocation-free for rectangular marks.
     private func layers(at p: CGPoint) -> [Int] {
-        var masks: [Int] = [], hits: [Int] = [], interiors: [Int] = []
+        var hits: [Int] = [], interiors: [Int] = []
         let tolerance = 3*pointSize
         for i in model.state.marks.indices.reversed() {
             let mark = model.state.marks[i]
             if mark.hits(p, tolerance: tolerance, interior: false) {
-                if mark.tool == .redact { masks.append(i) } else { hits.append(i) }
+                hits.append(i)
             } else if mark.tool == .shape && mark.hits(p, tolerance: tolerance, interior: true) {
                 interiors.append(i)
             }
         }
-        return masks + hits + interiors
+        return hits + interiors
     }
 
     private func pickLayer(_ index: Int) {
@@ -533,16 +810,14 @@ final class Canvas: NSView {
             picker.submenu = choices
             menu.addItem(.separator())
         }
-        if selectedMark?.tool != .redact {
-            let layers = model.state.marks.indices.filter { model.state.marks[$0].tool != .redact }
-            for (label, toFront) in [(L10n.markFront,true), (L10n.markBack,false)] {
-                let item = menu.addItem(withTitle: label, action: #selector(reorder(_:)), keyEquivalent: "")
-                item.target = self
-                item.tag = toFront ? 1 : 0
-                item.isEnabled = index != (toFront ? layers.last : layers.first)
-            }
-            menu.addItem(.separator())
+        let layers = model.state.marks.indices
+        for (label, toFront) in [(L10n.markFront,true), (L10n.markBack,false)] {
+            let item = menu.addItem(withTitle: label, action: #selector(reorder(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = toFront ? 1 : 0
+            item.isEnabled = index != (toFront ? layers.last : layers.first)
         }
+        menu.addItem(.separator())
         let duplicate = menu.addItem(withTitle: L10n.duplicateMark, action: #selector(duplicateSelected), keyEquivalent: "d")
         duplicate.keyEquivalentModifierMask = .command
         duplicate.target = self
@@ -551,12 +826,13 @@ final class Canvas: NSView {
         return menu
     }
     override func rightMouseDown(with event: NSEvent) {
+        if placingPoints { removeVertex(); return }
         if let menu = layerMenu(at: convert(event.locationInWindow, from: nil)) {
             NSMenu.popUpContextMenu(menu, with: event, for: self)
         }
     }
     @objc private func reorder(_ item: NSMenuItem) {
-        guard let selected, selectedMark?.tool != .redact else { return }
+        guard let selected else { return }
         let destination = item.tag == 1 ? model.state.marks.count - 1 : 0
         guard selected != destination else { return }
         model.change { state in
@@ -573,9 +849,21 @@ final class Canvas: NSView {
         clear()
     }
     func history(redo: Bool) {
+        if placingPoints {
+            if !redo { removeVertex() }
+            else if let q = removedVertices.popLast() {
+                vertices.append(q)
+                draft?.points = vertices
+                needsDisplay = true
+                if removedVertices.isEmpty { changed?() }
+            }
+            return
+        }
         finishText()
         if let index = redo ? model.redo() : model.undo() {
-            if tool != .select && tool != model.state.marks[index].tool { tool = .select }
+            let restored = model.state.marks[index].tool
+            if (tool.isEffect && restored.isEffect) || (tool.isLine && restored.isLine) { activeTool = restored }
+            else if tool != .select && tool != restored { tool = .select }
             selectMark(index)
             pickedLayer = true
         } else { clear() }

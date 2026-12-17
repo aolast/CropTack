@@ -29,7 +29,7 @@ func testParameterWheel() async {
     view.mouseDown(with: mouse(.leftMouseDown,60,110))
     view.mouseUp(with: mouse(.leftMouseUp,600,340))
     let bar = view.subviews.compactMap { $0 as? CaptureTools }.first!
-    bar.testButton(L10n.arrow).performClick(nil)
+    bar.testButton(L10n.lineAndArrow).performClick(nil)
     let canvas = view.subviews.compactMap { $0 as? Canvas }.first!
     let empty = canvas.model
     func draw(_ tool: Tool) {
@@ -81,7 +81,7 @@ func testParameterWheel() async {
         return
     }
     let first = canvas.selectedMark!
-    let viewport = bar.testButton(L10n.arrow).superview!
+    let viewport = bar.testButton(L10n.lineAndArrow).superview!
     let origin = viewport.bounds.origin
     wheel(width)
     wheel(control(bar,L10n.strokeLarger))

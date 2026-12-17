@@ -1,22 +1,44 @@
 import AppKit
 
 extension Mark {
-    var hasEndpoints: Bool { tool == .line || tool == .arrow }
+    var hasEndpoints: Bool { tool.isLine }
+    var isPolygon: Bool { tool == .shape && shape.kind == .polygon }
+    var usesContour: Bool { tool == .shape && shape.kind.usesContour }
 
-    var arrowWings: [CGPoint] {
-        let a = points[0], b = points.last!
-        let angle = atan2(b.y - a.y, b.x - a.x)
-        let length = min(width * 5, hypot(b.y - a.y, b.x - a.x) * 0.55)
-        return [-0.5, 0.5].map { offset in
-            CGPoint(x: b.x - length * cos(angle + offset), y: b.y - length * sin(angle + offset))
+    // Reject taps and straight drags without rejecting self-crossing contours.
+    static func spansArea(_ points: [CGPoint]) -> Bool {
+        guard points.count >= 3 else { return false }
+        let a = points[0]
+        guard let b = points.first(where: { hypot($0.x-a.x, $0.y-a.y) > 1 }) else { return false }
+        let dx = b.x-a.x, dy = b.y-a.y, length = hypot(dx, dy)
+        return points.contains { abs(dx*($0.y-a.y) - dy*($0.x-a.x)) > length }
+    }
+
+    // Drawing and hit testing share the same closed path. Midpoint quadratics
+    // smooth hand motion without overshooting the recorded bounds.
+    func contourPath() -> CGPath {
+        let path = CGMutablePath()
+        guard points.count >= 2 else { return path }
+        if isPolygon || points.count == 2 {
+            path.addLines(between: points)
+        } else {
+            path.move(to: points[0])
+            for i in 1..<(points.count - 1) {
+                let a = points[i], b = points[i+1]
+                path.addQuadCurve(to: CGPoint(x: (a.x+b.x)/2, y: (a.y+b.y)/2), control: a)
+            }
+            path.addLine(to: points.last!)
         }
+        if points.count >= 3 { path.closeSubpath() }
+        return path
     }
 
     // Avoid selecting the empty corners of a diagonal line or a curved path.
     func hits(_ p: CGPoint, tolerance: CGFloat, interior: Bool) -> Bool {
         let r = rect
         let d = tolerance + (tool == .shape && shape.filled ? 0 : width / 2)
-        guard r.insetBy(dx: -d, dy: -d).contains(p) || tool == .arrow else { return false }
+        let pad = hasEndpoints ? width*5+d : d
+        guard r.insetBy(dx: -pad, dy: -pad).contains(p) else { return false }
         func near(_ a: CGPoint, _ b: CGPoint) -> Bool {
             let dx = b.x - a.x, dy = b.y - a.y
             let length = dx * dx + dy * dy
@@ -31,9 +53,14 @@ extension Mark {
         }
         switch tool {
         case .arrow, .line:
-            if near(points[0], points.last!) { return true }
-            return tool == .arrow && r.insetBy(dx: -width*5-d, dy: -width*5-d).contains(p)
-                && arrowWings.contains { near(points.last!, $0) }
+            if line.route != .curve {
+                for i in points.indices.dropFirst() where near(points[i-1], points[i]) { return true }
+                func atTip(_ point: CGPoint) -> Bool {
+                    abs(p.x-point.x) <= pad && abs(p.y-point.y) <= pad
+                }
+                if !(line.start != .none && atTip(points[0]) || line.end != .none && atTip(points.last!)) { return false }
+            }
+            return LineGeometry(line, points: points, width: width).hits(p, tolerance: tolerance)
         case .pen:
             for i in points.indices.dropFirst() where near(points[i-1], points[i]) { return true }
             return false
@@ -42,6 +69,10 @@ extension Mark {
             switch shape.kind {
             case .rectangle: return solid || !r.insetBy(dx: d, dy: d).contains(p)
             case .ellipse: return ellipse(r.insetBy(dx: -d, dy: -d)) && (solid || !ellipse(r.insetBy(dx: d, dy: d)))
+            case .polygon, .freeform:
+                let path = contourPath()
+                if solid && path.contains(p, using: .evenOdd) { return true }
+                return path.copy(strokingWithWidth: 2*d, lineCap: .round, lineJoin: .round, miterLimit: 1).contains(p)
             }
         case .number: return ellipse(r.insetBy(dx: -tolerance, dy: -tolerance))
         default: return r.insetBy(dx: -tolerance, dy: -tolerance).contains(p)
@@ -66,21 +97,26 @@ enum MarkGrip: Equatable {
 struct MarkControls {
     let box: CGRect
     let endpoints: [CGPoint]?
+    let polygon: Bool
+    let curve: Bool
     let unit: CGFloat
     let outline: CGRect
 
     init(box: CGRect, mark: Mark?, unit: CGFloat) {
         self.box = box
         self.unit = unit
-        endpoints = mark?.hasEndpoints == true ? mark?.points : nil
-        outline = box.insetBy(dx: -4*unit, dy: -4*unit)
+        curve = mark?.hasEndpoints == true && mark?.line.route == .curve
+        polygon = mark?.isPolygon == true
+        endpoints = mark?.hasEndpoints == true || polygon ? mark?.points : nil
+        let margin = (polygon ? 8 : 4)*unit
+        outline = box.insetBy(dx: -margin, dy: -margin)
     }
 
     private static let sides = [(-1,1), (1,1), (1,-1), (-1,-1), (0,1), (1,0), (0,-1), (-1,0)]
     func handles(_ visit: (CGPoint, MarkGrip) -> Void) {
         if let endpoints {
             for (i, p) in endpoints.enumerated() { visit(p, .endpoint(i)) }
-            return
+            if !polygon { return }
         }
         for (x, y) in Self.sides {
             if (x == 0 && outline.width < 18*unit) || (y == 0 && outline.height < 18*unit) { continue }
@@ -101,7 +137,7 @@ struct MarkControls {
             }
         }
         if let best { return best }
-        if endpoints == nil, outline.insetBy(dx: -radius, dy: -radius).contains(p),
+        if endpoints == nil || polygon, outline.insetBy(dx: -radius, dy: -radius).contains(p),
            !outline.insetBy(dx: radius, dy: radius).contains(p) { return .move }
         return nil
     }
@@ -113,11 +149,26 @@ struct MarkControls {
         g.setLineWidth(unit)
         g.setStrokeColor(AppColor.accent.color.cgColor)
         g.setFillColor(NSColor.white.cgColor)
-        if endpoints == nil { g.stroke(outline) }
-        handles { c, _ in
+        if endpoints == nil || polygon { g.stroke(outline) }
+        if curve, let endpoints, endpoints.count == 3 {
+            g.saveGState()
+            g.setLineDash(phase: 0, lengths: [3*unit, 3*unit])
+            g.addLines(between: endpoints)
+            g.strokePath()
+            g.restoreGState()
+        }
+        handles { c, grip in
             let r = CGRect(x: c.x - 3*unit, y: c.y - 3*unit, width: 6*unit, height: 6*unit)
-            g.fillEllipse(in: r)
-            g.strokeEllipse(in: r)
+            let square: Bool
+            if case .edge = grip { square = polygon }
+            else { square = curve && grip == .endpoint(1) }
+            if square {
+                g.fill(r)
+                g.stroke(r)
+            } else {
+                g.fillEllipse(in: r)
+                g.strokeEllipse(in: r)
+            }
         }
     }
 }
@@ -149,10 +200,17 @@ struct MarkDrag {
         switch grip {
         case .move: return source.moved(dx: dx, dy: dy)
         case .endpoint(let i):
-            let other = source.points[1-i]
+            guard source.points.count > 1 else { return source }
+            let other = source.points[i == 0 ? (source.isPolygon ? source.points.count-1 : 1) : i-1]
             var q = CGPoint(x: source.points[i].x+dx, y: source.points[i].y+dy)
             if snap { q = Self.snapped(q, from: other) }
-            if hypot(q.x-other.x, q.y-other.y) > 1 { mark.points[i] = q }
+            guard hypot(q.x-other.x, q.y-other.y) > 1 else { return source }
+            if source.isPolygon || (i > 0 && i+1 < source.points.count) {
+                let next = source.points[(i+1) % source.points.count]
+                guard hypot(q.x-next.x, q.y-next.y) > 1 else { return source }
+            }
+            mark.points[i] = q
+            if source.isPolygon && !Mark.spansArea(mark.points) { return source }
         case .edge(let x, let y):
             if source.tool == .number {
                 let delta = (CGFloat(x)*dx + CGFloat(y)*dy) / CGFloat(abs(x)+abs(y))
@@ -160,7 +218,7 @@ struct MarkDrag {
                 return mark
             }
             let target = rect(to: p, minimum: 4*unit)
-            if source.tool == .pen {
+            if source.tool == .pen || source.usesContour {
                 mark.points = source.points.map {
                     CGPoint(x: box.width == 0 ? box.minX : target.minX + ($0.x-box.minX)*target.width/box.width,
                             y: box.height == 0 ? box.minY : target.minY + ($0.y-box.minY)*target.height/box.height)
