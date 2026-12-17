@@ -48,6 +48,15 @@ private func checkFloatingSymbols() {
 @MainActor
 func testAppearance() {
     checkFloatingSymbols()
+    let dimensions = SelectionLabel(digits: true), hint = SelectionLabel(digits: false)
+    dimensions.stringValue = "960 × 540"
+    hint.stringValue = L10n.inlineHelp
+    check(dimensions.frame.height == 22 && hint.frame.height == 24,
+          "selection labels keep their heights after text measurement")
+    check(PinFeedback.Notice.success.presentation.seconds == 1.5 &&
+          PinFeedback.Notice.info.presentation.seconds == 2.5 &&
+          PinFeedback.Notice.warning.presentation.seconds == 4 &&
+          PinFeedback.Notice.error.presentation.seconds == 4, "notification reading times")
     let prefs = UserDefaults.standard
     let keys = ["themeColor", "themeColorRGB", "iconDotColor", "iconDotColorRGB"]
     let previous = keys.map { prefs.object(forKey: $0) }

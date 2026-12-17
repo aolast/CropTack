@@ -1,5 +1,7 @@
 # CropTack 开发指南
 
+[设计导则](DESIGN.md) · [交互式组件手册](Design/guide.html) · [设计参数](Sources/DesignTokens.swift)
+
 [使用说明](GUIDE.md) · [窗口与弹窗清单](WINDOWS.md) · [签名与发布](RELEASE.md) · [验证范围](ROADMAP.md) · [性能记录](PERFORMANCE.md)
 
 ## 构建
@@ -41,6 +43,10 @@
 ## OCR 运行方式
 
 PP-OCRv6 使用官方 [检测模型](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx) 和 [识别模型](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx)。CPU 和 Core ML 通过 ONNX Runtime 推理，CPU 线程池限制为两线程并关闭空转。MLX 使用同一套权重的混合精度版本和动态尺寸输入。Core ML 版本使用固定画布，在系统缓存目录下保存转换后的模型，不写入截图。检测输入最长边限制在 960 像素，识别单行最长 960 像素。默认按需加载，CPU 和 Core ML 空闲约 30 秒后卸载，MLX 约 12 秒。切换引擎时卸载旧模型。运行失败会尝试回退到 Vision。所有引擎共用串行后台任务。退出截图会话后释放屏幕快照。
+
+## 界面设计
+
+下载源码后可直接打开 `Design/guide.html`，无需启动服务器。改动共享样式先查 `Sources/DesignTokens.swift`，运行 `make design` 同步手册。修改示例时编辑 HTML 的布局、样式和交互部分，保留由工具生成的 `tokens` 数据块。运行 `make check-design` 验证数值与原生组件一致。
 
 ## 新增界面文案
 

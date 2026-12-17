@@ -20,7 +20,7 @@ final class CaptureButton: NSButton {
     var highlightedTool = false { didSet { if oldValue != highlightedTool { updateFill() } } }
     private var hovering = false
     var highlightFrame: CGRect {
-        let side = min(26, bounds.width, bounds.height)
+        let side = min(DesignTokens.Toolbar.disk, bounds.width, bounds.height)
         return CGRect(x: bounds.midX - side/2, y: bounds.midY - side/2, width: side, height: side)
     }
     @objc private func updateFill() {
@@ -33,17 +33,19 @@ final class CaptureButton: NSButton {
         let disk = NSBezierPath(ovalIn: highlightFrame)
         if primary || highlightedTool {
             let accent = AppColor.accent.color
-            (primary ? accent : accent.withAlphaComponent(0.32)).setFill()
+            (primary ? accent : accent.withAlphaComponent(DesignTokens.Color.selected)).setFill()
             disk.fill()
         }
         if isEnabled && (hovering || isHighlighted) {
-            (contentTintColor ?? .labelColor).withAlphaComponent(isHighlighted ? 0.20 : 0.10).setFill()
+            let alpha = isHighlighted ? DesignTokens.Color.pressed : DesignTokens.Color.hover
+            (contentTintColor ?? .labelColor).withAlphaComponent(alpha).setFill()
             disk.fill()
         }
         super.draw(dirtyRect)
     }
 
-    convenience init(_ symbol: String, _ label: String, primary: Bool = false, pointSize: CGFloat = 14) {
+    convenience init(_ symbol: String, _ label: String, primary: Bool = false,
+                     pointSize: CGFloat = DesignTokens.Symbol.standard) {
         self.init(image: FloatingSymbol.image(symbol, size: pointSize), label, primary: primary)
     }
 
@@ -89,19 +91,20 @@ final class CaptureTools: FloatingSurface {
     private let custom = NSColorWell()
     private let value = NSTextField(labelWithString: "")
     private let forPin: Bool
-    private static let buttonSize: CGFloat = 30
-    private static let rowInset: CGFloat = 3
-    private static let optionsHeight: CGFloat = 29
-    private static let rowHeight = buttonSize + 2 * rowInset
+    private typealias Layout = DesignTokens.Toolbar
+    private static let buttonSize = Layout.target
+    private static let rowInset = Layout.inset
+    private static let optionsHeight = Layout.optionRow
+    private static let rowHeight = Layout.height
     static let pinClearance = rowHeight + optionsHeight + 19
 
     // One clipped row. Scrolling only changes the viewport origin, never the
     // palette, output buttons, canvas, or the pin's own scroll position.
     private let viewport = NSView()
-    private let previous = CaptureButton("chevron.left", L10n.previousTools, pointSize: 11)
-    private let next = CaptureButton("chevron.right", L10n.nextTools, pointSize: 11)
-    private let buttonGap: CGFloat = 4
-    private var pitch: CGFloat { Self.buttonSize + buttonGap }
+    private let previous = CaptureButton("chevron.left", L10n.previousTools, pointSize: DesignTokens.Symbol.chevron)
+    private let next = CaptureButton("chevron.right", L10n.nextTools, pointSize: DesignTokens.Symbol.chevron)
+    private let buttonGap = Layout.gap
+    private let pitch = Layout.pitch
     private var contentWidth: CGFloat = 0
     private var selectedTool: Tool?
     private var pendingReveal: CaptureButton?
@@ -141,7 +144,7 @@ final class CaptureTools: FloatingSurface {
         forPin = defaultAction == nil
         let effect: Tool = UserDefaults.standard.bool(forKey: "preferBlur") ? .blur : .mosaic
         effectButton = CaptureButton(effect.icon, L10n.effectTool)
-        super.init(radius: 18, withinWindow: defaultAction != nil)
+        super.init(radius: Self.rowHeight / 2, withinWindow: defaultAction != nil)
         viewport.wantsLayer = true
         viewport.clipsToBounds = true
         addSubview(viewport)
@@ -191,7 +194,7 @@ final class CaptureTools: FloatingSurface {
         for action in commands {
             let (title, symbol) = action.presentation
             let b = CaptureButton(symbol, title, primary: action == defaultAction)
-            let width = action == .copy || action == .pin ? 32 : Self.buttonSize
+            let width = action == .copy || action == .pin ? Layout.wideTarget : Self.buttonSize
             b.setFrameSize(CGSize(width: width, height: Self.buttonSize))
             b.tag = action.rawValue
             b.action = #selector(press(_:))
@@ -199,7 +202,7 @@ final class CaptureTools: FloatingSurface {
         }
         if defaultAction == nil {
             let b = CaptureButton("checkmark", L10n.done, primary: true)
-            b.setFrameSize(CGSize(width: 32, height: Self.buttonSize))
+            b.setFrameSize(CGSize(width: Layout.wideTarget, height: Self.buttonSize))
             b.action = #selector(done)
             actions.append(b)
         }
@@ -228,7 +231,7 @@ final class CaptureTools: FloatingSurface {
         custom.target = self
         custom.action = #selector(customColor)
         palette.addSubview(custom)
-        sampleButton.frame = CGRect(x: custom.frame.maxX + 3, y: 0, width: 26, height: 26)
+        sampleButton.frame = CGRect(x: custom.frame.maxX + 3, y: 0, width: Layout.optionHeight, height: Layout.optionHeight)
         sampleButton.target = self
         sampleButton.action = #selector(sampleColor)
         palette.addSubview(sampleButton)
@@ -238,12 +241,13 @@ final class CaptureTools: FloatingSurface {
             b.title = ""
             b.isBordered = false
             b.wantsLayer = true
-            b.layer?.cornerRadius = 8
+            b.layer?.cornerRadius = Layout.swatch / 2
             b.layer?.borderWidth = 1
             b.target = self
             b.action = #selector(stylePressed(_:))
             b.tag = i
-            b.frame = CGRect(x: i * 24, y: 5, width: 16, height: 16)
+            b.frame = CGRect(x: CGFloat(i) * Layout.swatchPitch, y: (Layout.optionHeight - Layout.swatch) / 2,
+                             width: Layout.swatch, height: Layout.swatch)
             b.layer?.backgroundColor = color.cgColor
             b.toolTip = color.accessibilityName
             swatches.append(b)
@@ -254,7 +258,7 @@ final class CaptureTools: FloatingSurface {
     private func buildShapeControls() {
         for kind in ShapeStyle.Kind.allCases {
             let button = CaptureButton(kind.icon, kind.title)
-            button.frame = CGRect(x: optionsX + 32 * CGFloat(kind.rawValue), y: 0, width: 28, height: 26)
+            button.frame = CGRect(x: optionsX + Layout.shapePitch * CGFloat(kind.rawValue), y: 0, width: 28, height: Layout.optionHeight)
             button.tag = kind.rawValue
             button.target = self
             button.action = #selector(changeShape(_:))
@@ -262,7 +266,7 @@ final class CaptureTools: FloatingSurface {
             palette.addSubview(button)
         }
         paint.controlSize = .small
-        paint.frame = CGRect(x: optionsX + 32 * CGFloat(shapeButtons.count) + 4, y: 1, width: 104, height: 24)
+        paint.frame = CGRect(x: optionsX + Layout.shapePitch * CGFloat(shapeButtons.count) + 4, y: 1, width: 104, height: 24)
         paint.setAccessibilityLabel(L10n.shapeTool)
         palette.addSubview(paint)
     }
@@ -304,11 +308,11 @@ final class CaptureTools: FloatingSurface {
         let width = paletteWidth
         // Never squeeze a circular swatch or highlight into an ellipse.
         let visible = min(width, bounds.width - 18)
-        let height = 26 * visible / width
+        let height = Layout.optionHeight * visible / width
         let target = CGRect(x: (bounds.width - visible) / 2, y: paletteAxis - height / 2,
                             width: visible, height: height)
         if palette.frame != target { palette.frame = target }
-        let size = CGSize(width: width, height: 26)
+        let size = CGSize(width: width, height: Layout.optionHeight)
         if palette.bounds.size != size { palette.bounds.size = size }
     }
 
@@ -429,7 +433,7 @@ final class CaptureTools: FloatingSurface {
             button.setAccessibilityHelp(button.toolTip)
             palette.addSubview(button)
         }
-        button.frame = CGRect(x: x, y: 0, width: width, height: 26)
+        button.frame = CGRect(x: x, y: 0, width: width, height: Layout.optionHeight)
         button.title = title
         button.setAccessibilityLabel(title)
         button.isHidden = false
@@ -696,7 +700,7 @@ final class CaptureTools: FloatingSurface {
         let below = r.minY - area.minY >= height + 10 || (area.maxY - r.maxY < height + 10 && r.minY - area.minY >= area.maxY - r.maxY)
         let preferredX = (r.midX - rowWidth / 2).rounded()
         let x = max(area.minX + 5, min(preferredX, area.maxX - rowWidth - 5))
-        let y = below ? r.minY - height - 9 : r.maxY + 9
+        let y = below ? r.minY - height - Layout.selectionGap : r.maxY + Layout.selectionGap
         let target = CGRect(x: x, y: max(area.minY + 5, min(y, area.maxY - height - 5)), width: rowWidth, height: height)
         frame = forPin ? CGRect(origin: .zero, size: target.size) : target
         let base = Self.rowInset + (below ? extra : 0)
@@ -715,7 +719,8 @@ final class CaptureTools: FloatingSurface {
             line.frame = CGRect(x: left - 1, y: base + 7, width: 2, height: 16)
             for b in group { placeButton(b) }
         }
-        paletteAxis = below ? Self.rowInset + 13 : height - Self.rowInset - 13
+        let optionCenter = Self.rowInset + Layout.optionHeight / 2
+        paletteAxis = below ? optionCenter : height - optionCenter
         layoutPalette()
         value.frame = CGRect(x: 0, y: paletteAxis - 9, width: rowWidth, height: 18)
         isHidden = false

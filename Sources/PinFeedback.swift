@@ -2,15 +2,16 @@ import AppKit
 
 // A separate child stays legible even when the pin itself is almost transparent.
 final class PinFeedback: NSPanel {
+    private typealias Metrics = DesignTokens.Feedback
     enum Notice {
         case success, info, warning, error
 
         var presentation: (symbol: String, color: NSColor, seconds: Double) {
             switch self {
-            case .success: ("checkmark.circle.fill", .systemGreen, 1.5)
-            case .info: ("info.circle.fill", .systemBlue, 2.5)
-            case .warning: ("exclamationmark.triangle.fill", .systemOrange, 4)
-            case .error: ("xmark.circle.fill", .systemRed, 4)
+            case .success: ("checkmark.circle.fill", DesignTokens.Color.success, Metrics.successSeconds)
+            case .info: ("info.circle.fill", DesignTokens.Color.info, Metrics.infoSeconds)
+            case .warning: ("exclamationmark.triangle.fill", DesignTokens.Color.warning, Metrics.warningSeconds)
+            case .error: ("xmark.circle.fill", DesignTokens.Color.error, Metrics.errorSeconds)
             }
         }
     }
@@ -26,7 +27,7 @@ final class PinFeedback: NSPanel {
     private var remaining: TimeInterval = 0
     override var canBecomeKey: Bool { retry != nil }
 
-    init(height: CGFloat = 28) {
+    init(height: CGFloat = DesignTokens.Feedback.hudHeight) {
         super.init(contentRect: CGRect(x: 0, y: 0, width: 112, height: height),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
@@ -35,15 +36,15 @@ final class PinFeedback: NSPanel {
         backgroundColor = .clear
         isOpaque = false
         hidesOnDeactivate = false
-        hasShadow = height != 28
+        hasShadow = height != Metrics.hudHeight
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         let view = FloatingSurface(radius: height / 2)
         contentView = view
-        icon.frame = CGRect(x: 9, y: 6, width: 16, height: 16)
+        icon.frame = CGRect(x: 9, y: (height - 16) / 2, width: 16, height: 16)
         icon.symbolConfiguration = .init(pointSize: 13, weight: .semibold)
         icon.setAccessibilityElement(false)
         view.addSubview(icon)
-        label.font = .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+        label.font = DesignTokens.Font.digits
         label.alignment = .center
         label.wantsLayer = true
         view.addSubview(label)
@@ -65,12 +66,12 @@ final class PinFeedback: NSPanel {
         guard let space = (owner?.screen ?? NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
             ?? NSScreen.main)?.visibleFrame else { return }
         let style = kind.presentation
-        let panel = PinFeedback(height: retry == nil ? 30 : 36)
+        let panel = PinFeedback(height: retry == nil ? Metrics.noticeHeight : Metrics.recoveryHeight)
         notice = panel
         panel.level = .popUpMenu
         panel.retry = retry
         panel.setSymbol(style.symbol, color: style.color)
-        panel.label.font = .systemFont(ofSize: 12.5, weight: .medium)
+        panel.label.font = DesignTokens.Font.notice
         panel.label.stringValue = text
         panel.label.maximumNumberOfLines = 0
         panel.label.lineBreakMode = .byWordWrapping
@@ -80,7 +81,7 @@ final class PinFeedback: NSPanel {
             panel.ignoresMouseEvents = false
             let button = FloatingButton(L10n.reselectWindow, target: panel, action: #selector(again))
             button.primary = true
-            button.setFrameSize(CGSize(width: ceil(button.fittingSize.width) + 20, height: 26))
+            button.setFrameSize(CGSize(width: ceil(button.fittingSize.width) + 20, height: Metrics.recoveryButton))
             retryButton = button
             button.keyEquivalent = "\r"
             panel.contentView?.addSubview(button)
@@ -109,7 +110,7 @@ final class PinFeedback: NSPanel {
         let y = min(space.maxY-size.height, max(space.minY, anchor.minY + 28))
         panel.setFrameOrigin(CGPoint(x: floor(x), y: floor(y)))
         panel.orderFrontRegardless()
-        panel.remaining = retry == nil ? style.seconds : 6
+        panel.remaining = retry == nil ? style.seconds : Metrics.recoverySeconds
         panel.updateDismissal()
     }
 
@@ -143,20 +144,20 @@ final class PinFeedback: NSPanel {
             label.stringValue = text
             let size = label.fittingSize
             let width = ceil(size.width) + 40
-            if frame.width != width { setContentSize(CGSize(width: width, height: 28)) }
-            let target = CGRect(x: 29, y: floor((28-size.height)/2), width: width-40, height: size.height)
+            if frame.width != width { setContentSize(CGSize(width: width, height: Metrics.hudHeight)) }
+            let target = CGRect(x: 29, y: floor((Metrics.hudHeight - size.height)/2), width: width-40, height: size.height)
             if label.frame != target { label.frame = target }
         }
         let space = owner.screen?.visibleFrame ?? owner.frame
         let x = min(space.maxX-frame.width, max(space.minX, owner.frame.midX - frame.width/2))
-        let below = owner.frame.minY - frame.height - 8
-        let above = owner.frame.maxY + 8
+        let below = owner.frame.minY - frame.height - DesignTokens.Surface.anchorGap
+        let above = owner.frame.maxY + DesignTokens.Surface.anchorGap
         let y = below >= space.minY ? below : above + frame.height <= space.maxY ? above :
             min(space.maxY-frame.height, max(space.minY, owner.frame.minY + 12))
         let origin = CGPoint(x: round(x), y: round(y))
         if frame.origin != origin { setFrameOrigin(origin) }
         if parent == nil { owner.addChildWindow(self, ordered: .above) }
-        scheduleDismissal(after: 0.8)
+        scheduleDismissal(after: Metrics.hudSeconds)
     }
 
     private func scheduleDismissal(after delay: TimeInterval) {

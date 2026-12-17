@@ -38,12 +38,11 @@ final class SelectionLabel: FloatingSurface {
     private let padding: CGFloat
 
     init(digits: Bool) {
-        let height: CGFloat = digits ? 22 : 24
-        padding = digits ? 8 : 11
+        let height: CGFloat = digits ? DesignTokens.Surface.dimensionHeight : DesignTokens.Surface.hintHeight
+        padding = digits ? DesignTokens.Surface.dimensionPadding : DesignTokens.Surface.hintPadding
         super.init(frame: CGRect(x: 0, y: 0, width: height, height: height),
                    radius: height / 2, withinWindow: true)
-        text.font = digits ? .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
-                           : .systemFont(ofSize: 12, weight: .medium)
+        text.font = digits ? DesignTokens.Font.digits : DesignTokens.Font.hint
         text.alignment = .center
         text.lineBreakMode = .byTruncatingTail
         addSubview(text)
@@ -77,7 +76,7 @@ final class FloatingButton: NSButton {
         self.target = target
         self.action = action
         isBordered = false
-        font = .systemFont(ofSize: 12, weight: .medium)
+        font = DesignTokens.Font.hint
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited],
                                        owner: self, userInfo: nil))
         AppColor.accent.observe(self, #selector(refresh))
@@ -98,11 +97,11 @@ final class FloatingButton: NSButton {
     override func draw(_ dirtyRect: NSRect) {
         let radius = bounds.height / 2
         let pill = NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius)
-        let fill = primary ? AppColor.accent.color : NSColor.labelColor.withAlphaComponent(0.09)
-        (isEnabled ? fill : fill.withAlphaComponent(0.05)).setFill()
+        let fill = primary ? AppColor.accent.color : NSColor.labelColor.withAlphaComponent(DesignTokens.Color.secondaryFill)
+        (isEnabled ? fill : fill.withAlphaComponent(DesignTokens.Color.disabledFill)).setFill()
         pill.fill()
         if isEnabled && (hovering || isHighlighted) {
-            contentTintColor?.withAlphaComponent(isHighlighted ? 0.2 : 0.09).setFill()
+            contentTintColor?.withAlphaComponent(isHighlighted ? DesignTokens.Color.pressed : DesignTokens.Color.secondaryFill).setFill()
             pill.fill()
         }
         super.draw(dirtyRect)
@@ -113,7 +112,7 @@ final class FloatingButton: NSButton {
 // image-only buttons and image views share the same visual axis.
 @MainActor
 enum FloatingSymbol {
-    private static let side: CGFloat = 20
+    private static let side = DesignTokens.Symbol.side
     private struct Key: Hashable {
         let name: String
         let size: CGFloat
@@ -121,7 +120,8 @@ enum FloatingSymbol {
     }
     private static var templates: [Key: NSImage] = [:]
 
-    static func image(_ name: String, size: CGFloat = 14, weight: NSFont.Weight = .medium) -> NSImage? {
+    static func image(_ name: String, size: CGFloat = DesignTokens.Symbol.standard,
+                      weight: NSFont.Weight = .medium) -> NSImage? {
         let key = Key(name: name, size: size, weight: weight.rawValue)
         if let image = templates[key] { return image }
         guard let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
@@ -148,7 +148,7 @@ enum FloatingSymbol {
     // Measure once at 2x. Only the offset is used for drawing, so the template
     // retains the original vector artwork at every display scale.
     private static func opticalOffset(_ symbol: NSImage, in rect: CGRect) -> CGPoint {
-        let scale: CGFloat = 2
+        let scale = DesignTokens.Symbol.sampleScale
         let pixels = Int(side * scale)
         guard let g = rgbaContext(pixels, pixels), let data = g.data else { return .zero }
         g.scaleBy(x: scale, y: scale)

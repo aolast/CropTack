@@ -86,6 +86,8 @@ extension CaptureTools {
             target.scrollWheel(with: NSEvent(cgEvent: cg)!)
         }
         let step = testButton(L10n.shapeTool).frame.minX - first.frame.minX
+        check(step == 34 && first.frame.height == 30 && output.frame.width == 32,
+              "toolbar uses a 34 pt pitch with separate tool and output targets")
         func checkGrid() {
             let icons = (subviews + clip.subviews).compactMap { $0 as? CaptureButton }.filter {
                 $0.superview !== clip || clip.bounds.contains($0.frame)

@@ -36,6 +36,15 @@ endif
 
 .PHONY: build test test-full test-barcodes test-ux run bench local profile check-localizations test-localizations
 build: $(BIN)
+.PHONY: design check-design
+.build/design-guide: Sources/DesignTokens.swift Tools/DesignGuide.swift
+	mkdir -p .build
+	xcrun swiftc -swift-version 6 -module-cache-path .build/cache $^ -o $@
+design: .build/design-guide
+	.build/design-guide
+check-design: .build/design-guide
+	.build/design-guide --check
+
 check-localizations:
 	python3 Tools/localize.py
 .build/L10n.swift: $(TABLES) Tools/localize.py Info.plist | check-localizations
@@ -126,9 +135,9 @@ run: build
 .build/check: $(LIB_SOURCES) $(TABLES) $(TEST_SOURCES) $(WORKERS) Makefile Native/OCRChannel.h
 	cp -R Resources/*.lproj .build/
 	$(SWIFT) $(LIB_SOURCES) $(TEST_SOURCES) $(CHANNEL) -o .build/check
-test: test-localizations .build/check
+test: check-design test-localizations .build/check
 	.build/check
-test-full: test-localizations .build/check
+test-full: check-design test-localizations .build/check
 	.build/check full
 test-barcodes: .build/check
 	.build/check barcodes
@@ -188,8 +197,8 @@ backend-bench: .build/check .build/bench-ort.dylib .build/bench-mlx.dylib
 	.build/mlx-env/bin/python Tools/BackendBench/bench.py .build/ocr-bilingual.png .build/ocr-dense.png
 
 .PHONY: source check-source
-check-source: check-localizations
+check-source: check-localizations check-design
 	python3 Tools/source.py --check
 
-source: check-localizations
+source: check-localizations check-design
 	python3 Tools/source.py

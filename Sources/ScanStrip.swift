@@ -9,7 +9,8 @@ private final class ScanButtonCell: NSButtonCell {
 
 final class ScanStrip: NSPanel {
     private weak var lens: ScanLens?
-    private let surface = FloatingSurface(radius: 18)
+    private typealias Layout = DesignTokens.Surface
+    private let surface = FloatingSurface(radius: Layout.scanHeight / 2)
     private var expanded = false
     private var text: NSTextView?
     override var canBecomeKey: Bool { expanded }
@@ -44,7 +45,7 @@ final class ScanStrip: NSPanel {
             b.action = action
             b.setButtonType(.momentaryChange)
             b.isBordered = false
-            b.font = .systemFont(ofSize: 12.5, weight: .semibold)
+            b.font = DesignTokens.Font.scanAction
             b.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             b.imagePosition = title.isEmpty ? .imageOnly : .imageLeft
             b.symbolConfiguration = .init(pointSize: 13, weight: .semibold)
@@ -52,13 +53,14 @@ final class ScanStrip: NSPanel {
             b.lineBreakMode = .byTruncatingTail
             b.toolTip = label
             b.setAccessibilityLabel(label)
-            let width: CGFloat = title.isEmpty ? 28 : min(primary ? 232 : 315, b.fittingSize.width + 28)
+            let width: CGFloat = title.isEmpty ? Layout.scanTarget : min(primary ? 232 : 315, b.fittingSize.width + Layout.scanTarget)
             if primary {
                 b.wantsLayer = true
-                b.layer?.cornerRadius = 14
+                b.layer?.cornerRadius = Layout.scanTarget / 2
                 b.layer?.backgroundColor = ScanLens.accent.cgColor
             }
-            b.frame = CGRect(x: x, y: 4, width: width, height: 28)
+            b.frame = CGRect(x: x, y: (Layout.scanHeight - Layout.scanTarget) / 2,
+                             width: width, height: Layout.scanTarget)
             x += width + 2
             surface.addSubview(b)
         }
@@ -79,9 +81,9 @@ final class ScanStrip: NSPanel {
             }
         } else {
             let message = NSTextField(labelWithString: status)
-            message.font = .systemFont(ofSize: 12.5, weight: .medium)
+            message.font = DesignTokens.Font.notice
             message.sizeToFit()
-            message.setFrameOrigin(CGPoint(x: 13, y: floor((36 - message.frame.height) / 2)))
+            message.setFrameOrigin(CGPoint(x: 13, y: floor((Layout.scanHeight - message.frame.height) / 2)))
             surface.addSubview(message)
             x = message.frame.maxX + 8
             if !lens.isScanning {
@@ -92,15 +94,15 @@ final class ScanStrip: NSPanel {
         button("xmark", L10n.close, #selector(dismissLens))
         let width = max(expanded ? 300 : 0, x + 2)
         for control in surface.controls { control.frame.origin.x += floor((width - x - 2) / 2) }
-        var height: CGFloat = 36
+        var height = Layout.scanHeight
         if expanded, let code = lens.selected {
             let scroll = NSTextView.scrollableTextView()
-            let font = NSFont.systemFont(ofSize: 13)
+            let font = DesignTokens.Font.body
             let bounds = (code.value as NSString).boundingRect(
                 with: CGSize(width: width - 40, height: 112), options: .usesLineFragmentOrigin,
                 attributes: [.font: font])
             let body = min(112, max(22, ceil(bounds.height) + 4))
-            scroll.frame = CGRect(x: 12, y: 42, width: width - 24, height: body)
+            scroll.frame = CGRect(x: 12, y: Layout.scanHeight + 6, width: width - 24, height: body)
             height = scroll.frame.maxY + 10
             scroll.drawsBackground = false
             scroll.autohidesScrollers = true

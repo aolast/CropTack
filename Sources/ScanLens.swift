@@ -23,7 +23,7 @@ final class ScanLens: NSView {
     var activated: (() -> Void)?
     var imageFrame: CGRect { didSet { if imageFrame != oldValue { updateGeometry() } } }
     var selected: ScannedCode? { codes.indices.contains(index) ? codes[index] : nil }
-    static let accent = NSColor(srgbRed: 1, green: 0.83, blue: 0.12, alpha: 1)
+    static let accent = DesignTokens.Color.scan
 
     init(host: NSView, area: CGRect, automatic: Bool, board: NSPasteboard = .general) {
         self.host = host

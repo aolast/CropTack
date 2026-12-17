@@ -71,7 +71,7 @@ final class Settings: NSWindow {
         let icon = AppIconView(frame: CGRect(x: 22, y: 414, width: 62, height: 62))
         root.addSubview(icon)
         let name = NSTextField(labelWithString: Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "CropTack")
-        name.font = .systemFont(ofSize: 21, weight: .semibold)
+        name.font = DesignTokens.Font.appName
         name.frame = CGRect(x: 96, y: 442, width: 250, height: 28)
         root.addSubview(name)
         subtitleLabel.textColor = .secondaryLabelColor
@@ -114,7 +114,7 @@ final class Settings: NSWindow {
         card.fillColor = .controlBackgroundColor
         card.borderColor = .separatorColor
         card.borderWidth = 0.5
-        card.cornerRadius = 12
+        card.cornerRadius = DesignTokens.Surface.settingsRadius
         body.addSubview(card)
         let group = card.contentView!
         let symbol = SettingsSymbol(frame: CGRect(x: 15, y: height/2-11, width: 22, height: 22), tint: tint)
@@ -128,14 +128,14 @@ final class Settings: NSWindow {
         control.setAccessibilityLabel(text)
         group.addSubview(control)
         let title = NSTextField(labelWithString: text)
-        title.font = .systemFont(ofSize: 13, weight: .medium)
+        title.font = DesignTokens.Font.setting
         let available = control.frame.minX - 60
         title.frame = CGRect(x:48, y: detail.isEmpty ? 15 : 45, width:available, height:19)
         group.addSubview(title)
         y -= 8
         if !detail.isEmpty {
             let info = NSTextField(wrappingLabelWithString:detail)
-            info.font = .systemFont(ofSize:12)
+            info.font = DesignTokens.Font.caption
             info.textColor = .secondaryLabelColor
             info.toolTip = detail
             info.frame = CGRect(x:48,y:8,width:available,height:35)
@@ -167,7 +167,7 @@ final class Settings: NSWindow {
     }
     private func hint(_ text: String) {
         let info = NSTextField(wrappingLabelWithString: text)
-        info.font = .systemFont(ofSize: 12)
+        info.font = DesignTokens.Font.caption
         info.textColor = .secondaryLabelColor
         info.frame = CGRect(x:8,y:y-38,width:body.bounds.width-16,height:34)
         body.addSubview(info)

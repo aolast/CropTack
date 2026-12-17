@@ -3,7 +3,7 @@ import AppKit
 // One pair of fields and one conversion path for both entry points. The
 // inline editor replaces the dimension label, without creating a new window.
 final class SizeEditor: FloatingSurface, NSTextFieldDelegate {
-    static let inlineHeight: CGFloat = 38
+    static let inlineHeight = DesignTokens.Surface.editorHeight
     private let widthField = NSTextField()
     private let heightField = NSTextField()
     private let note = NSTextField(labelWithString: "")
@@ -25,7 +25,7 @@ final class SizeEditor: FloatingSurface, NSTextFieldDelegate {
         let labels = inline ? [L10n.pixelAbbreviation, L10n.pointAbbreviation] : [L10n.pixelUnit, L10n.pointUnit]
         units = NSSegmentedControl(labels: labels, trackingMode: .selectOne, target: nil, action: nil)
         let extent = inline ? CGSize(width: 356, height: Self.inlineHeight) : CGSize(width: 352, height: 193)
-        super.init(frame: CGRect(origin: .zero, size: extent), radius: inline ? 19 : 22, withinWindow: true)
+        super.init(frame: CGRect(origin: .zero, size: extent), radius: inline ? Self.inlineHeight / 2 : DesignTokens.Surface.panelRadius, withinWindow: true)
         units.selectedSegment = 0
         units.setAccessibilityLabel(L10n.sizeUnits)
         units.setToolTip(L10n.pixelUnit, forSegment: 0)
@@ -34,7 +34,7 @@ final class SizeEditor: FloatingSurface, NSTextFieldDelegate {
         units.action = #selector(changeUnits)
         addSubview(units)
         for (i, field) in [widthField, heightField].enumerated() {
-            field.font = .monospacedDigitSystemFont(ofSize: inline ? 13 : 15, weight: .medium)
+            field.font = inline ? DesignTokens.Font.size : DesignTokens.Font.panelSize
             field.alignment = .center
             field.stringValue = String(Int(i == 0 ? size.width : size.height))
             field.setAccessibilityLabel(i == 0 ? L10n.pixelWidth : L10n.pixelHeight)
@@ -45,7 +45,7 @@ final class SizeEditor: FloatingSurface, NSTextFieldDelegate {
         let times = NSTextField(labelWithString: L10n.sizeSeparator)
         times.alignment = .center
         addSubview(times)
-        note.font = .systemFont(ofSize: 12, weight: .medium)
+        note.font = DesignTokens.Font.hint
         note.alignment = .center
         note.frame = CGRect(x: 8, y: 5, width: bounds.width - 16, height: 17)
         note.isHidden = inline
@@ -60,7 +60,7 @@ final class SizeEditor: FloatingSurface, NSTextFieldDelegate {
             func icon(_ symbol: String, _ label: String, _ x: CGFloat, _ action: Selector,
                       primary: Bool = false) -> CaptureButton {
                 let button = CaptureButton(symbol, label, primary: primary)
-                button.setFrameOrigin(CGPoint(x: x, y: 5))
+                button.setFrameOrigin(CGPoint(x: x, y: (Self.inlineHeight - button.frame.height) / 2))
                 button.target = self
                 button.action = action
                 addSubview(button)
@@ -74,7 +74,7 @@ final class SizeEditor: FloatingSurface, NSTextFieldDelegate {
             ok.keyEquivalent = "\r"
         } else {
             let title = NSTextField(labelWithString: L10n.fixedSize)
-            title.font = .systemFont(ofSize: 15, weight: .semibold)
+            title.font = DesignTokens.Font.panelTitle
             title.frame = CGRect(x: 18, y: 154, width: 310, height: 22)
             addSubview(title)
             units.frame = CGRect(x: 15, y: 116, width: 151, height: 29)

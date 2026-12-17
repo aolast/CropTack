@@ -4,7 +4,7 @@ import AppKit
 final class Scrolling: NSObject, NSWindowDelegate {
     private let source: WindowSource
     private let stitcher = Stitcher()
-    private let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 274, height: 174),
+    private let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: DesignTokens.Surface.scrollWidth, height: DesignTokens.Surface.scrollHeight),
                                 styleMask: [.titled, .closable, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
     private let heading = NSTextField(labelWithString: L10n.scrollHeading)
     private let preview = NSImageView()
@@ -51,11 +51,11 @@ final class Scrolling: NSObject, NSWindowDelegate {
         panel.delegate = self
         panel.titlebarAppearsTransparent = true
         panel.titleVisibility = .hidden
-        heading.font = .systemFont(ofSize: 13, weight: .semibold)
+        heading.font = DesignTokens.Font.heading
         heading.alignment = .center
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.contentView = FloatingSurface(radius: 22)
+        panel.contentView = FloatingSurface(radius: DesignTokens.Surface.panelRadius)
         panel.title = L10n.longCapture
         panel.hidesOnDeactivate = false
         panel.animationBehavior = .none
@@ -64,9 +64,9 @@ final class Scrolling: NSObject, NSWindowDelegate {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         preview.imageScaling = .scaleProportionallyUpOrDown
         status.alignment = .center
-        status.font = .systemFont(ofSize: 12)
+        status.font = DesignTokens.Font.caption
         size.alignment = .center
-        size.font = .monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+        size.font = DesignTokens.Font.size
         position.wantsLayer = true
         position.layer?.cornerRadius = 2
         let controls: [NSView] = [heading, preview, size, status, position, pinButton, copyButton,
@@ -100,8 +100,8 @@ final class Scrolling: NSObject, NSWindowDelegate {
     private func layoutPanel(initial: Bool = false) {
         let space = NSScreen.screens.first { $0.frame.intersects(source.area) }?.visibleFrame ?? source.area
         let maxHeight = panel.contentRect(forFrameRect: space).height
-        let h: CGFloat = expanded ? min(520, maxHeight) : 174
-        let sizeRect = CGRect(x: 0, y: 0, width: 274, height: h)
+        let h: CGFloat = expanded ? min(DesignTokens.Surface.scrollMaximum, maxHeight) : DesignTokens.Surface.scrollHeight
+        let sizeRect = CGRect(x: 0, y: 0, width: DesignTokens.Surface.scrollWidth, height: h)
         let panelSize = panel.frameRect(forContentRect: sizeRect).size
         var target = Self.placement(size: panelSize, around: source.area, in: space)
         if !initial {
@@ -114,13 +114,14 @@ final class Scrolling: NSObject, NSWindowDelegate {
         position.isHidden = !expanded || preview.image == nil
         nextButton.isHidden = !expanded
         // Leave room for the longer localized Save PNG title.
-        pinButton.frame = CGRect(x: 10, y: 8, width: 72, height: 24)
-        copyButton.frame = CGRect(x: 88, y: 8, width: 72, height: 24)
-        saveButton.frame = CGRect(x: 166, y: 8, width: 98, height: 24)
-        pauseButton.frame = CGRect(x: 10, y: 36, width: 124, height: 24)
-        undoButton.frame = CGRect(x: 140, y: 36, width: 124, height: 24)
-        expandButton.frame = CGRect(x: 10, y: 64, width: 254, height: 24)
-        nextButton.frame = CGRect(x: 10, y: 92, width: 254, height: 24)
+        let buttonHeight = DesignTokens.Surface.scrollButton
+        pinButton.frame = CGRect(x: 10, y: 8, width: 72, height: buttonHeight)
+        copyButton.frame = CGRect(x: 88, y: 8, width: 72, height: buttonHeight)
+        saveButton.frame = CGRect(x: 166, y: 8, width: 98, height: buttonHeight)
+        pauseButton.frame = CGRect(x: 10, y: 36, width: 124, height: buttonHeight)
+        undoButton.frame = CGRect(x: 140, y: 36, width: 124, height: buttonHeight)
+        expandButton.frame = CGRect(x: 10, y: 64, width: 254, height: buttonHeight)
+        nextButton.frame = CGRect(x: 10, y: 92, width: 254, height: buttonHeight)
         heading.frame = CGRect(x: 70, y: h - 25, width: 134, height: 18)
         let y: CGFloat = expanded ? 122 : 94
         status.frame = CGRect(x: 12, y: y, width: 250, height: expanded ? 52 : 32)
@@ -165,7 +166,9 @@ final class Scrolling: NSObject, NSWindowDelegate {
         pauseButton.title = paused ? L10n.resume : L10n.pause
         pauseButton.isEnabled = !unavailable && !saving && !limited && height > 0
         undoButton.isEnabled = !saving && canUndo
-        if nextButton.primary != limited { nextButton.primary = limited }
+        let promoteNext = limited && !nextButton.isHidden && !unavailable
+        if nextButton.primary != promoteNext { nextButton.primary = promoteNext }
+        if pinButton.primary != !promoteNext { pinButton.primary = !promoteNext }
         nextButton.isEnabled = !saving && height > 0 && !unavailable
         for b in [pinButton, copyButton, saveButton] { b.isEnabled = !saving && height > 0 }
     }

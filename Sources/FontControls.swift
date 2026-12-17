@@ -77,7 +77,7 @@ final class FontControls: NSView {
         family.imagePosition = .imageTrailing
         family.symbolConfiguration = .init(pointSize: 10, weight: .semibold)
         family.lineBreakMode = .byTruncatingTail
-        family.font = .systemFont(ofSize: 12, weight: .medium)
+        family.font = DesignTokens.Font.hint
         family.toolTip = L10n.textFamily
         family.setAccessibilityLabel(L10n.textFamily)
         family.target = self
@@ -85,7 +85,7 @@ final class FontControls: NSView {
         addSubview(family)
         for (i, style) in TextStyle.allCases.enumerated() {
             let (icon, title) = style.presentation
-            let button = CaptureButton(icon, title, pointSize: 13)
+            let button = CaptureButton(icon, title, pointSize: DesignTokens.Symbol.small)
             button.frame = CGRect(x: 92 + 30*i, y: 0, width: 26, height: 26)
             button.target = self
             button.action = #selector(toggleStyle(_:))
