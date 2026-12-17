@@ -198,7 +198,8 @@ body:has(.expanded) { overflow: hidden }
 #palette button[data-width]:before { content: ""; border-radius: 50%; width: var(--dot); height: var(--dot); background: white }
 #palette button:is([data-mode],[data-shape]) { width: 24px; height: 24px; border: 0 }
 #palette #diameter { width: 52px; border-radius: 7px; text-align: center }
-#palette #opacity { width: 62px }
+#alphaControl { display: flex; align-items: center; font-size: 12px }
+#palette #opacity { width: 50px; border-radius: 7px; text-align: center; margin-right: 3px }
 #palette output { font: 12px ui-monospace,monospace; white-space: nowrap; margin-left: 8px }
 #context { position:absolute; z-index: 5; width: 225px; background:#fcfcfcf4; backdrop-filter:blur(12px); border:1px solid #12151c22; box-shadow:0 6px 22px #1113; border-radius:12px; padding:5px }
 #context button { width: 100%; display:flex; align-items:center; justify-content:space-between; padding:4px 10px; font-size:14px; line-height:1.4; border-radius:6px }

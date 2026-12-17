@@ -16,7 +16,7 @@
 "demos" = "See CropTack in action";
 "capture" = "Pin and select text";
 "captureInfo" = "Press ⌥A, select an area and hit Return. Drag over the words you need and press ⌘C.";
-"editInfo" = "Press ⌘E to edit annotations. Choose a round or square highlighter. Hold Shift to draw a straight stroke.";
+"editInfo" = "Press ⌘E to edit annotations. Lower the pen opacity to highlight text, or hold Shift to draw a straight stroke.";
 "zoom" = "Zoom and adjust opacity";
 "zoomInfo" = "Scroll over a pin to zoom. Hold Control while scrolling to see the window underneath.";
 "table" = "Copy a table";
@@ -74,7 +74,6 @@
 "arrow" = "Arrow";
 "pen" = "Pen";
 "textTool" = "Text";
-"highlight" = "Highlighter";
 "number" = "Number";
 "redact" = "Solid redaction";
 "mosaic" = "Pixelate";
@@ -125,7 +124,7 @@
 "blockBrush" = "Box";
 "roundBrush" = "Round";
 "brushSize" = "Brush size";
-"opacity" = "Opacity";
+"penOpacity" = "Pen opacity";
 "lineAndArrow" = "Line and Arrow";
 "effectTool" = "Pixelate and Blur";
 "live" = "Can a pin follow a window as it changes?";

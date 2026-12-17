@@ -16,7 +16,7 @@
 "demos" = "看看 CropTack 怎么用";
 "capture" = "贴图选字";
 "captureInfo" = "按 ⌥A 框选，回车贴图。拖选需要的文字，按 ⌘C 复制。";
-"editInfo" = "按 ⌘E 编辑标注。荧光笔可选圆头或方头，按住 ⇧ 拖动可画直线。";
+"editInfo" = "按 ⌘E 编辑标注。调低画笔不透明度即可高亮文字，按住 ⇧ 拖动可画直线。";
 "zoom" = "缩放与透明度";
 "zoomInfo" = "在贴图上滚动即可缩放。按住 Control 滚动，调低透明度就能看见下方的窗口。";
 "table" = "复制表格";
@@ -74,7 +74,6 @@
 "arrow" = "箭头";
 "pen" = "画笔";
 "textTool" = "文字";
-"highlight" = "荧光笔";
 "number" = "编号";
 "redact" = "实心遮挡";
 "mosaic" = "马赛克";
@@ -125,7 +124,7 @@
 "blockBrush" = "框选";
 "roundBrush" = "圆头";
 "brushSize" = "笔刷大小";
-"opacity" = "不透明度";
+"penOpacity" = "画笔不透明度";
 "lineAndArrow" = "线段与箭头";
 "effectTool" = "马赛克与模糊";
 "live" = "怎样让贴图跟着原窗口更新？";

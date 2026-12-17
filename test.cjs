@@ -64,20 +64,27 @@ async function check(browser, locale, width) {
   const fixed = await page.locator('#undo').boundingBox();
   for (const [selector, option] of [
     ['#rectangle','[data-mode=ellipseTool]'], ['#arrow','[data-mode=lineTool]'],
-    ['#highlight','#diameter'], ['#highlight','[data-shape=square]'], ['#mosaic','[data-shape=square]'],
+    ['#pen','#diameter'], ['#pen','[data-shape=square]'], ['#mosaic','[data-shape=square]'],
     ['#mosaic','[data-shape=round]']
   ]) {
     await page.click(selector);
     await page.click(option);
-    if (selector==='#highlight') {
+    if (selector==='#pen') {
       assert.ok(await page.locator('[data-mode=mosaic]').isHidden());
       assert.ok(await page.locator('[data-shape=box]').isHidden());
     }
-    if (option==='#diameter') await page.fill(option,'40');
+    if (option==='#diameter') {
+      assert.equal(await page.inputValue('#opacity'),'100');
+      await page.fill(option,'40');
+      await page.locator(option).blur();
+      await page.fill('#opacity','37');
+      await page.locator('#opacity').dispatchEvent('wheel',{deltaY:1,shiftKey:true});
+      assert.equal(await page.inputValue('#opacity'),'32');
+    }
     assert.equal((await page.locator('#undo').boundingBox()).x, fixed.x);
     const box = await page.locator('#selection').boundingBox();
     await page.mouse.move(box.x+20,box.y+28);
-    if (selector==='#highlight') {
+    if (selector==='#pen') {
       await page.waitForSelector('#brushTip');
       assert.equal(await page.locator('#brushTip').evaluate(t => t.style.borderRadius),option==='#diameter'?'50%':'0px');
       await page.keyboard.down('Shift');
@@ -85,10 +92,10 @@ async function check(browser, locale, width) {
     await page.mouse.down();
     await page.mouse.move(box.x+85,box.y+60,{steps:10});
     await page.mouse.up();
-    if (selector==='#highlight') {
+    if (selector==='#pen') {
       await page.keyboard.up('Shift');
       // The endpoint snaps to the 45 degree diagonal.
-      assert.ok(await page.locator('#ink').evaluate(c=>c.getContext('2d').getImageData(120,136,1,1).data[3]>0));
+      assert.equal(await page.locator('#ink').evaluate(c=>c.getContext('2d').getImageData(120,136,1,1).data[3]),82);
     }
     const hasInk = () => page.locator('#ink').evaluate(c =>
       c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v => v>0));

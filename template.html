@@ -78,7 +78,6 @@
               <button id="arrow" title="{{lineAndArrow}}" aria-label="{{lineAndArrow}}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></svg></button>
               <button id="pen" title="{{pen}}" aria-label="{{pen}}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 16 16 4l4 4L8 20l-5 1zM13 7l4 4"/></svg></button>
               <button id="textTool" title="{{textTool}}" aria-label="{{textTool}}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M1 19 7 5l6 14M4 14h6M15 10q7-3 7 3v6m0-6q-8 0-7 4t7-1"/></svg></button>
-              <button id="highlight" title="{{highlight}}" aria-label="{{highlight}}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 16 2-5 10-9 4 4-9 10-5 2ZM3 21h18"/></svg></button>
               <button id="number" title="{{number}}" aria-label="{{number}}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0 M10 10l3-3v10"/></svg></button>
               <button id="mosaic" title="{{effectTool}}" aria-label="{{effectTool}}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h4v4H3zM10 3h4v4h-4zM17 3h4v4h-4zM3 10h4v4H3zM10 10h4v4h-4zM17 10h4v4h-4zM3 17h4v4H3zM10 17h4v4h-4zM17 17h4v4h-4z" fill="currentColor"/></svg></button>
               <button id="crop" title="{{crop}}" aria-label="{{crop}}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 2v16h16M2 6h16v16"/></svg></button>
@@ -104,8 +103,8 @@
             <button data-shape="box" title="{{blockBrush}}" aria-label="{{blockBrush}}"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/></svg></button>
             <button data-shape="square" title="{{squareBrush}}" aria-label="{{squareBrush}}"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" fill="currentColor"/></svg></button>
             <button data-shape="round" title="{{roundBrush}}" aria-label="{{roundBrush}}"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg></button>
-            <input id="diameter" type="number" min="1" max="256" value="32" title="{{brushSize}}" aria-label="{{brushSize}}">
-            <input id="opacity" type="range" min="1" max="100" value="32" title="{{opacity}}" aria-label="{{opacity}}">
+            <input id="diameter" type="number" min="1" max="256" value="5" title="{{brushSize}}" aria-label="{{brushSize}}">
+            <span id="alphaControl"><input id="opacity" type="number" min="1" max="100" value="100" title="{{penOpacity}}" aria-label="{{penOpacity}}">%</span>
           </div>
         </div>
         <div id="context" hidden>
