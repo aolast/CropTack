@@ -349,6 +349,10 @@ final class SelectionView: NSView {
     // hit test as mouseDown, without restarting hover detection on those events.
     private func updatePointer(at p: CGPoint, moving: Bool = false) {
         guard sizePanel == nil else { return }
+        if let canvas, canvas.drawingPen {
+            canvas.markCursor(at: canvas.convert(p, from: self))?.set()
+            return
+        }
         if let grip {
             handleCursor(grip, dragging: true).set()
             return
@@ -486,6 +490,7 @@ final class SelectionView: NSView {
         drawSelection()
     }
     override func scrollWheel(with event: NSEvent) {
+        if sizePanel == nil, lens?.active != true, tools?.handlePenWheel(event) == true { return }
         guard smart, mode == .area, start == nil, !waiting, sizePanel == nil, pendingClick == nil,
               event.momentumPhase.isEmpty else { return }
         let point = event.locationInWindow

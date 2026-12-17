@@ -367,7 +367,7 @@
 "badgeNumber" = "Number · %@";
 "straightStrokeHint" = "Drag freely · Hold ⇧ for horizontal, vertical or 45° strokes";
 "pointerHint" = "⇧-click to select more · ⇧-drag to constrain · ⌥-drag to copy · ⌃ to bypass snapping";
-"penHelp" = "Pen · ⇧-drag for straight lines, ⇧-click to continue a stroke";
+"penHelp" = "Pen · Scroll for size, ⌘-scroll or ⌃-scroll for opacity\n⇧-drag for straight lines, ⇧-click to continue a stroke";
 "effectHelp" = "Pixelate and Blur · Hold ⇧ for straight square or round brush strokes";
 "selectHelp" = "Select or move · Hold V to use temporarily · ⇧-click to select multiple · ⌥-drag to copy";
 "boxHint" = "⇧ for a square or circle · ⌥ from center · Space to move";

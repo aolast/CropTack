@@ -9,7 +9,9 @@ final class Canvas: NSView {
     private static var preferredShape = ShapeStyle()
     var shape = Canvas.preferredShape
     private static var preferredOpacity: CGFloat = 1
-    var opacity = Canvas.preferredOpacity
+    var opacity = Canvas.preferredOpacity {
+        didSet { if opacity != oldValue && tool == .pen { window?.invalidateCursorRects(for: self) } }
+    }
     private static var preferredPenTip = PenTip.round
     var penTip = Canvas.preferredPenTip {
         didSet { if penTip != oldValue && tool == .pen { window?.invalidateCursorRects(for: self) } }
@@ -38,7 +40,9 @@ final class Canvas: NSView {
             window?.invalidateCursorRects(for: self)
         }
     }
-    var color = NSColor.systemRed
+    var color = NSColor.systemRed {
+        didSet { if color != oldValue && tool == .pen { window?.invalidateCursorRects(for: self) } }
+    }
     var stroke: CGFloat = 5 {
         didSet { if stroke != oldValue && tool == .pen { window?.invalidateCursorRects(for: self) } }
     }
@@ -118,7 +122,7 @@ final class Canvas: NSView {
     // Hit test the marks in paint order, with hollow interiors as a fallback
     // only in pointer mode. This leaves room to draw inside another rectangle.
     private func hitMark(at p: CGPoint, picking: Bool) -> Int? {
-        if !picking && [.crop, .picker].contains(tool) { return nil }
+        if !picking && [.crop, .picker, .pen].contains(tool) { return nil }
         let marks = model.state.marks, tolerance = 3*pointSize
         var interior: Int?
         for i in marks.indices.reversed() {
@@ -138,36 +142,37 @@ final class Canvas: NSView {
         return super.hitTest(point)
     }
 
-    private var cachedTip: (shape: PenTip, size: CGFloat, cursor: NSCursor)?
+    private var cachedTip: (shape: PenTip, size: CGFloat, color: NSColor, opacity: CGFloat, cursor: NSCursor)?
     private var penCursor: NSCursor {
         // Convert source pixels through both the image scale and the pin's magnification.
         let size = max(4, stroke / pointSize)
         let shape = penTip
-        if let cachedTip, cachedTip.shape == shape, cachedTip.size == size { return cachedTip.cursor }
-        let radius = ceil(size / 2) + 2
+        if let cachedTip, cachedTip.shape == shape, cachedTip.size == size,
+           cachedTip.color == color, cachedTip.opacity == opacity { return cachedTip.cursor }
+        let ink = color.cgColor, alpha = opacity
+        let radius = ceil(size / 2)
         let image = NSImage(size: CGSize(width: 2*radius, height: 2*radius), flipped: false) { bounds in
             guard let g = NSGraphicsContext.current?.cgContext else { return false }
-            // Leave the center clear. The boundary between the two outlines is the paint edge.
-            g.setLineWidth(1)
-            for inset: CGFloat in [-0.5, 0.5] {
-                g.setStrokeColor(gray: inset < 0 ? 1 : 0, alpha: 1)
-                let margin = (bounds.width - size)/2 + inset
-                let box = bounds.insetBy(dx: margin, dy: margin)
-                if shape == .round { g.strokeEllipse(in: box) }
-                else { g.stroke(box) }
-            }
+            g.setFillColor(ink)
+            g.setAlpha(alpha)
+            let margin = (bounds.width - size)/2
+            let box = bounds.insetBy(dx: margin, dy: margin)
+            if shape == .round { g.fillEllipse(in: box) }
+            else { g.fill(box) }
             return true
         }
         let cursor = NSCursor(image: image, hotSpot: CGPoint(x: radius, y: radius))
-        cachedTip = (shape, size, cursor)
+        cachedTip = (shape, size, color, opacity, cursor)
         return cursor
     }
+
+    var drawingPen: Bool { tool == .pen && start != nil }
 
     func markCursor(at p: CGPoint) -> NSCursor? {
         if placingPoints { return .crosshair }
         if let drag { return copying ? .dragCopy : drag.grip.cursor(dragging: true) }
+        if drawingPen { return penCursor }
         guard model.state.crop.contains(p) else { return nil }
-        if tool == .pen && start != nil { return penCursor }
         if let grip = controls?.grip(at: p) { return grip.cursor(dragging: false) }
         if let input, input.box.contains(p) { return .iBeam }
         if hitMark(at: p, picking: tool == .select) != nil { return .openHand }
@@ -456,7 +461,8 @@ final class Canvas: NSView {
         let previous = selection
         let repeatOrigin = duplicateOrigin
         let toggle = tool == .select && event.modifierFlags.contains(.shift) && event.clickCount == 1
-        let picking = tool == .select || event.clickCount == 2
+        // Rapid taps and strokes starting on existing ink must keep painting.
+        let picking = tool == .select || (tool != .pen && event.clickCount == 2)
         let forceNew = event.modifierFlags.contains(.option) && !picking
         let grip = controls?.grip(at: p)
         if event.clickCount == 1, let grip, let controls, !forceNew || input != nil {
@@ -614,6 +620,7 @@ final class Canvas: NSView {
         if placingPoints { mouseMoved(with: event); return }
         guard start != nil || drag != nil || marquee != nil else { return }
         autoscroll(with: event)
+        if drawingPen, window?.isVisible == true, NSCursor.current !== penCursor { penCursor.set() }
         if let marquee {
             let p = convert(event.locationInWindow, from: nil)
             self.marquee?.box = CGRect(origin: marquee.origin, size: .zero).union(CGRect(origin: p, size: .zero))
@@ -922,7 +929,7 @@ final class Canvas: NSView {
             }
         } else if mark.brushSize != nil || (mark.usesContour ? Mark.spansArea(mark.points) : max(mark.rect.width, mark.rect.height) > 1) {
             model.change { $0.marks.append(mark) }
-            selected = model.state.marks.count - 1
+            if mark.tool != .pen { selected = model.state.marks.count - 1 }
         }
         clear(keeping: selected)
     }

@@ -342,6 +342,7 @@ class Pin: KeyPanel {
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
         case .scrollWheel:
+            if editing?.tools.handlePenWheel(event) == true { return }
             if editing != nil, !event.modifierFlags.contains(.control), !event.modifierFlags.contains(.command),
                scroll.documentVisibleRect.height < displayedDocument.bounds.height - 0.5 {
                 scroll.scrollWheel(with: event)

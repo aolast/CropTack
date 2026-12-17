@@ -2,13 +2,13 @@ import AppKit
 
 @MainActor
 private func parameterEvent(_ target: NSView, x: Int32 = 0, y: Int32, precise: Bool = false,
-                            fast: Bool = false, inertia: Bool = false) -> NSEvent {
+                            fast: Bool = false, inertia: Bool = false, flags: CGEventFlags = []) -> NSEvent {
     let p = target.convert(CGPoint(x: target.bounds.midX, y: target.bounds.midY), to: nil)
     let screen = target.window!.convertPoint(toScreen: p)
     let cg = CGEvent(scrollWheelEvent2Source: nil, units: precise ? .pixel : .line,
                      wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0)!
     cg.location = CGPoint(x: screen.x, y: NSScreen.screens[0].frame.height - screen.y)
-    cg.flags = fast ? .maskShift : []
+    cg.flags = fast ? flags.union(.maskShift) : flags
     if inertia { cg.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 2) }
     return NSEvent(cgEvent: cg)!
 }
@@ -31,9 +31,9 @@ func testParameterWheel() async {
     panel.contentView = view
     view.configure(.area, candidates: [], precise: true)
     if !quietTests { panel.makeKeyAndOrderFront(nil) }
-    func mouse(_ type: NSEvent.EventType, _ x: Int, _ y: Int) -> NSEvent {
-        NSEvent.mouseEvent(with: type, location: CGPoint(x:x,y:y), modifierFlags: [], timestamp: 0,
-            windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+    func mouse(_ type: NSEvent.EventType, _ x: Int, _ y: Int, flags: NSEvent.ModifierFlags = [], clicks: Int = 1) -> NSEvent {
+        NSEvent.mouseEvent(with: type, location: CGPoint(x:x,y:y), modifierFlags: flags, timestamp: 0,
+            windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: clicks, pressure: 1)!
     }
     view.mouseDown(with: mouse(.leftMouseDown,60,110))
     view.mouseUp(with: mouse(.leftMouseUp,600,340))
@@ -143,7 +143,30 @@ func testParameterWheel() async {
     bar.testButton(L10n.pen).performClick(nil)
     check(canvas.tool == .pen && bar.propertyMenu().items.isEmpty, "one pen without an opacity menu")
     draw(.pen)
-    let originalPen = canvas.selectedMark!
+    let originalPen = canvas.model.state.marks[0]
+    let end = originalPen.points.last!
+    let initialCursor = canvas.markCursor(at: end)!
+    check(!canvas.hasSelection && initialCursor !== NSCursor.openHand, "pen remains active over finished ink")
+    canvas.scrollWheel(with: parameterEvent(canvas, y: 1))
+    canvas.scrollWheel(with: parameterEvent(canvas, y: 1, fast: true, flags: .maskCommand))
+    canvas.scrollWheel(with: parameterEvent(canvas, y: -1, flags: .maskControl))
+    check(canvas.stroke == 6 && entry.integerValue == 6 && canvas.opacity == 0.36 &&
+          canvas.model.state.marks == [originalPen], "canvas wheel presets next size and opacity")
+    let ink = canvas.markCursor(at: end)!
+    check(ink !== initialCursor, "opacity updates even at minimum cursor size")
+    canvas.mouseDown(with: mouse(.leftMouseDown,420,180,clicks:2))
+    if !quietTests { NSCursor.closedHand.set() }
+    canvas.mouseDragged(with: mouse(.leftMouseDragged,150,270))
+    check(canvas.markCursor(at: end) === ink && (quietTests || NSCursor.current === ink),
+          "drag across ink keeps the pen cursor")
+    canvas.mouseUp(with: mouse(.leftMouseUp,150,270))
+    let strokes = canvas.model.state.marks
+    check(!canvas.hasSelection && strokes.count == 2 && strokes[0] == originalPen &&
+          strokes[1].opacity == 0.36 && strokes[1].width == 6, "rapid overlapping gestures draw separate strokes")
+    canvas.history(redo: false)
+    canvas.mouseDown(with: mouse(.leftMouseDown,150,270,flags:.command))
+    canvas.mouseUp(with: mouse(.leftMouseUp,150,270,flags:.command))
+    check(canvas.selectedMark == originalPen, "explicit selection still edits existing ink")
     let opacity = control(bar, String.localizedStringWithFormat(L10n.scrollOpacity)) as! NSTextField
     let up = control(bar, L10n.opacityHigher) as! NSButton
     let down = control(bar, L10n.opacityLower) as! NSButton
@@ -166,17 +189,18 @@ func testParameterWheel() async {
     let blank = CGPoint(x: 50, y: 60)
     let circle = canvas.markCursor(at: blank)!
     check(circle !== NSCursor.crosshair && circle === canvas.markCursor(at: blank) &&
-          circle.hotSpot == CGPoint(x: 19, y: 19), "centered cached cursor follows Retina scale")
+          circle.hotSpot == CGPoint(x: 17, y: 17), "centered cached cursor follows Retina scale")
     squareButton.performClick(nil)
     let square = canvas.markCursor(at: blank)!
     check(square !== circle && square.hotSpot == circle.hotSpot && squareButton.highlightedTool &&
           !roundButton.highlightedTool, "change cursor with tip")
-    func cursorInk(_ cursor: NSCursor, _ x: Int, _ y: Int) -> CGFloat {
+    func cursorInk(_ cursor: NSCursor, _ x: Int, _ y: Int) -> NSColor {
         let bitmap = NSBitmapImageRep(data: cursor.image.tiffRepresentation!)!
-        return bitmap.colorAt(x: x * bitmap.pixelsWide / 38, y: y * bitmap.pixelsHigh / 38)!.alphaComponent
+        return bitmap.colorAt(x: x * bitmap.pixelsWide / 34, y: y * bitmap.pixelsHigh / 34)!.usingColorSpace(.sRGB)!
     }
-    check(cursorInk(circle, 3, 3) < 0.1 && cursorInk(square, 3, 3) > 0.5 &&
-          cursorInk(circle, 19, 19) == 0 && cursorInk(square, 19, 19) == 0, "hollow round and square cursors")
+    check(cursorInk(circle, 3, 3).alphaComponent < 0.01 && abs(cursorInk(square, 3, 3).alphaComponent - 0.33) < 0.01 &&
+          abs(cursorInk(circle, 17, 17).alphaComponent - 0.33) < 0.01 &&
+          abs(cursorInk(square, 17, 17).alphaComponent - 0.33) < 0.01, "filled tips match shape and opacity")
     await inspect(panel, "pen-square")
     var expected = highlighted
     expected.penTip = .square
@@ -186,6 +210,11 @@ func testParameterWheel() async {
     bar.sampleScreenColor = { $0(.systemYellow) }
     bar.testButton(L10n.sampleColor).performClick(nil)
     check(canvas.selectedMark?.penTip == .round, "sampling color preserves the tip")
+    let yellow = cursorInk(canvas.markCursor(at: blank)!, 17, 17)
+    let reference = NSColor.systemYellow.usingColorSpace(.sRGB)!
+    check(abs(yellow.greenComponent - reference.greenComponent) < 0.05 &&
+          abs(yellow.redComponent - reference.redComponent) < 0.05 &&
+          abs(yellow.blueComponent - reference.blueComponent) < 0.05, "cursor follows sampled color")
     func typeOpacity(_ value: Int) {
         opacity.integerValue = value
         opacity.delegate?.controlTextDidEndEditing?(Notification(name: NSControl.textDidEndEditingNotification, object: opacity))
@@ -308,10 +337,18 @@ func testParameterWheel() async {
     check(editing.canvas.stroke == old+1 && pin.frame == frame && pin.alphaValue == 1, "pin toolbar isolated from pin zoom")
     editing.canvas.tool = .pen
     editing.canvas.stroke = 32
+    editing.canvas.opacity = 0.5
+    let penFrame = pin.frame
+    pin.sendEvent(parameterEvent(editing.canvas, y: 1))
+    pin.sendEvent(parameterEvent(editing.canvas, y: -1, flags: .maskControl))
+    pin.sendEvent(parameterEvent(editing.canvas, y: -1, flags: .maskCommand))
+    pin.sendEvent(parameterEvent(editing.canvas, y: 60, precise: true, inertia: true))
+    check(editing.canvas.stroke == 33 && editing.canvas.opacity == 0.48 && pin.frame == penFrame &&
+          pin.alphaValue == 1, "pen scroll takes priority over pin scrolling, zoom and opacity")
     let beforeZoom = editing.canvas.markCursor(at: blank)!
     pin.editZoom(1.5)
     let zoomed = editing.canvas.markCursor(at: blank)!
-    check(zoomed.image.size.width > beforeZoom.image.size.width && editing.canvas.stroke == 32,
+    check(zoomed.image.size.width > beforeZoom.image.size.width && editing.canvas.stroke == 33,
           "pin zoom scales the cursor without changing brush pixels")
     print("Wheel controls, precise input, inertia, grouped undo, live typing and pin routing PASS")
 }

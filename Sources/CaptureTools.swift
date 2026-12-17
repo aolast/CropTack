@@ -138,6 +138,7 @@ final class CaptureTools: FloatingSurface {
     private var paletteWidth: CGFloat = 1
     private var optionsX: CGFloat { sampleButton.frame.maxX + 8 }
     private var wheel = ParameterWheel()
+    private var penWheel = ParameterWheel()
     private let colors: [NSColor] = [
         .systemRed, .systemOrange, .systemYellow, .systemGreen, .systemBlue, .systemPurple, .white, .black,
     ]
@@ -711,6 +712,24 @@ final class CaptureTools: FloatingSurface {
         }
         canvas.restyle(restoreFocus: false, group: group)
         if !canvas.hasSelection || canvas.input != nil { sync(canvas) }
+    }
+
+    // Both editors route canvas scrolls here before normal pin zoom or scrolling.
+    func handlePenWheel(_ event: NSEvent) -> Bool {
+        guard let canvas, canvas.tool == .pen, let window = canvas.window,
+              !event.modifierFlags.contains(.option) else { return false }
+        let location = event.window == nil ? window.convertPoint(fromScreen: event.locationInWindow) : event.locationInWindow
+        let point = canvas.convert(location, from: nil)
+        guard canvas.visibleRect.contains(point), canvas.model.state.crop.contains(point) else { return false }
+        let opacity = !event.modifierFlags.intersection([.command, .control]).isEmpty
+        switch penWheel.consume(event, over: opacity ? .opacity : .stroke) {
+        case .browse: return opacity
+        case .ignore: break
+        case .adjust(let target, let ticks, let group):
+            adjust(target, ticks: ticks, fast: event.modifierFlags.contains(.shift), group: group)
+            if window.isVisible { canvas.markCursor(at: point)?.set() }
+        }
+        return true
     }
 
     override func scrollWheel(with event: NSEvent) {

@@ -175,7 +175,7 @@ func testMarkLayers() async {
         if tool == .pen { canvas.stroke = 32 }
         drag(110, 160, 120, 80)
         let mark = canvas.model.state.marks[0]
-        check(canvas.selectedMark == mark && mark.tool == tool, "retains selected layer \(tool)")
+        check(canvas.selectedMark == (tool == .pen ? nil : mark) && mark.tool == tool, "selection after drawing \(tool)")
         canvas.tool = .select
         if tool == .line || tool == .arrow || tool == .pen || kind == .ellipse {
             drag(115, 235)
@@ -231,7 +231,8 @@ func testMarkLayers() async {
     }
     canvas.tool = .pen
     drag(350, 250)
-    check(canvas.selectedMark?.points.count == 1 && canvas.model.hex(at: canvas.selectedMark!.points[0]) != "#FFFFFF",
+    let dot = canvas.model.state.marks[0]
+    check(!canvas.hasSelection && dot.points.count == 1 && canvas.model.hex(at: dot.points[0]) != "#FFFFFF",
           "a brush tap paints a dot")
     canvas.model = empty
     canvas.tool = .shape
@@ -361,11 +362,11 @@ func testMarkLayers() async {
     canvas.stroke = 32
     canvas.opacity = 0.32
     drag(110, 150, 180, 120)
-    let first = canvas.selectedMark!
-    drag(160, 200, 175, 100, flags: .option)
+    let first = canvas.model.state.marks[0]
     canvas.color = .systemBlue
-    canvas.restyle()
-    let second = canvas.selectedMark!
+    drag(160, 200, 175, 100)
+    let second = canvas.model.state.marks[1]
+    check(!canvas.hasSelection && canvas.model.state.marks.first == first, "overlap does not move the previous stroke")
     let overlap = CGPoint(x: 320, y: 244)
     let original = canvas.model.render()!
     let menu = canvas.layerMenu(at: overlap)!
@@ -426,6 +427,8 @@ func testMarkLayers() async {
     property(80)
     canvas.tool = .pen
     drag(280, 140, 180, 30)
+    check(!canvas.hasSelection, "pen ends without handles")
+    drag(280, 140, flags: .command)
     property(45)
     await inspect(panel, "mark-pen")
     let source = canvas.selectedMark!

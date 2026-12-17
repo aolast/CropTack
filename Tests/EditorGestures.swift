@@ -49,7 +49,8 @@ func testEditorGestures() {
             mouse(.leftMouseUp, 202, 200, .shift)
             var expected = raw!
             expected.points = [a, CGPoint(x: 180, y: 200)]
-            check(canvas.selectedMark == expected, "diagonal preserves brush and style")
+            check(canvas.model.state.marks == [expected] && canvas.hasSelection == tool.isEffect,
+                  "diagonal preserves brush and style, leaving the pen ready to draw")
             canvas.history(redo: false)
             check(!canvas.model.canUndo && canvas.model.state.marks.isEmpty, "one history entry for stroke")
         }
@@ -120,7 +121,7 @@ func testEditorGestures() {
     mouse(.leftMouseUp, 150, 130)
     mouse(.leftMouseDown, 180, 275, .shift)
     mouse(.leftMouseUp, 180, 275, .shift)
-    check(canvas.selectedMark?.points == [CGPoint(x: 150, y: 130), CGPoint(x: 180, y: 275)], "continue stroke")
+    check(!canvas.hasSelection && canvas.model.state.marks.last?.points == [CGPoint(x: 150, y: 130), CGPoint(x: 180, y: 275)], "continue stroke")
     canvas.tool = .number
     mouse(.leftMouseDown, 80, 100)
     mouse(.leftMouseDown, 250, 108, .shift)

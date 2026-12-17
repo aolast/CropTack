@@ -103,7 +103,7 @@ func testInlineEditing() async {
         isARepeat: false, keyCode: 56)!)
     check(poly.draft?.points == [CGPoint(x: 100, y: 40), CGPoint(x: 360, y: 40)], "pin relays Shift at rest")
     mouse(.leftMouseUp, 180, 29)
-    check(poly.selectedMark?.points.last == CGPoint(x: 360, y: 58), "pin restores freehand on release")
+    check(!poly.hasSelection && poly.model.state.marks.last?.points.last == CGPoint(x: 360, y: 58), "pin restores freehand on release")
     poly.history(redo: false)
     poly.tool = .line
     poly.changeLineStyle(LineStyle(route: .polyline, start: .dot, end: .filled))
