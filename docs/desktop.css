@@ -1,0 +1,244 @@
+#desktop { scroll-margin-top: 16px }
+.scene {
+  overflow: hidden;
+  border-radius: 21px;
+  box-shadow: 0 12px 34px -14px #1a164347, 0 0 0 1px #1c123111;
+  background: #bea5dc url(desktop.webp) center/cover;
+  user-select: none;
+  -webkit-user-select: none;
+  isolation: isolate;
+}
+.macbar, .macbar button, .dock, #toolbar, #toolbar button, .guidance { display: flex; align-items: center }
+.macbar {
+  gap: 19px;
+  height: 36px;
+  padding: 0 18px;
+  background: #ffffffbf;
+  backdrop-filter: blur(20px);
+  font-size: 14px;
+  font-weight: 500;
+}
+.macbar b { margin-left: -9px; letter-spacing: -.02em }
+.macbar button { gap: 5px; padding: 4px 7px; border-radius: 7px }
+.macbar button:hover { background: #0001 }
+.system { margin-left: auto; display: flex; align-items: center; gap: 13px }
+#expand { margin: 0 -6px 0 -9px }
+.stage { position: relative; height: clamp(500px, 44vw, 546px); cursor: crosshair; outline: 0 }
+.stage:focus-visible { box-shadow: inset 0 0 0 3px #3281ff }
+#screen, #ink, #snapshot, #words { display: block; position: absolute; inset: 0; width: 100%; height: 100% }
+#screen, #selection { touch-action: none }
+#note, #insert { position: absolute }
+#note {
+  padding: 0;
+  border: 0;
+  resize: none;
+  background: transparent;
+  color: #232326;
+  font: 16px/22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#note::placeholder { color: #87878a }
+#note:focus { outline: 2px solid #efbc50; outline-offset: 5px; border-radius: 3px }
+#insert { font-size: 13px; color: #8a5700; background: #fff3cf; padding: 5px 10px; border-radius: 8px }
+.stage:not(.pinned):not(.idle) :is(#note,#insert) { pointer-events: none }
+.stage:not(.pinned):not(.idle) #insert { visibility: hidden }
+#selection {
+  position: absolute;
+  cursor: grab;
+  outline: 2px solid #25c6de;
+  box-shadow: 0 0 0 200vmax #00000057;
+}
+#selection:active { cursor: grabbing }
+#selection:focus-visible { outline-color: #25c6de }
+#words { overflow: hidden }
+#words span {
+  user-select: text;
+  -webkit-user-select: text;
+  position: absolute;
+  white-space: pre;
+  color: transparent;
+  cursor: text;
+  touch-action: auto;
+}
+#words span::selection { background-color: #2989ff59; color: transparent }
+#words span:hover { background: #419cfe1c; border-radius: 2px }
+#selection.drawing, #selection.drawing #words { cursor: crosshair; touch-action: none }
+.drawing #words, .dragging #words { pointer-events: none }
+.dock {
+  position: absolute;
+  left: 50%; bottom: 10px;
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  gap: 10px;
+  border: 1px solid #ffffff73;
+  border-radius: 19px;
+  background: #ffffff52;
+  backdrop-filter: blur(15px);
+  cursor: default;
+}
+.dock button { width: 42px; height: 42px; border-radius: 10px; box-shadow: 0 2px 4px #12142b38; overflow: hidden; transition: transform .16s }
+.dock button:hover { transform: translateY(-4px) }
+#browser { background: #fafafa; display: grid; place-items: center }
+#browser svg { width: 40px; height: 40px }
+#notes { background: linear-gradient(#ffdc5d,#ffbe1e 26%,transparent 26%),repeating-linear-gradient(#fffeff 0 8px,#d5d6da 8px 9px) }
+#snap img { width: 125%; margin: -12.5%; display: block }
+.guidance { justify-content: space-between; color: var(--muted); font-size: 14px; margin: 18px 3px 0; gap: 16px }
+.guidance [role=status] { font-weight: 550; color: #292a32 }
+#desktop.expanded { position: fixed; inset: 0; z-index: 5; background: #fff; padding: 12px; display: flex; flex-direction: column; justify-content: center }
+.expanded .scene { display: flex; flex-direction: column; flex: 1 }
+.expanded .stage { height: auto; flex: 1 }
+body:has(.expanded) { overflow: hidden }
+@media (max-width: 910px) {
+  .macbar { gap: 11px; font-size: 13px; padding-inline: 10px }
+  .macbar b { margin-left: -4px }
+  .guidance { display: block; text-align: center; text-wrap: balance }
+
+}
+@media (max-width: 748px) {
+  .scene { border-radius: 16px }
+  .stage { height: 590px }
+  .macbar { gap: 8px }
+  .macmenus, #expand, .dock { display: none }
+  .macbar button { padding: 4px 3px }
+  .system { gap: 0 }
+  .expanded .stage { min-height: 580px }
+  #desktop.expanded { overflow: auto; display: block }
+  .expanded #expand { display: flex }
+}
+@media (max-width: 395px) {
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock button { transition: none }
+}
+@media (max-height: 900px) and (min-width: 749px) {
+  header { height: 72px }
+  .hero { padding: 22px 0 24px }
+  h1, :lang(zh) h1 { font-size: clamp(44px,5.4vw,68px) }
+  .hero p { margin-top: 14px }
+  .actions { margin-top: 20px }
+  small { margin-top: 10px }
+}
+
+.scene:has(.stage:not(.pinned,.idle)) .macbar { filter: brightness(.66) }
+#new img { width: 17px; height: 17px }
+.macmenus { white-space: nowrap }
+.stage.capturing::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: #0005 }
+#selection { z-index: 1; touch-action: none }
+#words { display: none }
+.pinned:not(.editing) #words { display: block }
+.stage.pinned:not(.editing) #selection { outline: none; box-shadow: 0 0 0 1px #1483ff99, 0 2px 13px #0364d060, 0 9px 23px #0003 }
+.stage.pinned, .stage.idle { cursor: default }
+.pinned #selection, .editing #selection { box-shadow: 0 0 0 1px #368edd, 0 7px 22px #1113 }
+.pinned #selection { outline: none }
+#selection i { position: absolute; width: 8px; height: 8px; border: 1.5px solid #1ebfd6; background: white; border-radius: 50%; touch-action: none; transform: translate(-50%,-50%) }
+#selection i::before { content: ""; position: absolute; inset: -7px }
+[data-corner*=n] { top: 0 }
+[data-corner*=s] { top: 100% }
+[data-corner*=w] { left: 0 }
+[data-corner*=e] { left: 100% }
+[data-corner=n], [data-corner=s] { left: 50%; cursor: ns-resize }
+[data-corner=e], [data-corner=w] { top: 50%; cursor: ew-resize }
+[data-corner=nw], [data-corner=se] { cursor: nwse-resize }
+[data-corner=sw], [data-corner=ne] { cursor: nesw-resize }
+.pinned #selection :is(i,#size), .dragging #selection i, .drawing i, .marked i { display: none }
+#tip, #size, #hud, #dimensions {
+  position: absolute;
+  z-index: 3;
+  padding: 5px 11px;
+  background: #06070be0;
+  color: white;
+  border-radius: 9px;
+  white-space: nowrap;
+  font: 500 13px/1.25 ui-monospace, monospace;
+}
+#size { padding: 4px 9px }
+#tip, #hud { left: 50%; transform: translateX(-50%); bottom: 15px; padding: 7px 16px; pointer-events: none; max-width: 96%; text-align: center; white-space: normal }
+#hud { bottom: 65px; border-radius: 24px; font: 600 13px/1.4 -apple-system,sans-serif }
+#dimensions { display: flex; gap: 6px; align-items: center; z-index: 5 }
+#dimensions input { width: 68px; font-size: 14px; border: none; color: white; background: #fff3; padding: 4px; border-radius: 6px }
+#dimensions button { padding: 4px 12px; background: #087fff; border-radius: 6px }
+#guides { pointer-events: none; position: absolute; z-index: 4; width: 1px; height: 1px }
+#guides:before,#guides:after { content:""; position: absolute; opacity: .72 }
+#guides:before { width: 1px; height: 200vh; top:-100vh; background:repeating-linear-gradient(#fff 0 4px,#0009 4px 7px) }
+#guides:after { height: 1px; width: 200vw; left:-100vw; background:repeating-linear-gradient(90deg,#fff 0 4px,#0009 4px 7px) }
+#guides div { position: absolute; padding: 4px; color: white; background: #13141af5; border-radius: 13px; border: 1px solid #fff7; text-align: center; white-space: pre; font: 12px/22px ui-monospace,monospace }
+#guides canvas { display: block; border-radius: 9px }
+.dragging:not(.pinned) #selection:not(.drawing)::before,
+.dragging:not(.pinned) #selection:not(.drawing)::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+}
+.dragging:not(.pinned) #selection:not(.drawing)::before { inset: 0 33.333%; border-inline: 1px dashed #80808077 }
+.dragging:not(.pinned) #selection:not(.drawing)::after { inset: 33.333% 0; border-block: 1px dashed #80808077 }
+#toolbar { position:absolute; z-index: 3; width: max-content; padding: 6px; border-radius: 13px; color: white; border: 1px solid #ffffff38; background: #171923dd; backdrop-filter: blur(19px); box-shadow: 0 5px 18px #15142b20; flex-direction: column }
+.tools, .strip, #palette { display: flex; align-items: center; gap: 2px }
+.strip { overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; overscroll-behavior: contain }
+.strip button { scroll-snap-align: start }
+.tools hr { border: none; border-left: 1px solid #ffffff30; margin: 0 3px; height: 19px }
+#toolbar button { justify-content: center; height: 29px; width: 28px; flex: none; border-radius: 7px; font-size: 14px }
+#toolbar button:hover { background: #ffffff25 }
+#toolbar button:disabled { opacity: .33; cursor: default }
+#toolbar [aria-pressed=true] { background: #007aff88 }
+#toolbar :is(#pin,#copy,#done) { width: 34px }
+#toolbar #previousTools, #toolbar #nextTools { width: 24px; font-size: 11px }
+#toolbar :is(#pin,#done), #toolbar :is(#pin,#done):hover { background: #007aff }
+.stage:not(.editing) :is(#done,#larger,#smaller,#fit), .editing :is(#pin,#scanCodes), .dragging #toolbar, .stage:is(.idle,.pinned) #tip { display: none }
+#palette { width: 100%; max-width: 425px; margin-top: 4px; gap: 7px; height: 26px; overflow-x: auto; scrollbar-width: none; position: absolute; bottom: 4px; padding: 0 4px }
+#toolbar:has(#palette:not([hidden])) { padding-bottom: 36px }
+#toolbar.above:has(#palette:not([hidden])) { padding: 36px 6px 6px }
+.above #palette { top: 4px }
+#palette button, #palette input { border: 1px solid #ffffff70; height: 18px; width: 18px; border-radius: 50%; flex: none; padding: 0 }
+#palette input { height: 23px; width: 23px; cursor: pointer; margin-right: 6px; overflow: hidden; border: 0 }
+#palette button[aria-checked=true] { border: 2px solid white }
+#palette button:before { content: ""; border-radius: 50%; width: var(--dot); height: var(--dot); background: white }
+#palette output { font: 12px ui-monospace,monospace; white-space: nowrap; margin-left: 8px }
+#context { position:absolute; z-index: 5; width: 225px; background:#fcfcfcf4; backdrop-filter:blur(12px); border:1px solid #12151c22; box-shadow:0 6px 22px #1113; border-radius:12px; padding:5px }
+#context button { width: 100%; display:flex; align-items:center; justify-content:space-between; padding:4px 10px; font-size:14px; line-height:1.4; border-radius:6px }
+#context button:hover { background:#087fff; color:white }
+#context button span { opacity:.65 }
+#context button:disabled { opacity:.45 }
+#context button:nth-child(4), #context button:last-child { border-top:1px solid #9993 }
+#entry { position:absolute; min-width: 60px; border:1px dashed #087fff; background:#fffc; padding:0; z-index:5; outline:none }
+.guidance { display: flex; flex-wrap: wrap }
+.guidance button { font-weight: 550; color: #393944; border-bottom: 1px solid #ccc }
+.guidance button:hover { color: #c83b18 }
+.guidance p { margin-right: auto }
+.sample { font-size:13px; color:#65666a; margin: 6px 3px 0 }
+@media(max-width:910px){
+  .guidance { justify-content:center; gap: 10px 22px }
+  .guidance p { width:100% }
+  .sample { text-align:center }
+  #tip { font-size: 11px }
+}
+@media(max-width:748px){
+  #guides div { transform:scale(.72); transform-origin:top left }
+  #toolbar { padding-inline: 3px }
+  #toolbar button { width:26px }
+  #size { font-size:11px }
+  #tip { padding: 6px }
+  #palette { width: 94% }
+  .macmenus { display:none }
+}
+#context.touch button:not([data-act=copySelection]) { display: none }
+#context.touch { width: max-content }
+#context.touch span { display: none }
+.stage.idle #screen, .stage.pinned #screen { touch-action: pan-y }
+#toolbar { display: flex }
+#words { pointer-events: auto }
+.stage.dragging #selection { pointer-events:none }
+.pinned:not(.editing) #selection { cursor: grab }
+.stage:not(.pinned,.idle) .dock { visibility: hidden }
+#tip { width: max-content }
+#palette input::-webkit-color-swatch-wrapper { padding: 0 }
+#palette input::-webkit-color-swatch { border: none }
+#toolbar .strip [aria-pressed=true]:hover { background:#007affab }
+@media(max-width:748px) {
+  .system { gap: 10px }
+  .system svg { display: inline-block }
+  .system svg:nth-of-type(3) { display: none }
+  #tip { width: max-content; max-width: 90%; text-wrap: balance }
+}

@@ -13,4 +13,15 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
 
 Visit [the local preview](http://127.0.0.1:8000/). Test the language menu, including the browser default. The first supported browser language wins, with English as the fallback. The menu stores a manual preference in local storage. A link with `?lang=zh` or `?lang=en` overrides that preference for the visit.
 
-The scripts and stylesheet in `docs` are maintained directly. The SVG and six MP4 files are copies from `Design` and `Media` on the app branch. The sample editor works entirely in the browser on the bundled alpine illustration. Commit both rendered HTML files with any template or localization changes. Pushing this branch updates the site.
+The scripts and stylesheet in `docs` are maintained directly. The two SVGs and six MP4 files are copies from `Design` and `Media` on the app branch. Commit both rendered HTML files with any template or localization changes. Pushing this branch updates the site.
+
+## Interactive desktop
+
+The sample runs locally in the browser. It draws a fictitious hotel reservation and a note on a simulated Mac desktop. All screenshot pixels come from this scene. It uses known text positions for selection, needs no screen recording permission and never reads the system clipboard. A normal paste into the note works. The insert button uses the last text copied within the demo.
+
+- `docs/workspace.js` draws the sample windows and records text positions.
+- `docs/desktop.js` handles capture, pinning, keyboard input, selection, clipboard writes and export.
+- `docs/markup.js` draws annotations and manages the tool strip.
+- `docs/desktop.css` follows the layout in `Sources/CaptureTools.swift` and `Sources/SelectionAids.swift`. Update matching labels from the app string tables when the native controls change.
+
+To check a release, try both locales on desktop and a narrow touchscreen. Pin with Return or the blue pin, select the booking number, copy and paste it into the note. Try a smaller rectangle around only the first few characters. Verify PNG size, arrow undo, editing with Command-E, scroll zoom, Control-scroll opacity and double-click to close. The browser demo illustrates a subset of the app. The videos show the native UI, including actual recognition and code scanning.
