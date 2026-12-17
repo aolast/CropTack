@@ -37,7 +37,9 @@
 "hardware" = "Will it run on my Mac?";
 "hardwareInfo" = "CropTack runs on Apple Silicon Macs with macOS 15.2 or later. The menu bar app supports English and Simplified Chinese.";
 "local" = "Do screenshots leave my Mac?";
-"localInfo" = "Capture, live view, text recognition, table extraction and scanning run on your Mac. Installing optional engines connects to GitHub. Opening a link sends its address to your browser.";
+"updates" = "How do I update CropTack?";
+"updatesInfo" = "On 0.3.0 or earlier, quit CropTack, download the new version here and replace the copy in Applications. Starting with 0.3.1, choose Check for Updates from the menu bar to find GitHub releases. Automatic checks only notify you. You decide when to install. Turn off automatic checks in Settings → General.";
+"localInfo" = "Capture, live view, text recognition, table extraction and scanning run on your Mac. Checking for updates and downloading optional engines connect to GitHub. Opening a link sends its address to your browser.";
 "free" = "Is CropTack free?";
 "freeInfo" = "Yes. You can download CropTack for free or build it yourself. The source code is available under the Apache 2.0 license.";
 "privacy" = "Privacy (中文)";
