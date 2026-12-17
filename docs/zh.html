@@ -8,7 +8,7 @@
   <script src="language.js"></script>
   <link rel="icon" href="CropTack-dark.svg">
   <link rel="stylesheet" href="style.css?v=2">
-  <script defer src="site.js?v=2"></script>
+  <script defer src="site.js?v=3"></script>
   <link rel="stylesheet" href="desktop.css">
   <script type="module" src="desktop.js?v=2"></script>
 </head>
@@ -36,7 +36,7 @@
     <h1>截图置顶， <span>随手取字。</span></h1>
     <p>把截图钉在窗口上方，直接拖选图中文字。识别全程在 Mac 上完成。</p>
     <div class="actions">
-      <a href="https://github.com/aolast/CropTack/releases/latest" class="primary"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.3 1c.2 1.2-.5 2.7-1.3 3.6-.9 1-2.1 1.7-3.4 1.6-.2-1.3.5-2.7 1.3-3.5C14.7 1.8 16.1 1.1 17.3 1ZM20.9 8.3c-3.6 2.1-3.1 7.1.6 8.5-.6 1.9-2.8 6.3-5 6.3-1.4 0-2.2-.9-3.9-.9-1.7 0-2.7.9-4 .9-2.3 0-5.9-5.6-5.9-10.4 0-3.9 2.5-6.4 5.8-6.4 1.6 0 3.1 1.1 4.1 1.1 1 0 2.8-1.2 4.5-1.2 1.5 0 2.9.6 3.8 2.1Z"/></svg>下载 Mac 版</a>
+      <a id="download" class="primary" href="https://github.com/aolast/CropTack/releases/download/v0.1.0/CropTack-0.1.0-arm64.dmg" download><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.3 1c.2 1.2-.5 2.7-1.3 3.6-.9 1-2.1 1.7-3.4 1.6-.2-1.3.5-2.7 1.3-3.5C14.7 1.8 16.1 1.1 17.3 1ZM20.9 8.3c-3.6 2.1-3.1 7.1.6 8.5-.6 1.9-2.8 6.3-5 6.3-1.4 0-2.2-.9-3.9-.9-1.7 0-2.7.9-4 .9-2.3 0-5.9-5.6-5.9-10.4 0-3.9 2.5-6.4 5.8-6.4 1.6 0 3.1 1.1 4.1 1.1 1 0 2.8-1.2 4.5-1.2 1.5 0 2.9.6 3.8 2.1Z"/></svg>下载 Mac 版</a>
       <a href="#desktop" id="try"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5M12 8v8m-4-4h8"/></svg>在线体验</a>
     </div>
     <small>Apple Silicon  ·  macOS 15.2 及以上</small>
@@ -175,7 +175,7 @@
     </section>
     <section id="faq">
       <h2>常见问题</h2>
-      <details><summary>如何安装和开始截图？</summary><p>从 GitHub 发布页下载 arm64 版 DMG，将 CropTack 拖入「应用程序」。打开后按提示授予屏幕录制权限，按 ⌃⌥A 框选，再按回车贴图。</p></details>
+      <details><summary>如何安装和开始截图？</summary><p>点击「下载 Mac 版」，打开下载的 DMG，将 CropTack 拖入「应用程序」。打开后按提示授予屏幕录制权限，按 ⌃⌥A 框选，再按回车贴图。</p></details>
       <details><summary>支持哪些 Mac？</summary><p>CropTack 支持搭载 Apple 芯片、运行 macOS 15.2 或更高版本的 Mac。菜单栏应用提供简体中文和英语界面。</p></details>
       <details><summary>截图会上传到服务器吗？</summary><p>截图、文字识别、表格提取和扫码都在本机处理。默认使用系统自带的 Apple Vision，无需额外下载。主动打开扫码链接时，网址会交给浏览器。</p></details>
       <details><summary>CropTack 免费吗？</summary><p>免费。你可以直接下载使用，也可以自行编译。源码采用 Apache 2.0 许可证。</p></details>

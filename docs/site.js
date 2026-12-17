@@ -25,3 +25,20 @@ demos.forEach(button => button.onclick = () => playDemo(button));
 new IntersectionObserver(([entry]) => {
   if (!entry.isIntersecting && video.currentTime > 0) video.pause();
 }).observe(video);
+
+// Release filenames include the version. Keep the static DMG usable while
+// GitHub responds, and if the public API is offline or rate-limited.
+async function updateDownload() {
+  const response = await fetch('https://api.github.com/repos/aolast/CropTack/releases/latest', {
+    referrerPolicy: 'no-referrer'
+  });
+  if (!response.ok) return;
+  const release = await response.json();
+  const match = /^v(\d+\.\d+\.\d+)$/.exec(release.tag_name);
+  if (!match || release.draft || release.prerelease) return;
+  const name = `CropTack-${match[1]}-arm64.dmg`;
+  if (release.assets.some(asset => asset.name === name && asset.state === 'uploaded' && asset.size > 0)) {
+    $('#download').href = `https://github.com/aolast/CropTack/releases/download/${match[0]}/${name}`;
+  }
+}
+updateDownload().catch(() => {}); // Leave the direct fallback link in place.

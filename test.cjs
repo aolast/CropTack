@@ -24,9 +24,21 @@ async function check(browser, locale, width) {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async value => window.copied = value } });
   });
+  const offline = locale.startsWith('zh');
+  await page.route('https://api.github.com/repos/aolast/CropTack/releases/latest', route =>
+    offline ? route.fulfill({status:403}) : route.fulfill({json:{
+      tag_name:'v1.2.3', assets:[
+        { name:'CropTack-1.2.3-arm64.dmg.sha256', state:'uploaded', size:91 },
+        { name:'CropTack-1.2.3-arm64.dmg', state:'uploaded', size:123 }
+      ]
+    }}));
   await page.goto(process.env.SITE || 'http://127.0.0.1:8613/', {waitUntil:'commit'});
   await page.waitForSelector('#size');
   assert.equal(await page.locator('html').getAttribute('lang'), locale.startsWith('zh')?'zh-Hans':'en');
+  const link = page.locator('#download[download]');
+  if (!offline) await page.waitForSelector('#download[href$="v1.2.3/CropTack-1.2.3-arm64.dmg"]');
+  assert.match(await link.getAttribute('href'),
+    /^https:\/\/github\.com\/aolast\/CropTack\/releases\/download\/v(\d+\.\d+\.\d+)\/CropTack-\1-arm64\.dmg$/);
   for (const action of ['#try','#try','#reset']) {
     await page.click(action);
     await checkCapture(page);
