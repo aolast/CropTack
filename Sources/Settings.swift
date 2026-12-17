@@ -71,7 +71,8 @@ final class Settings: NSWindow {
         NSApp.activate()
         makeKeyAndOrderFront(nil)
     }
-    private func row(_ icon: String, _ text: String, _ detail: String, _ control: NSControl) {
+    @discardableResult
+    private func row(_ icon: String, _ text: String, _ detail: String, _ control: NSControl) -> NSTextField? {
         let height: CGFloat = detail.isEmpty ? 50 : 76
         y -= height
         let card = NSBox(frame: CGRect(x: 0, y: y, width: body.bounds.width, height: height))
@@ -100,6 +101,7 @@ final class Settings: NSWindow {
         let available = control.frame.minX - 60
         title.frame = CGRect(x:48, y: detail.isEmpty ? 15 : 45, width:available, height:19)
         group.addSubview(title)
+        y -= 8
         if !detail.isEmpty {
             let info = NSTextField(wrappingLabelWithString:detail)
             info.font = .systemFont(ofSize:12)
@@ -107,8 +109,9 @@ final class Settings: NSWindow {
             info.toolTip = detail
             info.frame = CGRect(x:48,y:8,width:available,height:35)
             group.addSubview(info)
+            return info
         }
-        y -= 8
+        return nil
     }
     private func check(_ icon: String, _ text: String, _ key: String, _ detail: String = "", on: Bool? = nil, enabled: Bool = true) {
         let button = NSSwitch()
@@ -173,10 +176,18 @@ final class Settings: NSWindow {
             engines.isEnabled = installer.installing == nil
             engines.target = self
             engines.action = #selector(selectEngine(_:))
-            row("text.viewfinder", L10n.engineMenu, installer.detail, engines)
+            let status = row("text.viewfinder", L10n.engineMenu, installer.detail, engines)
+            installer.progressChanged = { [weak status] text in
+                status?.stringValue = text
+                status?.toolTip = text
+            }
             check("text.badge.minus", L10n.ignoreIcons, "includeIcons", L10n.iconHint)
             check("bolt", L10n.ocrPreload, "prewarm", L10n.preloadHint)
-            if installer.retry != nil { buttons([(L10n.retry,#selector(retryEngine)),(L10n.folder,#selector(folder))]) }
+            if installer.retry != nil {
+                var actions = [(L10n.retry,#selector(retryEngine))]
+                if OCRDownload.configured == nil { actions.append((L10n.folder,#selector(folder))) }
+                buttons(actions)
+            }
             else if installer.installing != nil { hint(L10n.tableHint) }
             else if Engine.preferred.pack != nil { buttons([(L10n.ocrUpdate,#selector(updateEngine))]) }
             else { hint(L10n.tableHint) }
@@ -253,9 +264,9 @@ final class Settings: NSWindow {
     @objc private func folder() { updates.reveal() }
     @objc private func loginSettings() { SMAppService.openSystemSettingsLoginItems() }
     @objc private func retryEngine() {
-        if let engine = installer.retry { installer.install(engine, updates: updates) }
+        if let engine = installer.retry { installer.install(engine) }
     }
-    @objc private func updateEngine() { installer.install(.preferred,updates:updates) }
+    @objc private func updateEngine() { installer.install(.preferred) }
     @objc private func selectEngine(_ sender: NSPopUpButton) {
         guard let raw = sender.selectedItem?.representedObject as? String, let engine = Engine(rawValue: raw) else { return }
         engineChanged(engine)

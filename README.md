@@ -58,7 +58,7 @@ open .build/local/CropTack.app
 
 ## 本地识别与隐私
 
-截图、选字、表格和扫码在本机处理。默认构建从本机目录检查更新。PP-OCRv6 small 的 MLX 和 ONNX 组件可单独安装。详见[识别引擎](GUIDE.md#识别引擎)和[隐私说明](PRIVACY.md)。
+截图、选字、表格和扫码在本机处理。在支持在线安装的发行版中，从「文字识别引擎」选择 PP-OCRv6 small，确认后由 CropTack 自动下载并安装。详见[识别引擎](GUIDE.md#识别引擎)和[隐私说明](PRIVACY.md)。
 
 ## 项目文档
 

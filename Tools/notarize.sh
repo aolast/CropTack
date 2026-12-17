@@ -10,6 +10,14 @@ if [[ ${1:-} == --check-profile ]]; then
     echo "Notary authentication OK"
     exit 0
 fi
+if [[ ${1:-} == --ocr ]]; then
+    cd .build/distribution/ocr
+    xcrun notarytool submit workers.zip --keychain-profile "$profile" --wait --output-format json > submission.json
+    cat submission.json
+    [[ $(plutil -extract status raw submission.json) == Accepted ]]
+    shasum -a 256 CropTack-{MLX,ONNX}.{json,snapocr} > accepted.sha256
+    exit 0
+fi
 app=$1
 codesign --verify --strict --deep "$app"
 codesign -dv --verbose=4 "$app" 2>&1 | grep '^Authority=Developer ID Application:'

@@ -1,4 +1,4 @@
-name: Publish notarized DMG
+name: Publish notarized app and OCR components
 
 on:
   push:

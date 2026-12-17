@@ -275,7 +275,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func updateEngine() {
         settingsWindow().show(page: 3)
-        installer.install(.preferred,updates:updates)
+        installer.install(.preferred)
     }
 
     @objc private func setEngine(_ sender: NSMenuItem) {
@@ -287,7 +287,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard installer.installing == nil else { return }
         if engine.needsInstall {
             settingsWindow().show(page: 3)
-            installer.install(engine,updates:updates)
+            installer.install(engine)
         } else if Engine.preferred != engine {
             installer.clearReport()
             Engine.preferred = engine

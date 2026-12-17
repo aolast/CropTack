@@ -49,6 +49,19 @@ func testOCRPacks(_ sample: CGImage, size: CGSize, install: Bool) async throws {
     }
     check(OCRDownload("http://example.invalid") == nil && OCRDownload("https://example.invalid/ocr") != nil,
           "HTTPS-only component source")
+    let origin = URL(string:"https://github.com/aolast/CropTack/releases/download/v1.2.3/CropTack-MLX.json")!
+    let cdn = "https://release-assets.githubusercontent.com/github-production-release-asset/1495987929/" + UUID().uuidString
+    let asset = URL(string:cdn+"?token=example")!
+    check(OCRDownload.allowsRedirect(from:origin,to:asset), "GitHub release asset")
+    for other in [asset, URL(string:"https://example.invalid/ocr/CropTack-MLX.json")!,
+                  URL(string:"https://github.com/other/CropTack/releases/download/v1.2.3/CropTack-MLX.json")!] {
+        check(!OCRDownload.allowsRedirect(from:other,to:asset), "reject other sources and second redirects")
+    }
+    for (match,replacement) in [("https:", "http:"), (".com/", ".com.example.org/"), (".com/", ".com:8443/"),
+                                ("1495987929", "14959879290"), ("https://", "https://test@"), ("https://", "file://")] {
+        let invalid = URL(string:cdn.replacingOccurrences(of:match,with:replacement))!
+        check(!OCRDownload.allowsRedirect(from:origin,to:invalid), "reject unrelated asset")
+    }
     try await recognize(.vision)
     check(await reader.workerPID == nil,"Vision starts without a worker")
     do { try await recognize(.mlx); check(false,"missing worker") } catch {}
@@ -72,6 +85,25 @@ func testOCRPacks(_ sample: CGImage, size: CGSize, install: Bool) async throws {
             let config = URLSessionConfiguration.ephemeral
             config.protocolClasses = [PackFixture.self]
             let source = OCRDownload("https://example.invalid/ocr")!
+            let url = source.base.appendingPathComponent(pack.filename+".json")
+            do {
+                let file = try await OCRDownload.fetch(url,configuration:config,limit:10)
+                try? FileManager.default.removeItem(at:file)
+                check(false,"reject oversized response")
+            } catch {}
+            let received = Progress(totalUnitCount:4096)
+            let indexFile = try await OCRDownload.fetch(url,configuration:config,limit:4096,progress:received)
+            defer { try? FileManager.default.removeItem(at:indexFile) }
+            let size = try indexFile.resourceValues(forKeys:[.fileSizeKey]).fileSize!
+            check(received.completedUnitCount == size,"download delegate reports actual bytes")
+            let progress = Progress(totalUnitCount:-1)
+            let first = Reader(store:OCRStore(root:temporary.appendingPathComponent("fresh"),app:app))
+            try await source.install(pack.engine,reader:first,configuration:config,progress:progress)
+            check(progress.totalUnitCount > 0 && progress.isFinished, "downloaded on first selection")
+            check(await first.verifiedBuild(pack) != nil, "fresh downloaded component verified")
+            await first.unload()
+            do { try await source.install(pack.engine,reader:first,configuration:config); check(false,"no redownload") }
+            catch OCRStore.Failure.notNewer {}
             try await source.install(pack.engine,reader:reader,configuration:config)
             print("Mock HTTPS download and signed activation",pack,"PASS")
             check(await reader.workerPID == nil, "release prior generation")

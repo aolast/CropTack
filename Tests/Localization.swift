@@ -18,6 +18,10 @@ struct LocalizationTests {
         precondition(["1", "3", L10n.qrCode, "100%"].allSatisfy { code.contains($0) })
         precondition(L10n.recoverDetail("/Apps/100% CropTack.app").hasSuffix("/Apps/100% CropTack.app"))
         precondition(L10n.selectText("Vision").contains("⌘C"))
+        let progress = L10n.ocrDownloading("42%", "58 MB")
+        precondition(progress.contains("42%") && progress.contains("58 MB"))
+        precondition(L10n.ocrRemoteDetail("github.com").contains("github.com"))
+        precondition(L10n.ocrDownloadInstall == (chinese ? "下载并安装" : "Download and Install"))
         let purpose = bundle.object(forInfoDictionaryKey: "NSScreenCaptureUsageDescription") as? String
         precondition(purpose?.contains(chinese ? "读取屏幕" : "captures the area") == true)
         let original = L10n.capturePin

@@ -235,7 +235,11 @@
 "ocrOptional" = "%@ (Install…)";
 "ocrInstallTitle" = "Install or update %@?";
 "ocrLocalDetail" = "CropTack will verify %@ in the local update folder. New recognitions will use the installed engine without restarting.";
-"ocrRemoteDetail" = "CropTack will check the local update folder first, then %@ over HTTPS if needed. Recognition stays on this Mac.";
+"ocrRemoteDetail" = "CropTack can download this component from %@ over HTTPS. Recognition stays on your Mac.";
+"ocrDownloadInstall" = "Download and Install";
+"ocrChecking" = "Checking for the component…";
+"ocrDownloading" = "Downloading %1$@ of %2$@…";
+"ocrDownloadFailed" = "Couldn’t download or install the component. Your previous engine is still selected.";
 "ocrMissing" = "Place %@ in the local update folder, then select the engine again.";
 "ocrInstall" = "Install";
 "ocrUpdate" = "Update Current OCR Component…";

@@ -3,6 +3,9 @@ APP = .build/CropTack.app
 PUBLIC_ID := $(shell plutil -extract CFBundleIdentifier raw Info.plist)
 ifeq ($(DISTRIBUTION),1)
 override APP_BUNDLE_ID := $(PUBLIC_ID)
+VERSION := $(shell plutil -extract CFBundleShortVersionString raw Info.plist)
+OCR_BASE_URL ?= https://github.com/aolast/CropTack/releases/download/v$(VERSION)/
+export OCR_BASE_URL
 else
 APP_BUNDLE_ID ?= $(if $(wildcard .local/bundle-id),$(shell cat .local/bundle-id),$(PUBLIC_ID))
 endif
@@ -151,7 +154,15 @@ dmg: build
 distribution:
 	$(MAKE) build APP=.build/distribution/CropTack.app DISTRIBUTION=1
 	bash Tools/package.sh .build/distribution/CropTack.app DeveloperID
+RELEASE_OCR = .build/distribution/ocr
+.PHONY: release-ocr
+release-ocr: .build/check
+	@test "$(DISTRIBUTION)" = 1
+	python3 Tools/ocr-pack.py --build $(shell plutil -extract CFBundleVersion raw Info.plist) --output $(RELEASE_OCR) --notary-zip $(RELEASE_OCR)/workers.zip
+	.build/check pack-test .build/distribution/CropTack.app $(RELEASE_OCR)
 notarize: distribution
+	$(MAKE) release-ocr DISTRIBUTION=1
+	bash Tools/notarize.sh --ocr
 	bash Tools/notarize.sh .build/distribution/CropTack.app
 experience: .build/check
 	.build/check scenes

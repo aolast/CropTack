@@ -16,7 +16,18 @@ if [[ -n $(git status --porcelain) || $(gh api "repos/$repo/commits/main" --jq '
 fi
 GITHUB_REF="refs/tags/$tag" python3 Tools/source.py --check
 file=CropTack-$version-arm64.dmg
+app=.build/distribution/CropTack.app
+if [[ $(plutil -extract CropTackOCRBaseURL raw "$app/Contents/Info.plist") != "https://github.com/$repo/releases/download/$tag/" ]]; then
+    echo "Rebuild with the matching GitHub OCR download URL." >&2
+    exit 1
+fi
+(
+    cd .build/distribution/ocr
+    [[ $(plutil -extract status raw submission.json) == Accepted ]]
+    shasum -a 256 CropTack-{MLX,ONNX}.{json,snapocr} | cmp - accepted.sha256
+)
 cd .build/packages
+ocr=(../distribution/ocr/CropTack-{MLX,ONNX}.{json,snapocr})
 python3 - "$file" <<'PY'
 import hashlib
 from pathlib import Path
@@ -38,6 +49,10 @@ trap 'rm -f "$notes"' EXIT
     echo
     echo "Open **$file** and drag CropTack into Applications. Allow screen recording when prompted."
     echo
+    echo '可选 OCR 引擎请在「文字识别引擎」菜单中选择并确认下载。CropTack 会自动安装，无需另行下载附件。'
+    echo
+    echo 'To add an OCR engine, choose it from the Text Recognition Engine menu and confirm the download. CropTack installs it automatically.'
+    echo
     echo "[功能演示 · Demos](https://github.com/$repo/tree/$tag#readme)"
     echo
     awk '/^## / { if (++n > 1) exit } n == 1' ../../CHANGELOG.md
@@ -49,5 +64,5 @@ trap 'rm -f "$notes"' EXIT
     echo '~~~'
 } > "$notes"
 gh release create "$tag" --repo "$repo" --draft --target "$commit" --title "CropTack $version" \
-    --notes-file "$notes" "$file" "$file.sha256"
+    --notes-file "$notes" "$file" "$file.sha256" "${ocr[@]}"
 echo "Review the draft, then run git tag $tag $commit && git push origin refs/tags/$tag"

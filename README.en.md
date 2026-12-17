@@ -56,6 +56,6 @@ The preview uses ad hoc signing and Apple Vision. It requires no signing certifi
 
 ## Privacy and licensing
 
-Capture, OCR, table extraction and code recognition run locally. The default build checks a local directory for updates. Optional PP-OCRv6 small workers are installed separately. Opening a scanned link hands it to your browser.
+Capture, OCR, table extraction and code recognition run locally. In releases with online installation, choose a PP-OCRv6 small engine from Text Recognition Engine and confirm the download. CropTack installs it automatically. Opening a scanned link hands it to your browser.
 
 CropTack is licensed under [Apache-2.0](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for optional dependencies.

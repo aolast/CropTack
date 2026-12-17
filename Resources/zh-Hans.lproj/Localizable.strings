@@ -234,7 +234,11 @@
 "ocrOptional" = "%@（安装…）";
 "ocrInstallTitle" = "安装或更新 %@？";
 "ocrLocalDetail" = "CropTack 将验证本机更新目录中的 %@。安装后从下一次识别开始生效，无需重启。";
-"ocrRemoteDetail" = "优先检查本机更新目录，需要时通过 HTTPS 从 %@ 下载。文字识别始终在本机完成。";
+"ocrRemoteDetail" = "CropTack 会按需从 %@ 下载并安装组件。文字识别始终在本机完成。";
+"ocrDownloadInstall" = "下载并安装";
+"ocrChecking" = "正在检查组件…";
+"ocrDownloading" = "正在下载 %1$@，共 %2$@…";
+"ocrDownloadFailed" = "下载或安装失败，已保留之前的引擎。请检查网络后重试。";
 "ocrMissing" = "请将 %@ 放入本机更新目录，再次选择此引擎。";
 "ocrInstall" = "安装";
 "ocrUpdate" = "更新当前 OCR 组件…";

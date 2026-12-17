@@ -2,6 +2,8 @@
 import hashlib
 import json
 import os
+from pathlib import Path
+import plistlib
 import re
 import subprocess
 
@@ -12,11 +14,14 @@ def api(endpoint, *args):
 
 def verify(assets, name, fetch):
     expected = {name, name + ".sha256"}
-    if len(assets) != 2 or {a["name"] for a in assets} != expected:
-        raise SystemExit("Expected only the arm64 DMG and its SHA-256 file")
+    workers = ("CropTack-MLX", "CropTack-ONNX")
+    expected.update(worker + ext for worker in workers for ext in (".json", ".snapocr"))
+    if len(assets) != len(expected) or {a["name"] for a in assets} != expected:
+        raise SystemExit("Expected DMG, checksum and both OCR components with manifests")
     data = {}
     for asset in assets:
-        if asset["state"] != "uploaded" or not asset["size"]:
+        limit = 4096 if asset["name"].endswith((".json", ".sha256")) else 256 * 1024 * 1024
+        if asset["state"] != "uploaded" or not 0 < asset["size"] <= limit:
             raise SystemExit("Incomplete upload")
         content = fetch(asset["id"])
         if len(content) != asset["size"]:
@@ -26,6 +31,15 @@ def verify(assets, name, fetch):
     if data[name + ".sha256"] != f"{digest}  {name}\n".encode():
         raise SystemExit("DMG checksum or filename mismatch")
     print(f"Verified {name}   {digest}")
+    build = int(plistlib.loads(Path("Info.plist").read_bytes())["CFBundleVersion"])
+    for worker in workers:
+        archive = data[worker + ".snapocr"]
+        manifest = json.loads(data[worker + ".json"])
+        digest = hashlib.sha256(archive).hexdigest()
+        if (manifest != dict(build=build, bytes=len(archive), sha256=digest)
+                or type(manifest["build"]) is not int or type(manifest["bytes"]) is not int):
+            raise SystemExit(f"Unexpected build, size or checksum for {worker}")
+        print(f"Verified {worker}   {digest}")
 
 
 def main():

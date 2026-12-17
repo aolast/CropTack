@@ -1,5 +1,6 @@
 """Build two independent, signed OCR workers. No upload or key creation."""
 import argparse
+from contextlib import nullcontext
 import gzip
 import hashlib
 import json
@@ -9,6 +10,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import zipfile
 from pathlib import Path
 
 app_id = os.environ.get("APP_BUNDLE_ID") or plistlib.loads(Path("Info.plist").read_bytes())["CFBundleIdentifier"]
@@ -18,7 +20,7 @@ ort = ocr / "onnxruntime-osx-arm64-1.22.0"
 mlx = Path(".build/mlx/mlx/lib")
 
 
-def package(kind, build, executable, library, resources):
+def package(kind, build, executable, library, resources, submission):
     name = "CropTack-" + kind
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         root = Path(tmp) / (name + ".bundle")
@@ -48,6 +50,8 @@ def package(kind, build, executable, library, resources):
         with gzip.open(archive, "wb", compresslevel=6) as stream:
             stream.write(b"SNAPOCR1")
             for file in files:
+                if submission is not None:
+                    submission.write(file, file.relative_to(tmp))
                 stream.write(struct.pack(">I", file.stat().st_size))
                 with file.open("rb") as source:
                     shutil.copyfileobj(source, stream)
@@ -65,13 +69,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--build", type=int, required=True)
     parser.add_argument("--output", type=Path, default=out)
+    parser.add_argument("--notary-zip", type=Path, help="Archive the same signed bundles for Apple")
     args = parser.parse_args()
     out = args.output
     if args.build < 1:
         parser.error("OCR build must be positive")
     out.mkdir(parents=True, exist_ok=True)
-    package("MLX", args.build, mlx / "SnapinOCR", mlx / "libmlx.dylib",
-            [ocr / "pp-mlx.bin", mlx / "mlx.metallib",
-             Path(".build/mlx/mlx_metal-0.32.5.dist-info/licenses/LICENSE")])
-    package("ONNX", args.build, ocr / "SnapinORT", ort / "lib/libonnxruntime.1.22.0.dylib",
-            [ocr / "det.onnx", ocr / "rec.onnx", ort / "LICENSE", ort / "ThirdPartyNotices.txt"])
+    with (zipfile.ZipFile(args.notary_zip, "w", zipfile.ZIP_DEFLATED) if args.notary_zip else nullcontext()) as submission:
+        package("MLX", args.build, mlx / "SnapinOCR", mlx / "libmlx.dylib",
+                [ocr / "pp-mlx.bin", mlx / "mlx.metallib",
+                 Path(".build/mlx/mlx_metal-0.32.5.dist-info/licenses/LICENSE")], submission)
+        package("ONNX", args.build, ocr / "SnapinORT", ort / "lib/libonnxruntime.1.22.0.dylib",
+                [ocr / "det.onnx", ocr / "rec.onnx", ort / "LICENSE", ort / "ThirdPartyNotices.txt"], submission)

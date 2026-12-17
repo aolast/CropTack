@@ -28,16 +28,18 @@
 
 新装的 CropTack 直接使用系统 Vision。兼容组件可以在应用运行期间独立更新。主程序里的截图、贴图、选字布局和交互代码，或组件通信协议的变化，仍需整包更新并重启。请勿直接替换应用包内的资源，参见 [Apple 代码签名指南](https://developer.apple.com/library/archive/technotes/tn2206/_index.html)。
 
+GitHub 发行版使用下述在线组件源。开发或离线安装时可使用本机目录。
+
 1. 使用与主应用相同的签名证书运行 `make ocr-packs OCR_BUILD=1`。后续版本递增组件构建号。每个组件携带自己的模型、字典、辅助程序、依赖库和许可文件。默认构建的主应用不链接这些库。
 2. 从 `.build/packages/` 将 `CropTack-MLX.snapocr` 或 `CropTack-ONNX.snapocr` 放入 `~/Library/Application Support/CropTack/Updates/`。前者提供 MLX，后者同时提供 CPU 和 Core ML。本机安装只需对应的一个压缩包，无需 JSON。
 3. 在「文字识别引擎」中选择待安装的引擎。已安装且正在使用的引擎可以点「更新当前 OCR 组件…」。程序将组件解压到私有临时目录，校验签名与协议并用合成图试运行，等当前识别完成后切换。安装位置为 `~/Library/Application Support/CropTack/OCR/v1/`。安装后可自行移走更新目录的压缩包。
 4. 有效组件拒绝同版和降级。损坏的组件可用同一版本修复。更换签名证书后，需要用新证书重新签发配套组件。临时签名构建仅用于 Vision 测试。用 `make test-ocr-packs` 验证隔离安装、免重启升级、损坏包拒绝、修复和模拟下载。
 
-### 可选的 HTTPS 组件源
+### HTTPS 组件源
 
-在构建主应用时传入 `OCR_BASE_URL=https://example.invalid/ocr/`，替换示例域名为自己的服务地址。每个组件需要在这个目录下提供同名的 `.json` 和 `.snapocr`，例如 `CropTack-MLX.json` 和 `CropTack-MLX.snapocr`。JSON 记录构建号、字节数和 SHA-256。客户端优先使用本机包，缺少本机包或没有新版时才查询此地址。下载限制大小，拒绝重定向，并复核下载内容和代码签名。安装失败保留原版本。识别图像不上传。
+`DISTRIBUTION=1` 默认把当前版本的 GitHub Release 地址写入主程序，例如 `https://github.com/aolast/CropTack/releases/download/v1.2.3/`。每个版本都上传 MLX 和 ONNX 各自的 `.json` 和 `.snapocr`，组件构建号跟随 `CFBundleVersion`。用户确认后，应用优先使用本机包，缺包或没有新版时再获取清单，校验下载大小、SHA-256、协议及签名。切换前会试运行组件。v0.1.0 没有设置在线地址，须先更新应用才能使用自动下载。
 
-该地址与下文的整包更新地址相互独立。默认留空，不对外发布。模拟响应只覆盖客户端逻辑。正式上线前还需单独验证组件的 Developer ID 签名、公证、实际托管和完整安装流程。当前主应用的公证脚本不负责外置组件。
+只允许从本仓库的版本下载地址通过一次 302 跳转到 `release-assets.githubusercontent.com` 上对应仓库 ID 的附件。其他 HTTPS 源必须直接返回文件。可用 `OCR_BASE_URL=https://example.invalid/ocr/` 指定自建源，或传空值关闭网络安装。普通开发构建默认离线。OCR 下载与整包更新渠道独立。
 
 ## GitHub Releases 分发
 
@@ -48,19 +50,19 @@
 1. 在登录钥匙串中配置包含私钥的 Developer ID Application 身份。用 `security find-identity -v -p codesigning` 检查。有多张同类证书时传入 `SIGN_IDENTITY=<SHA1>`。
 2. 使用 `xcrun notarytool store-credentials CropTack-notary`，按本机交互提示配置凭据。已有凭据可将其名称单独写入 `.local/notary-profile`。显式设置的 `NOTARY_PROFILE` 优先于本地文件，未指定时使用 `CropTack-notary`。运行 `bash Tools/notarize.sh --check-profile` 可向 Apple 验证凭据，不上传应用。密码、私钥或令牌只保存在钥匙串或专用密钥存储中。
 3. 运行 `make test` 和 `make experience`。用 `make distribution` 生成带时间戳和强化运行时的 Developer ID 构建，不提交公证。
-4. 明确准备提交 Apple 后，运行 `make notarize`。它会重新构建公开版本，提交应用归档，等待结果、装订并验证凭证，再创建签名 DMG，提交并装订镜像。任一阶段失败都要保留日志并排查。公证后的产物位于 `.build/packages/CropTack-<版本>-DeveloperID.dmg`。脚本不对外公开发布文件。
+4. 明确准备提交 Apple 后，运行 `make notarize`。它会重新构建公开版本，用相同的 Developer ID 签名两个组件并在隔离目录测试安装。脚本将同一批签名文件打成 ZIP 提交 Apple，确认通过后记录组件校验值，随后提交应用归档，等待结果、装订并验证凭证，再创建签名 DMG，提交并装订镜像。任一阶段失败都要保留日志并排查。公证后的产物位于 `.build/packages/CropTack-<版本>-DeveloperID.dmg`。脚本不对外公开发布文件。
 5. 首次切换至 Developer ID 可能改变代码签名要求。本机更新器会拒绝不匹配的身份。更换身份应通过手动安装公开版完成，随后核对系统权限、快捷键和登录项。
 
-公证并装订成功后，脚本在同一目录生成 `CropTack-<版本>-arm64.dmg` 和对应的 `.dmg.sha256`。在干净的 Mac 上验证下载、首次启动、授权与升级后，再将这两个文件作为同一版本的 GitHub Release 附件。用 `shasum -a 256 -c CropTack-<版本>-arm64.dmg.sha256` 校验。Local 包、未装订的中间产物和未经独立验证的 OCR 组件不进入发布附件。
+公证并装订成功后，脚本在同一目录生成 `CropTack-<版本>-arm64.dmg` 和对应的 `.dmg.sha256`。在干净的 Mac 上验证下载、首次启动、授权与升级后，再将这两个文件和 `.build/distribution/ocr/` 下的两个组件、两份清单一并发布。组件归档的固定格式不含装订票据，首次运行时需实测系统在线获取公证票据。用 `shasum -a 256 -c CropTack-<版本>-arm64.dmg.sha256` 校验。Local 包、未装订的中间产物和未经独立验证的 OCR 组件不进入发布附件。
 
 ### 标签发布
 
-签名和 Apple 公证在维护者的 Mac 上完成。GitHub 只接收最终 DMG、校验文件和项目源码，不需要配置 Apple 私钥或公证凭据。[暂存脚本](Tools/stage-release.sh) 和发布工作流都会核对官方仓库的数字 ID。维护独立发行版时，请同步修改两处 ID、仓库名和下载链接，并使用自己的签名身份。
+签名和 Apple 公证在维护者的 Mac 上完成。GitHub 只接收最终 DMG、校验文件、两组 OCR 附件和项目源码，不需要配置 Apple 私钥或公证凭据。[暂存脚本](Tools/stage-release.sh) 和发布工作流都会核对官方仓库的数字 ID。维护独立发行版时，请同步修改脚本、工作流和 Sources/OCRDownload.swift 中的仓库 ID、仓库名及 Makefile 中的下载链接，并使用自己的签名身份。
 
 1. 在干净的发行提交上执行上述测试和公证，将同一提交推到 `main`。检查 DMG 与应用的版本、签名和装订状态。
-2. 运行 `bash Tools/stage-release.sh`。脚本检查远端提交、镜像校验值、装订和 Gatekeeper 结果，将两份文件上传到目标为完整提交 SHA 的草稿。检查草稿，保持未发布状态。
+2. 运行 `bash Tools/stage-release.sh`。脚本检查远端提交、镜像校验值、装订和 Gatekeeper 结果，检查 OCR 下载地址、公证结果和文件校验值，将六份文件上传到目标为完整提交 SHA 的草稿。检查草稿，保持未发布状态。
 3. 确认后执行脚本输出的两条命令，创建并推送对应的版本标签。仅新建的 `v数字.数字.数字` 标签触发 [发布工作流](.github/workflows/release.yml)。分支推送、PR 和标签删除不触发发布作业。
-4. Ubuntu 作业核对版本、变更记录、草稿提交和附件清单，下载两份文件并重新计算 SHA-256，通过后发布。此步骤只做一致性校验。签名和公证验证仍由本机负责。核对发布页和下载后的校验值。
+4. Ubuntu 作业核对版本、变更记录、草稿提交和附件清单，下载六份文件，检查组件构建号与大小并重新计算 SHA-256，通过后发布。此步骤只做一致性校验。签名和公证验证仍由本机负责。核对发布页和下载后的校验值，并在没有本机组件的 Mac 上选用 MLX、CPU 和 Core ML，验证下载及识别。
 
 缺少草稿或校验失败时作业会停止。若仅是附件上传失败，修正同一提交的草稿并重跑失败作业。若需要修改源码，递增版本并使用新标签。已发布的标签和镜像保持不变。
 
