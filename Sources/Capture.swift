@@ -4,10 +4,51 @@ import os
 
 enum CaptureMode { case area, window, scroll }
 
+// ScreenCaptureKit may never call back, even after cancellation. A task group
+// would still wait for that child on exit. Give each call its own result stream
+// so finishing it releases the caller and discards any late image or error.
+@MainActor
+private final class CaptureRequest {
+    struct Timeout: Error {}
+    private var stop: (() -> Void)?
+
+    func cancel() { stop?() }
+
+    func wait<T: Sendable>(_ timeout: Duration, for operation: @escaping @MainActor () async throws -> T) async throws -> T {
+        let (stream, result) = AsyncThrowingStream<T, Error>.makeStream()
+        let worker = Task {
+            do {
+                try Task.checkCancellation()
+                result.yield(try await operation())
+                result.finish()
+            } catch { result.finish(throwing: error) }
+        }
+        let timer = Task {
+            try await Task.sleep(for: timeout)
+            result.finish(throwing: Timeout())
+        }
+        stop = {
+            worker.cancel()
+            result.finish(throwing: CancellationError())
+        }
+        defer {
+            stop = nil
+            timer.cancel()
+            worker.cancel()
+        }
+        var iterator = stream.makeAsyncIterator()
+        guard let value = try await iterator.next() else { throw CancellationError() }
+        return value
+    }
+}
+
 @MainActor
 final class Capture {
     private var panels: [KeyPanel] = []
-    private var busy = false
+    private var request: CaptureRequest?
+    private let timeout: Duration
+    private let screenshot: @MainActor (CGRect, CGFloat) async throws -> CGImage
+    private let onTimeout: () -> Void
     typealias Completion = (CGImage, CGRect, Markup?) -> Void
     private(set) var last: CaptureRegion?
     private var session: Scrolling?
@@ -16,10 +57,18 @@ final class Capture {
         session?.refreshLanguage()
         panels.forEach { ($0.contentView as? SelectionView)?.refreshLanguage() }
     }
-    var active: Bool { busy || !panels.isEmpty || session != nil }
+    var active: Bool { request != nil || !panels.isEmpty || session != nil }
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "CropTack", category: "Capture")
 
-    private func snapshot(_ rect: CGRect, scale: CGFloat) async throws -> CGImage {
+    init(timeout: Duration = .seconds(5),
+         screenshot: @escaping @MainActor (CGRect, CGFloat) async throws -> CGImage = Capture.snapshot,
+         onTimeout: @escaping () -> Void = { PinFeedback.notify(L10n.captureTimeout) }) {
+        self.timeout = timeout
+        self.screenshot = screenshot
+        self.onTimeout = onTimeout
+    }
+
+    private static func snapshot(_ rect: CGRect, scale: CGFloat) async throws -> CGImage {
         if UserDefaults.standard.bool(forKey: "excludePins"),
             let screen = NSScreen.screens.first(where: {
                 topDown($0.frame, height: NSScreen.screens[0].frame.height) == rect
@@ -27,6 +76,7 @@ final class Capture {
             let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
         {
             let list = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            try Task.checkCancellation()
             guard let display = list.displays.first(where: { $0.displayID == displayID }) else {
                 throw WindowSource.Failure.changed
             }
@@ -49,6 +99,7 @@ final class Capture {
             config.dynamicRange = .sdr
             let output = try await SCScreenshotManager.captureScreenshot(rect: rect, configuration: config)
             if let image = output.sdrImage { return image }
+            try Task.checkCancellation()
         }
         return try await SCScreenshotManager.captureImage(in: rect)
     }
@@ -59,6 +110,8 @@ final class Capture {
 
     func cancel() {
         generation += 1
+        request?.cancel()
+        request = nil
         session?.stop()
         for panel in panels {
             (panel.contentView as? SelectionView)?.cancelDetection()
@@ -67,17 +120,35 @@ final class Capture {
         panels.removeAll()
     }
 
+    private func failed(_ error: Error, access: ScreenAccess) {
+        cancel()
+        if error is CaptureRequest.Timeout {
+            log.error("Screen capture timed out. Discarding the pending request.")
+            onTimeout()
+        } else if !(error is CancellationError) {
+            access.captureFailed(error)
+        }
+    }
+
     func begin(
         pin: Bool, access: ScreenAccess, mode: CaptureMode = .area, repeatLast: Bool = false,
         toolbar: Bool = false, fixed: Bool = false, started: CFTimeInterval = CACurrentMediaTime(),
         completion: @escaping Completion
     ) async {
         guard !active, let main = NSScreen.screens.first else { return }
-        busy = true
-        defer { busy = false }
+        // A quick retry must not capture the previous timeout notice.
+        PinFeedback.dismissNotice()
+        let request = CaptureRequest()
+        self.request = request
+        defer { if self.request === request { self.request = nil } }
         let token = generation
         let screens = NSScreen.screens
         let frames = screens.map { $0.frame }
+        func take(_ screen: NSScreen) async throws -> CGImage {
+            let rect = topDown(screen.frame, height: main.frame.height)
+            let scale = screen.backingScaleFactor
+            return try await request.wait(timeout) { [screenshot] in try await screenshot(rect, scale) }
+        }
         do {
             if repeatLast {
                 guard let last, let screen = screens.first(where: { $0.frame.contains(last.frame) }) else {
@@ -86,8 +157,7 @@ final class Capture {
                     }
                     return
                 }
-                let snap = try await snapshot(
-                    topDown(screen.frame, height: main.frame.height), scale: screen.backingScaleFactor)
+                let snap = try await take(screen)
                 guard token == generation, let part = last.crop(snap, in: screen.frame) else { return }
                 completion(part.image, last.frame, part.document)
                 return
@@ -97,7 +167,7 @@ final class Capture {
             // Take all snapshots before showing any masks.
             for (index, frame) in frames.enumerated() {
                 let scale = screens[index].backingScaleFactor
-                let image = try await snapshot(topDown(frame, height: main.frame.height), scale: scale)
+                let image = try await take(screens[index])
                 guard token == generation else { return }
                 let panel = KeyPanel(frame)
                 panel.level = .screenSaver
@@ -139,8 +209,7 @@ final class Capture {
             let ms = (CACurrentMediaTime() - started) * 1000
             log.notice("Capture to overlay submission ms \(ms, privacy: .public)")
         } catch {
-            cancel()
-            access.captureFailed(error)
+            if generation == token { failed(error, access: access) }
         }
     }
 
@@ -194,13 +263,15 @@ final class Capture {
         _ target: TargetWindow, area: CGRect, scroll: Bool, action: CaptureAction, access: ScreenAccess,
         completion: @escaping Completion
     ) {
-        busy = true
+        let request = CaptureRequest()
+        self.request = request
         let token = generation
         Task { [self] in
-            defer { busy = false }
+            guard token == generation else { return }
+            defer { if self.request === request { self.request = nil } }
             do {
                 let r = scroll ? area : target.frame
-                let source = try await WindowSource(target, area: r)
+                let source = try await request.wait(timeout) { try await WindowSource(target, area: r) }
                 guard token == generation else { return }
                 if scroll {
                     let controller = Scrolling(source) { completion($0, $1, nil) }
@@ -208,7 +279,7 @@ final class Capture {
                     session = controller
                     controller.begin()
                 } else {
-                    let result = try await source.take()
+                    let result = try await request.wait(timeout) { try await source.take() }
                     guard token == generation else { return }
                     deliver(result, CaptureRegion(r), action, completion)
                 }
@@ -220,7 +291,7 @@ final class Capture {
                                           toolbar: true, completion: completion)
                     }
                 }
-            } catch { if token == generation { access.captureFailed(error) } }
+            } catch { if token == generation { failed(error, access: access) } }
         }
     }
 }

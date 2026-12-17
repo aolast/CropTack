@@ -44,6 +44,7 @@
 "openSettings" = "打开系统设置";
 "cancel" = "取消";
 "serviceError" = "屏幕捕捉服务出错";
+"captureTimeout" = "截图超时，请重新截图。";
 "recover" = "移除旧版本的授权记录";
 "recoverDetail" = "1. 退出 CropTack。在系统设置的「屏幕与系统音频录制」列表里选中 CropTack，用减号移除旧条目。只关闭开关可能保留旧签名。\n2. 重新打开下方的应用，点击「请求或验证权限」，允许后按系统提示重新打开。\n\n当前应用：%@";
 "showInFinder" = "在访达中显示";

@@ -44,6 +44,7 @@
 "openSettings" = "Open System Settings";
 "cancel" = "Cancel";
 "serviceError" = "Screen capture service error";
+"captureTimeout" = "Screen capture timed out. Try again.";
 "recover" = "Remove the old permission entry";
 /* The argument is the current application path. */
 "recoverDetail" = "1. Quit CropTack. In System Settings → Screen & System Audio Recording, select CropTack and click the minus button. Turning off the switch alone may leave the old signature in place.\n2. Open the app below, click “Request or Verify Access”, allow access, and reopen the app if prompted.\n\nCurrent app: %@";

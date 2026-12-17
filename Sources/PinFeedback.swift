@@ -30,6 +30,8 @@ final class PinFeedback: NSPanel {
     private static var notice: PinFeedback?
     private var retry: (() -> Void)?
 
+    static func dismissNotice() { notice?.hide() }
+
     // One short-lived, non-key notice. Only recovery actions accept clicks.
     static func notify(_ text: String, near owner: NSWindow? = nil, retry: (() -> Void)? = nil) {
         notice?.hide()

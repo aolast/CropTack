@@ -233,6 +233,7 @@ func test() async {
     }
     do { try await testBarcodes(image) } catch { print(error); exit(1) }
     if CommandLine.arguments.contains("barcodes") { exit(0) }
+    await testCaptureRecovery(image)
     await testToolbar()
     await testMarkLayers()
     await testParameterWheel()

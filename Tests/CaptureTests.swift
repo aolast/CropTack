@@ -1,5 +1,57 @@
 import AppKit
 
+@MainActor
+func testCaptureRecovery(_ image: CGImage) async {
+    // Hold the simulated system callback even after its task is cancelled.
+    var pending = [CheckedContinuation<CGImage, Error>]()
+    var returned = 0
+    var timeouts = 0
+    let capture = Capture(timeout: .milliseconds(150), screenshot: { _, _ in
+        defer { returned += 1 }
+        return try await withCheckedThrowingContinuation { pending.append($0) }
+    }, onTimeout: { timeouts += 1 })
+    let access = ScreenAccess(preflight: { true })
+    func start() async {
+        await capture.begin(pin: true, access: access) { _, _, _ in
+            check(false, "discard obsolete capture")
+        }
+    }
+    func until(_ message: String, _ ready: () -> Bool) async {
+        let limit = ContinuousClock.now.advanced(by: .seconds(2))
+        while !ready() {
+            check(ContinuousClock.now < limit, message)
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+    }
+    let first = Task { await start() }
+    await until("snapshot started") { pending.count == 1 }
+    await start()
+    check(capture.active && pending.count == 1, "no overlapping requests")
+    await until("timeout releases the caller without a system callback") { timeouts == 1 }
+    await first.value
+    check(!capture.active && returned == 0, "timeout clears busy state")
+
+    let retry = Task { await start() }
+    await until("retry starts immediately") { pending.count == 2 }
+    pending.removeFirst().resume(returning: image)
+    await until("late image returned") { returned == 1 }
+    check(capture.active && timeouts == 1, "late success cannot end the retry")
+    capture.displayChanged()
+    check(!capture.active, "display change releases pending capture immediately")
+    let next = Task { await start() }
+    await until("new capture after display change") { pending.count == 2 }
+    await retry.value
+    pending.removeFirst().resume(throwing: WindowSource.Failure.changed)
+    await until("late error returned") { returned == 2 }
+    check(capture.active && timeouts == 1, "late error cannot cancel the next capture")
+    capture.cancel()
+    pending.removeFirst().resume(returning: image)
+    await next.value
+    await until("last callback drained") { returned == 3 }
+    check(!capture.active && timeouts == 1, "cancellation is silent")
+    print("Capture timeout, retry, display change and stale callbacks PASS")
+}
+
 extension CaptureTools {
     func testButton(_ title: String) -> NSButton {
         (subviews + subviews.flatMap(\.subviews)).compactMap { $0 as? CaptureButton }.first { $0.toolTip == title }!
