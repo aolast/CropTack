@@ -48,6 +48,13 @@ PP-OCRv6 使用官方 [检测模型](https://huggingface.co/PaddlePaddle/PP-OCRv
 
 下载源码后可直接打开 `Design/guide.html`，无需启动服务器。改动共享样式先查 `Sources/DesignTokens.swift`，运行 `make design` 同步手册。修改示例时编辑 HTML 的布局、样式和交互部分，保留由工具生成的 `tokens` 数据块。运行 `make check-design` 验证数值与原生组件一致。
 
+截图和贴图共用以下标注代码。
+
+- [AnnotationParameters.swift](Sources/AnnotationParameters.swift) 定义范围、步长和原图像素换算。编号直径、马赛克色块和模糊半径都由 `MarkSize` 换算，菜单、拖拽、绘制和导出共用同一规则。
+- [Canvas.swift](Sources/Canvas.swift) 的 `sizeField` 决定是否显示线宽、笔刷大小或字号。贴图工具栏结合 `sizeField` 和 `Tool.markSize` 判断能否接收键盘焦点。`applyStyle(to:)` 将当前样式写入新标注、草稿或已有标注。
+- [PixelControls.swift](Sources/PixelControls.swift) 处理输入、步进、校验和焦点恢复。[ParameterWheel.swift](Sources/ParameterWheel.swift) 识别滚动方向、目标和撤销分组。[CaptureTools.swift](Sources/CaptureTools.swift) 负责排列控件并分发操作。
+- [FloatingButtons.swift](Sources/FloatingButtons.swift) 统一悬浮按钮的主题和指针反馈。设置 `CaptureButton.highlightedTool` 时会同步读屏状态。字体和线条菜单复用 `ToolbarMenuButton`。
+
 ## 新增界面文案
 
 使用原生 Bundle 资源。每个 `Resources/<语言>.lproj/Localizable.strings` 都用带引号的 lowerCamelCase 键，每行一项。同步新增翻译后运行 `make check-localizations`，构建会生成 Swift 访问器，例如 `L10n.copyImage` 和 `L10n.selectText(engine.name)`。单个字符串参数用 `%@`，多个或重复参数用 `%1$@`、`%2$@`，译文可调整顺序。不要拼接句子。涉及数量变化时应使用系统复数规则并扩展校验器。
@@ -74,7 +81,7 @@ PP-OCRv6 使用官方 [检测模型](https://huggingface.co/PaddlePaddle/PP-OCRv
 | `.build/check panels inspect -interfaceLanguage zh-Hans` | 仅使用合成图复查原地文字、快捷键冲突、长图面板和分段文件，英语使用 en |
 | `.build/check panels font-perf` | 检查截图和贴图文字框的字体、字号、焦点和撤销，记录字体菜单构建延迟和 CPU 时间 |
 | `.build/check marks` | 验证各标注的选择、缩放、线段端点、专属设置、重叠选择、方向键微调、副本撤销与重做、图层顺序和贴图再编辑。附加 `inspect` 只记录合成测试窗口 |
-| `.build/check wheel-ui` | 用合成事件验证工具栏参数、连续撤销、方向及惯性，附加 `inspect` 查看合成图 |
+| `.build/check wheel-ui` | 用合成事件验证工具栏参数、连续撤销、方向及惯性，附加 `inspect light` 或 `inspect dark` 指定测试窗口外观并保存合成图，加 `inspect-retina` 保留 2× 图 |
 | `.build/check nudge-perf` | 在同一选区内模拟按住方向键，记录首步与后续 20 步的延迟、CPU 时间和进程峰值内存 |
 | `.build/check wheel-perf` | 画一支箭头并连续滚动线宽 21 次，记录首次、连续操作及 CPU 和峰值内存 |
 | `.build/check mark-perf` | 在与文字相同的合成图上记录创建箭头和连续拖动的延迟、CPU 时间及峰值内存 |

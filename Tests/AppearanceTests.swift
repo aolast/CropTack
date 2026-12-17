@@ -87,6 +87,11 @@ func testAppearance() {
     host.isReleasedWhenClosed = false
     host.contentView = status
     defer { host.close() }
+    let option = CaptureButton("square", L10n.rectangle)
+    for selected in [false, true, false] {
+        option.highlightedTool = selected
+        check(option.accessibilityValue() as? Bool == selected, "toolbar highlight matches accessibility state")
+    }
     let action = CaptureButton("checkmark", L10n.done, primary: true)
     func select(_ picker: AppearancePicker, _ mode: AppColor.Mode) {
         picker.popup.selectItem(withTitle: mode.title)

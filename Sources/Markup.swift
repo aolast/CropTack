@@ -141,9 +141,11 @@ struct Mark: Equatable {
         points = [CGPoint(x: box.minX, y: box.maxY - (textHeight ?? typeset!.size.height))]
     }
 
+    private var badgeRadius: CGFloat { MarkSize.diameter.pixels(for: width) / 2 }
+
     var rect: CGRect {
         if tool == .number {
-            return CGRect(origin: points[0], size: .zero).insetBy(dx: -width * 5, dy: -width * 5)
+            return CGRect(origin: points[0], size: .zero).insetBy(dx: -badgeRadius, dy: -badgeRadius)
         }
         if tool == .text {
             guard let typeset else { return CGRect(origin: points[0], size: (text as NSString).size(withAttributes: attributes)) }
@@ -212,6 +214,7 @@ struct Mark: Equatable {
                 g.clip()
             }
             if tool == .pen { g.fill(r); return }
+            guard let effect = tool.markSize else { return }
             let image = CIImage(cgImage: original)
             let region = r.integral.intersection(image.extent)
             let area = region.intersection(g.boundingBoxOfClipPath.integral)
@@ -220,7 +223,7 @@ struct Mark: Equatable {
             let source = brushSize == nil ? image.cropped(to: region) : image
             let result = source.clampedToExtent().applyingFilter(
                 tool == .blur ? "CIGaussianBlur" : "CIPixellate",
-                parameters: [tool == .blur ? kCIInputRadiusKey : kCIInputScaleKey: width * 4])
+                parameters: [tool == .blur ? kCIInputRadiusKey : kCIInputScaleKey: effect.pixels(for: width)])
             if let output = Self.filters.createCGImage(result, from: area) { g.draw(output, in: area) }
             else { g.setFillColor(NSColor.black.cgColor); g.fill(area) }
         case .select, .picker: break

@@ -146,7 +146,7 @@ final class LineControls: NSView, ToolbarStyleControls {
         super.init(frame: .zero)
         for (i, tool) in [Tool.line, .arrow].enumerated() {
             let button = CaptureButton(tool.icon, tool.title)
-            button.frame = CGRect(x: i * 28, y: 0, width: 26, height: 26)
+            button.placeOption(x: CGFloat(i) * 28)
             button.tag = tool.rawValue
             button.target = self
             button.action = #selector(changeMode(_:))
@@ -155,25 +155,15 @@ final class LineControls: NSView, ToolbarStyleControls {
         }
         var x: CGFloat = 58
         for field in Field.allCases {
-            let b = NSButton()
-            b.frame = CGRect(x: x, y: 1, width: field.isTip ? 34 : 42, height: 24)
-            x = b.frame.maxX + 4
+            let b = ToolbarMenuButton(field.title, x: x, width: field.isTip ? 34 : 42)
+            x = b.frame.maxX + DesignTokens.Toolbar.gap
             b.tag = field.rawValue
-            b.isBordered = false
-            b.wantsLayer = true
-            b.layer?.cornerRadius = 10
-            b.layer?.backgroundColor = NSColor.gray.withAlphaComponent(0.18).cgColor
-            b.contentTintColor = .labelColor
-            b.title = ""
-            b.imagePosition = .imageOnly
-            b.toolTip = field.title
-            b.setAccessibilityLabel(field.title)
             b.target = self
             b.action = #selector(open(_:))
             buttons.append(b)
             addSubview(b)
         }
-        setFrameSize(CGSize(width: x - 4, height: 26))
+        setFrameSize(CGSize(width: x - DesignTokens.Toolbar.gap, height: DesignTokens.Toolbar.optionHeight))
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -181,7 +171,6 @@ final class LineControls: NSView, ToolbarStyleControls {
         self.canvas = canvas
         for button in modes {
             button.highlightedTool = button.tag == canvas.styleTool.rawValue
-            button.setAccessibilityValue(button.highlightedTool)
         }
         let style = canvas.lineStyle
         guard displayed != style else { return }

@@ -396,12 +396,8 @@ final class Canvas: NSView {
         editor.superview?.removeFromSuperview()
         editor.removeFromSuperview()
         window?.makeFirstResponder((superview as? SelectionView) ?? self)
-        if let index {
-            let mark = model.state.marks[index]
-            (color, stroke) = (mark.color, mark.width)
-            textFont = mark.textFont
-        }
-        clear(keeping: index)
+        if let index { selectMark(index) }
+        else { clear() }
     }
 
     func finishEditing(commit: Bool = true) {
@@ -572,27 +568,14 @@ final class Canvas: NSView {
             return
         }
         preserveOverlay = overlay
-        var mark = Mark(tool: tool, points: [p], color: color, width: stroke)
-        if tool.isLine {
-            mark.lineStyle = lineStyle
-            if lineStyle.route == .polyline {
-                beginPath(mark, at: p)
-                return
-            }
-        }
-        if tool == .shape {
-            mark.shape = shape
-            if mark.isPolygon {
-                beginPath(mark, at: p)
-                return
-            }
-        }
-        if tool == .pen {
-            mark.opacity = opacity
-            mark.penTip = penTip
+        var mark = Mark(tool: tool, points: [p])
+        applyStyle(to: &mark)
+        if tool.isLine { mark.lineStyle = lineStyle }
+        if mark.isPolygon || (tool.isLine && lineStyle.route == .polyline) {
+            beginPath(mark, at: p)
+            return
         }
         if usesBrush, window?.isVisible == true { drawingCursor.set() }
-        if tool.isEffect { mark.effectBrush = effectBrush }
         switch tool {
         case .picker:
             if let hex = model.hex(at: p) {
@@ -601,7 +584,6 @@ final class Canvas: NSView {
                 pickedColor?(hex)
             }
         case .text:
-            mark.textFont = textFont
             beginText(mark)
             start = p
             drawingBox = true
@@ -611,7 +593,6 @@ final class Canvas: NSView {
                 mark.points = [abs(p.x-last.x) >= abs(p.y-last.y)
                     ? CGPoint(x: p.x, y: last.y) : CGPoint(x: last.x, y: p.y)]
             }
-            mark.badge = badge
             mark.text = String(1 + (model.state.marks.filter { $0.tool == .number }.compactMap { Int($0.text) }.max() ?? 0))
             model.change { $0.marks.append(mark) }
             clear(keeping: model.state.marks.count - 1)
@@ -680,8 +661,8 @@ final class Canvas: NSView {
         case "-" where flags == .command: delta = -1
         default: return false
         }
-        let size = textFont.size + delta
-        guard AnnotationFont.sizes.contains(size) else { return true }
+        let size = PixelField.font.steps.adjusted(textFont.size, ticks: delta, fast: false)
+        guard size != textFont.size else { return true }
         if !event.isARepeat || fontGroup == nil { fontGroup = UUID() }
         textFont.size = size
         restyle(group: fontGroup)
@@ -1012,6 +993,24 @@ final class Canvas: NSView {
         }
         clear(keeping: selected)
     }
+
+    // New marks and edits share these attributes. Line routes and endpoints
+    // change geometry and are handled separately by the line editing commands.
+    private func applyStyle(to mark: inout Mark) {
+        mark.color = color
+        mark.width = stroke
+        switch mark.tool {
+        case .shape: mark.shape = shape
+        case .pen:
+            mark.opacity = opacity
+            mark.penTip = penTip
+        case .mosaic, .blur: mark.effectBrush = effectBrush
+        case .text: mark.textFont = textFont
+        case .number: mark.badge = badge
+        case .line, .arrow, .select, .crop, .picker: break
+        }
+    }
+
     private func selectMark(_ index: Int) {
         let mark = model.state.marks[index]
         (color, stroke) = (mark.color, mark.width)
@@ -1057,27 +1056,16 @@ final class Canvas: NSView {
             }
             if tool.isEffect { Self.preferredEffectBrush = effectBrush }
         }
-        if placingPoints {
-            draft?.color = color
-            draft?.width = stroke
-            if placingPolygon { draft?.shape = shape }
+        if placingPoints, var mark = draft {
+            applyStyle(to: &mark)
+            draft = mark
             needsDisplay = true
         }
         if let selected {
-            let color = color, stroke = stroke
             var mark = model.state.marks[selected]
-            mark.color = color
-            mark.width = stroke
-            if mark.tool == .shape { mark.shape = shape }
-            if mark.tool == .number { mark.badge = badge }
-            if mark.tool == .pen {
-                mark.opacity = opacity
-                mark.penTip = penTip
-            }
-            if mark.tool.isEffect { mark.effectBrush = effectBrush }
+            applyStyle(to: &mark)
             if mark.tool == .text {
                 let box = model.state.marks[selected].rect
-                mark.textFont = textFont
                 mark.typeset = nil
                 mark.layoutText(in: box)
             }

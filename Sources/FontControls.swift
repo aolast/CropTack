@@ -50,34 +50,25 @@ private final class FamilyCell: NSButtonCell {
 
 /// The text palette belongs to the existing toolbar, including on pinned images.
 final class FontControls: NSView, ToolbarStyleControls {
-    private let family = NSButton()
+    private let family = ToolbarMenuButton(L10n.textFamily, x: 0, width: 86, cell: FamilyCell(textCell: ""))
     var finishSize: (() -> Void)?
     private var styles = [CaptureButton]()
     private weak var canvas: Canvas?
 
     init() {
-        super.init(frame: CGRect(x: 0, y: 0, width: 178, height: 26))
-        family.frame = CGRect(x: 0, y: 1, width: 86, height: 24)
-        family.cell = FamilyCell(textCell: "")
-        family.isBordered = false
-        family.contentTintColor = .labelColor
-        family.wantsLayer = true
-        family.layer?.backgroundColor = NSColor.gray.withAlphaComponent(0.18).cgColor
-        family.layer?.cornerRadius = 10
+        super.init(frame: CGRect(x: 0, y: 0, width: 178, height: DesignTokens.Toolbar.optionHeight))
         family.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
         family.imagePosition = .imageTrailing
         family.symbolConfiguration = .init(pointSize: 10, weight: .semibold)
         family.lineBreakMode = .byTruncatingTail
         family.font = DesignTokens.Font.hint
-        family.toolTip = L10n.textFamily
-        family.setAccessibilityLabel(L10n.textFamily)
         family.target = self
         family.action = #selector(openMenu)
         addSubview(family)
         for (i, style) in TextStyle.allCases.enumerated() {
             let (icon, title) = style.presentation
             let button = CaptureButton(icon, title, pointSize: DesignTokens.Symbol.small)
-            button.frame = CGRect(x: 92 + 30*i, y: 0, width: 26, height: 26)
+            button.placeOption(x: 92 + 30 * CGFloat(i))
             button.target = self
             button.action = #selector(toggleStyle(_:))
             button.tag = i
@@ -92,7 +83,6 @@ final class FontControls: NSView, ToolbarStyleControls {
         let font = canvas.textFont
         for (style, button) in zip(TextStyle.allCases, styles) {
             button.highlightedTool = font.styles.contains(style)
-            button.setAccessibilityValue(button.highlightedTool)
         }
         let label = font.family.map { FontCatalog.shared.displayName($0) } ?? L10n.systemFont
         if family.title != label {

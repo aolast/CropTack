@@ -265,14 +265,18 @@ struct MarkDrag {
         case .edge(let x, let y):
             if source.tool == .number {
                 let delta = (CGFloat(x)*dx + CGFloat(y)*dy) / CGFloat(abs(x)+abs(y))
-                mark.width = max(1, source.width + delta/5)
+                let size = MarkSize.diameter
+                let diameter = max(CGFloat(size.steps.range.lowerBound), size.pixels(for: source.width) + 2 * delta)
+                mark.width = size.width(for: diameter)
                 return mark
             }
             let diameter = source.brushSize ?? 0
             let scaleBrush = snap && x != 0 && y != 0 && diameter > 0
             let target = rect(to: p, minimum: scaleBrush ? 4*unit : max(4*unit, diameter), snap: snap, centered: centered)
             if scaleBrush {
-                let scale = min(256/diameter, max(1/diameter, target.width/box.width))
+                let limits = PixelField.brush.steps.range
+                let scale = min(CGFloat(limits.upperBound) / diameter,
+                                max(CGFloat(limits.lowerBound) / diameter, target.width / box.width))
                 let anchor = CGPoint(x: centered ? box.midX : (x < 0 ? box.maxX : box.minX),
                                      y: centered ? box.midY : (y < 0 ? box.maxY : box.minY))
                 mark.points = source.points.map {

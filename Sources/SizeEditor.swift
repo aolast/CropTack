@@ -117,10 +117,8 @@ final class SizeEditor: FloatingSurface, NSTextFieldDelegate {
     private func updateSizeLock(_ button: CaptureButton) {
         let label = locksSize ? L10n.unlockDimensions : L10n.lockDimensions
         button.image = FloatingSymbol.image(locksSize ? "lock.fill" : "lock.open")
-        button.toolTip = label
-        button.setAccessibilityLabel(label)
+        button.setLabel(label)
         button.highlightedTool = locksSize
-        button.setAccessibilityValue(locksSize)
     }
 
     private func number(_ field: NSTextField) -> Double? {
@@ -146,8 +144,8 @@ final class SizeEditor: FloatingSurface, NSTextFieldDelegate {
             ratio = w / h
         } else { ratio = nil }
         sender.state = ratio == nil ? .off : .on
-        (sender as? CaptureButton)?.highlightedTool = ratio != nil
-        sender.setAccessibilityValue(ratio != nil)
+        if let button = sender as? CaptureButton { button.highlightedTool = ratio != nil }
+        else { sender.setAccessibilityValue(ratio != nil) }
     }
 
     func controlTextDidChange(_ obj: Notification) {

@@ -65,49 +65,6 @@ final class SelectionLabel: FloatingSurface {
     }
 }
 
-// Nonactivating panels need an identifiable primary action even while inactive.
-final class FloatingButton: NSButton {
-    var primary = false { didSet { refresh() } }
-    private var hovering = false { didSet { needsDisplay = true } }
-
-    init(_ title: String, target: AnyObject, action: Selector) {
-        super.init(frame: .zero)
-        self.title = title
-        self.target = target
-        self.action = action
-        isBordered = false
-        font = DesignTokens.Font.hint
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited],
-                                       owner: self, userInfo: nil))
-        AppColor.accent.observe(self, #selector(refresh))
-        refresh()
-    }
-    required init?(coder: NSCoder) { fatalError() }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func mouseEntered(with event: NSEvent) { hovering = true }
-    override func mouseExited(with event: NSEvent) { hovering = false }
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        refresh()
-    }
-    @objc private func refresh() {
-        contentTintColor = primary ? AppColor.accent.foreground : .labelColor
-        needsDisplay = true
-    }
-    override func draw(_ dirtyRect: NSRect) {
-        let radius = bounds.height / 2
-        let pill = NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius)
-        let fill = primary ? AppColor.accent.color : NSColor.labelColor.withAlphaComponent(DesignTokens.Color.secondaryFill)
-        (isEnabled ? fill : fill.withAlphaComponent(DesignTokens.Color.disabledFill)).setFill()
-        pill.fill()
-        if isEnabled && (hovering || isHighlighted) {
-            contentTintColor?.withAlphaComponent(isHighlighted ? DesignTokens.Color.pressed : DesignTokens.Color.secondaryFill).setFill()
-            pill.fill()
-        }
-        super.draw(dirtyRect)
-    }
-}
-
 // SF Symbols have different typographic baselines. Use a square template so
 // image-only buttons and image views share the same visual axis.
 @MainActor

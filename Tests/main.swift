@@ -319,6 +319,10 @@ func test() async {
 }
 
 let app = NSApplication.shared
+if CommandLine.arguments.contains("inspect") {
+    if CommandLine.arguments.contains("light") { app.appearance = NSAppearance(named: .aqua) }
+    if CommandLine.arguments.contains("dark") { app.appearance = NSAppearance(named: .darkAqua) }
+}
 if quietTests {
     // A command-line process normally starts prohibited. AppKit can return
     // false for a redundant change, so check the effective policy instead.

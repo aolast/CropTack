@@ -248,6 +248,12 @@ func testParameterWheel() async {
         draw(tool)
         wheel(control(bar,L10n.effectSizeHint),y:-1)
         check(canvas.selectedMark?.width == 4.5, "filter pixels")
+        let menu = bar.propertyMenu()
+        check(menu.items.map(\.tag) == [8, 12, 18, 20, 32, 48] && menu.item(withTag: 18)?.state == .on,
+              "filter menu includes the exact scrolled value")
+        wheel(control(bar, L10n.effectSizeHint), fast: true)
+        check(canvas.selectedMark?.width == 7, "accelerated filter step is ten source pixels")
+        wheel(control(bar, L10n.effectSizeHint), y: -1, fast: true)
     }
     let brush = [L10n.blockBrush, L10n.squareBrush, L10n.roundBrush].map { bar.testButton($0) as! CaptureButton }
     func chooseBrush(_ index: Int) { brush[index].performClick(nil) }
@@ -282,6 +288,20 @@ func testParameterWheel() async {
           "parameter switch separates undo groups")
     canvas.history(redo:false)
     check(canvas.model.state.marks.first?.width == 5, "second undo restores diameter")
+    let badge = control(bar, L10n.badgeSizeHint)
+    wheel(control(bar, L10n.badgeIndexHint), fast: true)
+    check(canvas.selectedMark?.text == "2", "Shift never skips a badge number")
+    canvas.stroke = 28
+    canvas.restyle()
+    wheel(badge)
+    check(canvas.selectedMark?.rect.width == 280, "out-of-range badge cannot grow by scrolling")
+    wheel(badge, y: -1, fast: true)
+    check(canvas.selectedMark?.rect.width == 270 && bar.propertyMenu().item(withTag: 270)?.state == .on,
+          "oversized badge moves gradually toward the preset range")
+    wheel(badge, y: -1)
+    check(canvas.selectedMark?.rect.width == 268, "normal diameter step is two pixels")
+    canvas.history(redo: false)
+    check(canvas.selectedMark?.rect.width == 280, "mixed step sizes share the same undo group")
     draw(.text)
     let field = control(bar,L10n.textSizeHint)
     let editor = canvas.input!
