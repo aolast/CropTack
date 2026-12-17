@@ -117,6 +117,7 @@ struct Mark: Equatable {
     var color: NSColor = .systemRed
     var width: CGFloat = 5
     var shape = ShapeStyle()
+    var badge = BadgeStyle()
     var corners = IndexSet()
     var lineStyle: LineStyle?
     var line: LineStyle { lineStyle ?? .standard(for: tool) }
@@ -155,9 +156,6 @@ struct Mark: Equatable {
         return box.insetBy(dx: -diameter/2, dy: -diameter/2)
     }
     var attributes: [NSAttributedString.Key: Any] {
-        if tool == .number {
-            return [.font: NSFont.systemFont(ofSize: width * 5, weight: .semibold), .foregroundColor: NSColor.white]
-        }
         return textFont.attributes(color: color)
     }
     func moved(dx: CGFloat, dy: CGFloat) -> Mark {
@@ -199,10 +197,7 @@ struct Mark: Equatable {
             }
             else { (text as NSString).draw(at: a, withAttributes: attributes) }
         case .number:
-            g.fillEllipse(in: r)
-            let size = (text as NSString).size(withAttributes: attributes)
-            let point = CGPoint(x: a.x - size.width/2, y: a.y - size.height/2)
-            (text as NSString).draw(at: point, withAttributes: attributes)
+            badge.draw(text, color: color, in: r, context: g)
         case .pen, .blur, .mosaic:
             if tool == .pen { g.setAlpha(opacity) }
             if let diameter = brushSize {

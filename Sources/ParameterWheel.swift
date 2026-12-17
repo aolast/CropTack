@@ -3,7 +3,7 @@ import AppKit
 /// The toolbar owns this state. A trackpad gesture stays on its initial axis;
 /// its momentum can browse tools but never advances an annotation setting.
 struct ParameterWheel {
-    enum Target { case stroke, font, opacity, diameter, number, blur, mosaic }
+    typealias Target = PixelField
     enum Action {
         case browse, ignore
         case adjust(Target, Int, UUID)

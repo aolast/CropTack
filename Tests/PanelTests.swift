@@ -181,7 +181,7 @@ func testPanels(_ image: CGImage) async throws {
         menu.performActionForItem(at: menu.index(of: item))
     }
     func enterSize(_ bar: CaptureTools, _ digits: String, cancel: Bool = false) {
-        let pixels = bar.subviews.flatMap(\.subviews).compactMap { $0 as? PixelControls }.first!
+        let pixels = bar.subviews.flatMap(\.subviews).compactMap { $0 as? PixelControls }.first { !$0.isHidden }!
         let field = pixels.subviews.compactMap { $0 as? NSTextField }.first { $0.isEditable }!
         let window = field.window!
         let center = field.convert(CGPoint(x: field.bounds.midX, y: field.bounds.midY), to: nil)
@@ -203,6 +203,14 @@ func testPanels(_ image: CGImage) async throws {
     enterSize(pinBar, "21", cancel: true)
     check(pinned.editing!.canvas.stroke == 13 && pinned.firstResponder === pinned.editing!.canvas,
           "stroke width entry and escape restore pin focus")
+    pinBar.testButton(L10n.number).performClick(nil)
+    enterSize(pinBar, "100")
+    check(pinned.editing!.canvas.stroke == 10 && pinned.firstResponder === pinned.editing!.canvas,
+          "badge diameter accepts keyboard input in the pin toolbar")
+    pinBar.testButton(L10n.effectTool).performClick(nil)
+    pinBar.testButton(L10n.blockBrush).performClick(nil)
+    enterSize(pinBar, "22")
+    check(pinned.editing!.canvas.stroke == 5.5, "region strength accepts keyboard input without brush size")
     pinBar.testButton(L10n.selectTool).performClick(nil)
     let controls = fontControls(tools)
     if CommandLine.arguments.contains("font-perf") {

@@ -17,7 +17,7 @@ enum CaptureAction: Int, CaseIterable {
 
 final class CaptureButton: NSButton {
     let primary: Bool
-    var highlightedTool = false { didSet { if oldValue != highlightedTool { updateFill() } } }
+    var highlightedTool = false { didSet { setAccessibilityValue(highlightedTool); if oldValue != highlightedTool { updateFill() } } }
     private var hovering = false
     var highlightFrame: CGRect {
         let side = min(DesignTokens.Toolbar.disk, bounds.width, bounds.height)
@@ -77,6 +77,40 @@ final class CaptureButton: NSButton {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseEntered(with event: NSEvent) { hovering = true; updateFill() }
     override func mouseExited(with event: NSEvent) { hovering = false; updateFill() }
+
+    func placeOption(x: CGFloat, width: CGFloat = DesignTokens.Toolbar.optionHeight) {
+        frame = CGRect(x: x, y: 0, width: width, height: DesignTokens.Toolbar.optionHeight)
+    }
+
+    func setLabel(_ label: String) {
+        toolTip = label
+        setAccessibilityLabel(label)
+    }
+}
+
+/// Compact menu with a current style preview.
+final class ToolbarMenuButton: NSButton {
+    init(_ label: String, x: CGFloat, width: CGFloat, cell: NSButtonCell? = nil) {
+        let height: CGFloat = 24
+        super.init(frame: CGRect(x: x, y: (DesignTokens.Toolbar.optionHeight - height) / 2, width: width, height: height))
+        if let cell { self.cell = cell }
+        isBordered = false
+        wantsLayer = true
+        layer?.cornerRadius = 10
+        layer?.backgroundColor = NSColor.gray.withAlphaComponent(0.18).cgColor
+        contentTintColor = .labelColor
+        title = ""
+        imagePosition = .imageOnly
+        toolTip = label
+        setAccessibilityLabel(label)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+}
+
+@MainActor
+protocol ToolbarStyleControls: NSView {
+    var finishSize: (() -> Void)? { get set }
+    func sync(_ canvas: Canvas)
 }
 
 final class CaptureTools: FloatingSurface {
@@ -123,17 +157,20 @@ final class CaptureTools: FloatingSurface {
     private var shapeButtons = [CaptureButton]()
     private let lineButton = CaptureButton(image: LineControls.icon, L10n.lineAndArrow)
     private let effectButton: CaptureButton
-    private var effectPicker: NSSegmentedControl?
-    private var brushPicker: NSSegmentedControl?
+    private var effects = [CaptureButton]()
+    private lazy var region = CaptureButton("rectangle.dashed", L10n.blockBrush)
+    private lazy var shapeMenu = CaptureButton("rectangle", L10n.shapeTool)
     private var tipButtons = [CaptureButton]()
-    private lazy var paint = NSSegmentedControl(labels: [L10n.shapeOutline, L10n.shapeFill],
-                                                trackingMode: .selectOne, target: self, action: #selector(changePaint))
+    private var paint = [CaptureButton]()
+    private lazy var badges = BadgeControls()
     private lazy var pixels = PixelControls()
-    private lazy var opacity = PixelControls(opacity: true)
-    private var fontControls: FontControls?
-    private var lineControls: LineControls?
-    private var propertyButton: NSButton?
-    private var numberButton: NSButton?
+    private lazy var opacity = PixelControls(.opacity)
+    private lazy var propertyField = PixelControls(.mark(.diameter))
+    private lazy var numberField = PixelControls(.number)
+    private lazy var parameters = [pixels, opacity, propertyField, numberField]
+    private lazy var fontControls = FontControls()
+    private lazy var lineControls = LineControls()
+    private var activeStyles: (any ToolbarStyleControls)?
     private var paletteAxis: CGFloat = 0
     private var paletteWidth: CGFloat = 1
     private var optionsX: CGFloat { sampleButton.frame.maxX + 8 }
@@ -147,7 +184,7 @@ final class CaptureTools: FloatingSurface {
     init(defaultAction: CaptureAction? = nil) {
         forPin = defaultAction == nil
         let effect: Tool = UserDefaults.standard.bool(forKey: "preferBlur") ? .blur : .mosaic
-        effectButton = CaptureButton(effect.icon, L10n.effectTool)
+        effectButton = CaptureButton(image: OptionSymbols.effect(effect), L10n.effectTool)
         super.init(radius: Self.rowHeight / 2, withinWindow: defaultAction != nil)
         viewport.wantsLayer = true
         viewport.clipsToBounds = true
@@ -248,12 +285,21 @@ final class CaptureTools: FloatingSurface {
         custom.target = self
         custom.action = #selector(customColor)
         palette.addSubview(custom)
-        sampleButton.frame = CGRect(x: custom.frame.maxX + 3, y: 0, width: Layout.optionHeight, height: Layout.optionHeight)
+        sampleButton.placeOption(x: custom.frame.maxX + Layout.inset)
         sampleButton.target = self
         sampleButton.action = #selector(sampleColor)
         palette.addSubview(sampleButton)
-        palette.addSubview(pixels)
-        palette.addSubview(opacity)
+        for field in parameters { palette.addSubview(field) }
+        propertyField.presets = { [weak self] in self?.propertyMenu() ?? NSMenu() }
+        numberField.presets = { [weak self] in self?.propertyMenu(numbers: true) ?? NSMenu() }
+        badges.pickColor = { [weak self] in self?.showColors($0) }
+        badges.change = { [weak self] style in
+            guard let self, let canvas, canvas.styleTool == .number, canvas.canAdjustStyle else { return }
+            finishSize()
+            canvas.badge = style
+            applyStyle(canvas)
+        }
+        palette.addSubview(badges)
         for (i, color) in colors.enumerated() {
             let b = NSButton()
             b.title = ""
@@ -273,98 +319,114 @@ final class CaptureTools: FloatingSurface {
             palette.addSubview(b)
         }
     }
-    private func buildShapeControls() {
-        for kind in ShapeStyle.Kind.allCases {
-            let button = CaptureButton(kind.icon, kind.title)
-            button.frame = CGRect(x: optionsX + Layout.shapePitch * CGFloat(kind.rawValue), y: 0, width: 28, height: Layout.optionHeight)
-            button.tag = kind.rawValue
+
+    private func options(_ items: [(NSImage?, String)], at x: CGFloat, action: Selector) -> [CaptureButton] {
+        items.enumerated().map { index, item in
+            let button = CaptureButton(image: item.0, item.1)
+            button.placeOption(x: x + Layout.shapePitch * CGFloat(index))
+            button.tag = index
             button.target = self
-            button.action = #selector(changeShape(_:))
-            shapeButtons.append(button)
+            button.action = action
             palette.addSubview(button)
+            return button
         }
-        paint.controlSize = .small
-        paint.frame = CGRect(x: optionsX + Layout.shapePitch * CGFloat(shapeButtons.count) + 4, y: 1, width: 104, height: 24)
-        paint.setAccessibilityLabel(L10n.shapeTool)
-        palette.addSubview(paint)
+    }
+
+    private func select(_ buttons: [CaptureButton], _ selected: Int?) {
+        for button in buttons {
+            button.isHidden = selected == nil
+            button.highlightedTool = button.tag == selected
+        }
+    }
+
+    private func syncShapeControls(_ canvas: Canvas) {
+        let visible = canvas.styleTool == .shape
+        if visible && shapeButtons.isEmpty {
+            shapeButtons = options(ShapeStyle.Kind.allCases.map { (FloatingSymbol.image($0.icon), $0.title) },
+                                   at: optionsX, action: #selector(changeShape(_:)))
+            paint = options([(nil, L10n.shapeOutline), (nil, L10n.shapeFill)],
+                            at: shapeButtons.last!.frame.maxX + 12, action: #selector(changePaint(_:)))
+        }
+        let compact = visible && bounds.width < 524
+        if compact && shapeMenu.superview == nil {
+            shapeMenu.target = self
+            shapeMenu.action = #selector(showShapeMenu)
+            shapeMenu.placeOption(x: optionsX)
+            palette.addSubview(shapeMenu)
+        }
+        shapeMenu.isHidden = !compact
+        if compact {
+            shapeMenu.image = shapeButtons[canvas.shape.kind.rawValue].image
+            shapeMenu.setAccessibilityValue(canvas.shape.kind.title)
+        }
+        select(shapeButtons, visible && !compact ? canvas.shape.kind.rawValue : nil)
+        select(paint, visible ? (canvas.shape.filled ? 1 : 0) : nil)
+        if visible {
+            let x = (compact ? shapeMenu : shapeButtons.last!).frame.maxX + 12
+            for button in paint {
+                button.placeOption(x: x + Layout.shapePitch * CGFloat(button.tag))
+                button.image = OptionSymbols.paint(canvas.shape.kind, filled: button.tag == 1)
+            }
+        }
     }
 
     private func showEffect(_ effect: Tool) {
         guard effectButton.tag != effect.rawValue else { return }
         effectButton.tag = effect.rawValue
-        effectButton.image = FloatingSymbol.image(effect.icon)
+        effectButton.image = OptionSymbols.effect(effect)
     }
 
-    private func syncEffectPicker(_ kind: Tool, shape: EffectBrush.Shape) {
-        guard let index = Tool.effects.firstIndex(of: kind) else {
-            effectPicker?.isHidden = true
-            brushPicker?.isHidden = true
-            return
-        }
-        if effectPicker == nil {
-            let picker = NSSegmentedControl(labels: Tool.effects.map(\.title), trackingMode: .selectOne,
-                                            target: self, action: #selector(changeEffect(_:)))
-            picker.controlSize = .small
-            picker.frame = CGRect(x: 0, y: 1, width: 130, height: 24)
-            picker.setAccessibilityLabel(L10n.effectTool)
-            palette.addSubview(picker)
-            effectPicker = picker
-            let brush = NSSegmentedControl(labels: EffectBrush.Shape.allCases.map(\.title), trackingMode: .selectOne,
-                                           target: self, action: #selector(changeBrush(_:)))
-            brush.controlSize = .small
-            brush.frame = CGRect(x: picker.frame.maxX + 8, y: 1, width: 154, height: 24)
-            brush.setAccessibilityLabel(L10n.effectBrush)
-            palette.addSubview(brush)
-            brushPicker = brush
-        }
-        effectPicker?.isHidden = false
-        effectPicker?.selectedSegment = index
-        brushPicker?.isHidden = false
-        brushPicker?.selectedSegment = shape.rawValue
-    }
-
-    @objc private func changeBrush(_ picker: NSSegmentedControl) {
-        guard let shape = EffectBrush.Shape(rawValue: picker.selectedSegment) else { return }
-        finishSize()
-        canvas?.changeEffectBrush(shape)
-    }
-
-    private func syncPenControls(_ canvas: Canvas) {
+    private func syncBrushControls(_ canvas: Canvas) {
         let kind = canvas.styleTool
-        if kind == .pen && tipButtons.isEmpty {
-            for (i, tip) in PenTip.allCases.enumerated() {
-                let button = CaptureButton(tip.icon, tip.title)
-                button.frame = CGRect(x: optionsX + CGFloat(i) * Layout.shapePitch, y: 0,
-                                      width: Layout.optionHeight, height: Layout.optionHeight)
-                button.tag = tip.rawValue
-                button.target = self
-                button.action = #selector(choosePenTip(_:))
-                palette.addSubview(button)
-                tipButtons.append(button)
-            }
+        let shape = canvas.effectBrush.shape
+        if kind.isEffect && effects.isEmpty {
+            effects = options(Tool.effects.map { (OptionSymbols.effect($0), $0.title) },
+                              at: 0, action: #selector(changeEffect(_:)))
+            region.placeOption(x: effects.last!.frame.maxX + 12)
+            region.target = self
+            region.action = #selector(chooseRectangle)
+            palette.addSubview(region)
         }
+        select(effects, Tool.effects.firstIndex(of: kind))
+        region.isHidden = !kind.isEffect
+        region.highlightedTool = shape == .rectangle
+        if kind.isEffect { showEffect(kind) }
+        let visible = kind == .pen || kind.isEffect
+        if visible && tipButtons.isEmpty {
+            tipButtons = options(PenTip.allCases.map { (FloatingSymbol.image($0.icon), $0.title) },
+                                 at: optionsX, action: #selector(chooseTip(_:)))
+        }
+        guard visible else { select(tipButtons, nil); return }
+        let x = kind.isEffect ? region.frame.minX + Layout.shapePitch : optionsX
+        let tip = kind.isEffect ? (shape == .round ? PenTip.round : .square) : canvas.penTip
         for button in tipButtons {
-            button.isHidden = kind != .pen
-            button.highlightedTool = canvas.penTip.rawValue == button.tag
-            button.setAccessibilityValue(button.highlightedTool)
+            button.placeOption(x: x + Layout.shapePitch * CGFloat(button.tag))
+            button.isHidden = false
+            button.highlightedTool = button.tag == tip.rawValue && (!kind.isEffect || shape != .rectangle)
         }
     }
 
-    @objc private func choosePenTip(_ sender: CaptureButton) {
-        guard let canvas, canvas.styleTool == .pen, canvas.canAdjustStyle else { return }
+    @objc private func chooseRectangle() {
         finishSize()
-        guard let tip = PenTip(rawValue: sender.tag) else { return }
-        canvas.penTip = tip
-        applyStyle(canvas)
+        canvas?.changeEffectBrush(.rectangle)
+    }
+    @objc private func chooseTip(_ sender: CaptureButton) {
+        guard let canvas, canvas.canAdjustStyle, let tip = PenTip(rawValue: sender.tag) else { return }
+        finishSize()
+        if canvas.styleTool.isEffect {
+            canvas.changeEffectBrush(tip == .round ? .round : .square)
+        } else if canvas.styleTool == .pen {
+            canvas.penTip = tip
+            applyStyle(canvas)
+        }
     }
 
-    @objc private func changeEffect(_ picker: NSSegmentedControl) {
-        guard let canvas, Tool.effects.indices.contains(picker.selectedSegment) else { return }
-        let effect = Tool.effects[picker.selectedSegment]
+    @objc private func changeEffect(_ sender: CaptureButton) {
+        guard let canvas, Tool.effects.indices.contains(sender.tag) else { return }
+        let effect = Tool.effects[sender.tag]
         finishSize()
         canvas.changeEffect(effect)
-        guard canvas.styleTool == effect else { syncEffectPicker(canvas.styleTool, shape: canvas.effectBrush.shape); return }
-        showEffect(effect)
+        guard canvas.styleTool == effect else { return }
         UserDefaults.standard.set(effect == .blur, forKey: "preferBlur")
     }
 
@@ -401,140 +463,107 @@ final class CaptureTools: FloatingSurface {
         }
         for b in drawing {
             b.highlightedTool = canvas?.tool.rawValue == b.tag
-            b.setAccessibilityValue(b.highlightedTool)
         }
         let kind = canvas?.styleTool ?? .select
         palette.isHidden = [.select, .crop, .picker].contains(kind)
-        if let canvas, !palette.isHidden {
-            if palette.superview == nil { buildPalette() }
-            let effect = kind.isEffect
-            syncEffectPicker(kind, shape: canvas.effectBrush.shape)
-            syncPenControls(canvas)
-            let hasProperty = effect || kind == .number
-            if kind == .text {
-                if fontControls == nil {
-                    let controls = FontControls()
-                    controls.setFrameOrigin(CGPoint(x: optionsX, y: 0))
-                    controls.finishSize = { [weak self] in self?.finishSize() }
-                    palette.addSubview(controls)
-                    fontControls = controls
-                }
-                fontControls?.sync(canvas)
-            }
-            fontControls?.isHidden = kind != .text
-            propertyButton?.isHidden = !hasProperty
-            numberButton?.isHidden = kind != .number || !canvas.hasSelection
-            custom.isHidden = effect
-            sampleButton.isHidden = effect
-            for b in swatches { b.isHidden = effect }
-            var pixelX = optionsX
-            if kind == .shape {
-                if shapeButtons.isEmpty { buildShapeControls() }
-                for button in shapeButtons {
-                    button.isHidden = false
-                    button.highlightedTool = button.tag == canvas.shape.kind.rawValue
-                    button.setAccessibilityValue(button.highlightedTool)
-                }
-                paint.isHidden = false
-                paint.selectedSegment = canvas.shape.filled ? 1 : 0
-                pixelX = paint.frame.maxX + 8
-            } else if !shapeButtons.isEmpty && !paint.isHidden {
-                for button in shapeButtons { button.isHidden = true }
-                paint.isHidden = true
-            }
-            if kind.isLine {
-                if lineControls == nil {
-                    let controls = LineControls()
-                    controls.setFrameOrigin(CGPoint(x: optionsX, y: 0))
-                    controls.finishSize = { [weak self] in self?.finishSize() }
-                    palette.addSubview(controls)
-                    lineControls = controls
-                }
-                if let lineControls {
-                    lineControls.sync(canvas)
-                    pixelX = lineControls.frame.maxX + 4
-                }
-            }
-            lineControls?.isHidden = !kind.isLine
-            if kind == .text, let fontControls { pixelX = fontControls.frame.maxX + 4 }
-            if kind == .pen, let last = tipButtons.last { pixelX = last.frame.maxX + 6 }
-            if effect, let brushPicker { pixelX = brushPicker.frame.maxX + 8 }
-            pixels.isHidden = !canvas.hasStroke && kind != .text
-            if !pixels.isHidden {
-                pixels.setFrameOrigin(CGPoint(x: pixelX, y: 0))
-                pixels.sync(canvas)
-                pixelX = pixels.frame.maxX + 6
-            }
-            opacity.isHidden = kind != .pen
-            if !opacity.isHidden {
-                opacity.setFrameOrigin(CGPoint(x: pixelX + 4, y: 0))
-                opacity.sync(canvas)
-            }
-            if hasProperty {
-                let label = propertyTitle(kind, value: propertyValue(canvas))
-                propertyButton = optionButton(propertyButton, x: pixelX, width: effect ? 142 : 124,
-                                              title: label, action: #selector(showProperty))
-                if kind == .number, let mark = canvas.selectedMark, let propertyButton {
-                    numberButton = optionButton(numberButton, x: propertyButton.frame.maxX + 6, width: 104,
-                                                title: L10n.badgeNumber(mark.text), action: #selector(showNumbers))
-                }
-            }
-            // Every row starts at x = 0. Hidden controls must not reserve trailing space.
-            paletteWidth = palette.subviews.reduce(CGFloat(1)) { $1.isHidden ? $0 : max($0, $1.frame.maxX) }
-            if palette.superview == nil { addSubview(palette) }
-            palette.setAccessibilityLabel(kind.title)
-            if bounds.width > 12 { layoutPalette() }
-            if custom.color != canvas.color { custom.color = canvas.color }
-            for (i, b) in swatches.enumerated() { ring(b, colors[i] == canvas.color) }
-        }
+        if let canvas, !palette.isHidden { syncPalette(canvas, kind: kind) }
         return hadOptions != showsOptions
     }
-    private func optionButton(_ existing: NSButton?, x: CGFloat, width: CGFloat, title: String, action: Selector) -> NSButton {
-        let button = existing ?? NSButton()
-        if existing == nil {
-            button.bezelStyle = .rounded
-            button.controlSize = .small
-            button.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
-            button.imagePosition = .imageTrailing
-            button.symbolConfiguration = .init(pointSize: 9, weight: .medium)
-            button.target = self
-            button.action = action
-            button.toolTip = action == #selector(showNumbers) ? L10n.scrollNumber : L10n.scrollParameter
-            button.setAccessibilityHelp(button.toolTip)
-            palette.addSubview(button)
+
+    // Create expensive font and line controls on first use and reuse them across tool switches.
+    private func syncStyles(_ canvas: Canvas, kind: Tool) {
+        let controls: (any ToolbarStyleControls)? = switch kind {
+        case .text: fontControls
+        case .line, .arrow: lineControls
+        default: nil
         }
-        button.frame = CGRect(x: x, y: 0, width: width, height: Layout.optionHeight)
-        button.title = title
-        button.setAccessibilityLabel(title)
-        button.isHidden = false
-        return button
+        if activeStyles !== controls {
+            activeStyles?.isHidden = true
+            activeStyles = controls
+            controls?.isHidden = false
+        }
+        guard let controls else { return }
+        if controls.superview == nil {
+            controls.setFrameOrigin(CGPoint(x: optionsX, y: 0))
+            controls.finishSize = { [weak self] in self?.finishSize() }
+            palette.addSubview(controls)
+        }
+        controls.sync(canvas)
     }
 
-    private func propertyValue(_ canvas: Canvas) -> Int {
-        switch canvas.styleTool {
-        case .number: Int((canvas.stroke * 10).rounded())
-        default: Int((canvas.stroke * 4).rounded())
+    private func syncPalette(_ canvas: Canvas, kind: Tool) {
+        if palette.superview == nil { buildPalette() }
+        let hideColors = kind.isEffect || kind == .number
+        custom.isHidden = hideColors
+        sampleButton.isHidden = hideColors
+        for (button, color) in zip(swatches, colors) {
+            button.isHidden = hideColors
+            ring(button, color == canvas.color)
         }
+        if custom.color != canvas.color { custom.color = canvas.color }
+        badges.isHidden = kind != .number
+        if !badges.isHidden { badges.sync(canvas, compact: bounds.width < 450) }
+        syncBrushControls(canvas)
+        syncShapeControls(canvas)
+        syncStyles(canvas, kind: kind)
+        syncParameters(canvas, kind: kind)
+
+        // Every row starts at x = 0. Hidden controls must not reserve trailing space.
+        paletteWidth = palette.subviews.reduce(CGFloat(1)) { $1.isHidden ? $0 : max($0, $1.frame.maxX) }
+        if palette.superview == nil { addSubview(palette) }
+        palette.setAccessibilityLabel(kind.title)
+        if bounds.width > 12 { layoutPalette() }
     }
 
-    private func propertyTitle(_ tool: Tool, value: Int) -> String {
-        switch tool {
-        case .number: L10n.badgeSize(String(value))
-        case .blur: L10n.blurRadius(String(value))
-        default: L10n.blockSize(String(value))
+    private func syncParameters(_ canvas: Canvas, kind: Tool) {
+        var x = optionsX
+        if let activeStyles { x = activeStyles.frame.maxX + Layout.gap }
+        if kind == .shape, let last = paint.last { x = last.frame.maxX + 10 }
+        if (kind == .pen || kind.isEffect), let last = tipButtons.last { x = last.frame.maxX + 10 }
+        if kind == .number { x = badges.frame.maxX + 10 }
+
+        func place(_ control: PixelControls, _ field: PixelField?) {
+            control.isHidden = field == nil
+            guard let field else { return }
+            control.sync(canvas, as: field)
+            control.setFrameOrigin(CGPoint(x: x, y: 0))
+            x = control.frame.maxX + 10
         }
+        place(pixels, canvas.sizeField)
+        place(opacity, kind == .pen ? .opacity : nil)
+        place(propertyField, kind.markSize.map(PixelField.mark))
+        place(numberField, canvas.selectedMark?.tool == .number ? .number : nil)
     }
+
+    private func showColors(_ sender: NSButton) {
+        finishSize()
+        let menu = NSMenu()
+        for (index, color) in colors.enumerated() {
+            let item = menu.addItem(withTitle: color.accessibilityName, action: #selector(pickPreset(_:)), keyEquivalent: "")
+            item.tag = index
+            item.target = self
+            item.state = color == canvas?.color ? .on : .off
+            item.image = NSImage(size: CGSize(width: 16, height: 16), flipped: false) { rect in
+                color.setFill()
+                NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
+                return true
+            }
+        }
+        menu.addItem(.separator())
+        menu.addItem(withTitle: L10n.color, action: #selector(pickCustom), keyEquivalent: "").target = self
+        menu.addItem(withTitle: L10n.sampleColor, action: #selector(sampleColor), keyEquivalent: "").target = self
+        menu.popUp(positioning: nil, at: .zero, in: sender)
+    }
+    @objc private func pickCustom() { custom.activate(true) }
+    @objc private func pickPreset(_ item: NSMenuItem) { setColor(colors[item.tag]) }
 
     func propertyMenu(numbers: Bool = false) -> NSMenu {
         let menu = NSMenu()
-        guard let canvas, canvas.styleTool.isEffect || canvas.styleTool == .number else { return menu }
-        let kind = canvas.styleTool
-        let current = numbers ? Int(canvas.selectedMark?.text ?? "") ?? 1 : propertyValue(canvas)
-        var values: [Int]
-        if numbers { values = Array(1...20) + [max(1,current-1), current+1] }
-        else { values = [2, 3, 5, 8, 12].map { $0 * (kind == .number ? 10 : 4) } }
+        guard let canvas, let property = canvas.styleTool.markSize else { return menu }
+        let current = numbers ? Int(canvas.selectedMark?.text ?? "") ?? 1 : property.displayValue(for: canvas.stroke)
+        let values = numbers ? Array(1...20) + [max(1, current-1), current+1] : property.presets
         for value in Set(values + [current]).sorted() {
-            let title = numbers ? L10n.badgeNumber(String(value)) : propertyTitle(kind, value: value)
+            let title = numbers ? L10n.badgeNumber(String(value)) : property.title(value)
             let item = menu.addItem(withTitle: title, action: #selector(applyProperty(_:)), keyEquivalent: "")
             item.tag = value
             item.representedObject = numbers
@@ -544,22 +573,12 @@ final class CaptureTools: FloatingSurface {
         return menu
     }
 
-    @objc private func showNumbers() { propertyMenu(numbers: true).popUp(positioning: nil, at: .zero, in: numberButton) }
-    @objc private func showProperty() { propertyMenu().popUp(positioning: nil, at: .zero, in: propertyButton) }
     @objc private func applyProperty(_ item: NSMenuItem) {
         guard let canvas else { return }
         if item.representedObject as? Bool == true { canvas.renumber(item.tag); return }
-        applyValue(item.tag, to: canvas)
-        canvas.restyle(group: UUID())
-        sync(canvas)
-    }
-
-    private func applyValue(_ value: Int, to canvas: Canvas) {
-        switch canvas.styleTool {
-        case .number: canvas.stroke = CGFloat(value)/10
-        case .mosaic, .blur: canvas.stroke = CGFloat(value)/4
-        default: break
-        }
+        guard let property = canvas.styleTool.markSize else { return }
+        canvas.stroke = property.width(for: CGFloat(item.tag))
+        applyStyle(canvas)
     }
 
     private func ring(_ b: NSButton, _ selected: Bool) {
@@ -572,8 +591,7 @@ final class CaptureTools: FloatingSurface {
 
     private func finishSize(cancel: Bool = false) {
         guard !palette.isHidden else { return }
-        pixels.finishSize(cancel: cancel)
-        opacity.finishSize(cancel: cancel)
+        for field in parameters where !field.isHidden { field.finishSize(cancel: cancel) }
     }
 
     @objc private func done() { finishSize(); finish?() }
@@ -589,7 +607,7 @@ final class CaptureTools: FloatingSurface {
             let item = menu.addItem(withTitle: style.title, action: #selector(changeFrame(_:)), keyEquivalent: "")
             item.target = self
             item.tag = style.rawValue
-            item.image = NSImage(systemSymbolName: style.icon, accessibilityDescription: style.title)
+            item.image = style.preview
             item.state = (canvas?.model.state.frame ?? .none) == style ? .on : .off
         }
         menu.popUp(positioning: nil, at: .zero, in: frameButton)
@@ -597,14 +615,27 @@ final class CaptureTools: FloatingSurface {
     @objc private func changeFrame(_ sender: NSMenuItem) {
         if let style = ImageFrame(rawValue: sender.tag) { frameStyle?(style) }
     }
+    @objc private func showShapeMenu() {
+        finishSize()
+        let menu = NSMenu()
+        for kind in ShapeStyle.Kind.allCases {
+            let item = menu.addItem(withTitle: kind.title, action: #selector(chooseShape(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = kind.rawValue
+            item.image = shapeButtons[item.tag].image
+            item.state = kind == canvas?.shape.kind ? .on : .off
+        }
+        menu.popUp(positioning: nil, at: .zero, in: shapeMenu)
+    }
+    @objc private func chooseShape(_ item: NSMenuItem) { changeShape(shapeButtons[item.tag]) }
     @objc private func changeShape(_ button: CaptureButton) {
         guard let canvas, let kind = ShapeStyle.Kind(rawValue: button.tag) else { return }
         finishSize()
         canvas.changeShape(kind)
     }
-    @objc private func changePaint() {
+    @objc private func changePaint(_ button: CaptureButton) {
         guard let canvas else { return }
-        let filled = paint.selectedSegment == 1
+        let filled = button.tag == 1
         finishSize()
         canvas.shape.filled = filled
         applyStyle(canvas)
@@ -624,9 +655,9 @@ final class CaptureTools: FloatingSurface {
         canvas.color = color
         applyStyle(canvas)
     }
-    private func applyStyle(_ canvas: Canvas) {
-        // A click is one undo step. Restore its selection and controls on undo.
-        canvas.restyle(group: UUID())
+    private func applyStyle(_ canvas: Canvas, restoreFocus: Bool = true, group: UUID = UUID()) {
+        // Each click starts a new undo group. A wheel gesture reuses its group.
+        canvas.restyle(restoreFocus: restoreFocus, group: group)
         if !canvas.hasSelection || canvas.input != nil { sync(canvas) }
     }
     @objc private func toolPressed(_ button: NSButton) {
@@ -670,48 +701,15 @@ final class CaptureTools: FloatingSurface {
     }
 
     private func target(at location: CGPoint) -> ParameterWheel.Target? {
-        guard !palette.isHidden, let canvas else { return nil }
+        guard !palette.isHidden else { return nil }
         let p = palette.convert(location, from: nil)
-        guard palette.bounds.contains(p) else { return nil }
-        if !pixels.isHidden, pixels.frame.contains(p) { return canvas.isTextStyle ? .font : .stroke }
-        if !opacity.isHidden, opacity.frame.contains(p) { return .opacity }
-        if let numberButton, !numberButton.isHidden, numberButton.frame.contains(p) { return .number }
-        guard let propertyButton, !propertyButton.isHidden, propertyButton.frame.contains(p) else { return nil }
-        switch canvas.styleTool {
-        case .number: return .diameter
-        case .mosaic: return .mosaic
-        case .blur: return .blur
-        default: return nil
-        }
+        return parameters.first { !$0.isHidden && $0.frame.contains(p) }?.field
     }
 
-    private func adjust(_ parameter: ParameterWheel.Target, ticks: Int, fast: Bool, group: UUID) {
-        guard let canvas, canvas.canAdjustStyle else { return }
-        let steps = ticks * (fast ? 5 : 1)
-        func next(_ current: Int, _ limits: ClosedRange<Int>, step: Int = 1) -> Int {
-            let proposed = current + steps * step
-            // Resized badges can already exceed the preset range. Avoid snapping them down.
-            return min(max(current, limits.upperBound), max(min(current, limits.lowerBound), proposed))
-        }
-        switch parameter {
-        case .font, .stroke:
-            pixels.adjust(by: steps, group: group)
-            return
-        case .opacity:
-            opacity.adjust(by: steps, group: group)
-            return
-        case .number:
-            guard let mark = canvas.selectedMark, let value = Int(mark.text) else { return }
-            canvas.renumber(max(1, value + ticks), group: group)
-            return
-        case .diameter, .mosaic, .blur:
-            let current = propertyValue(canvas)
-            let value = next(current, parameter == .diameter ? 10...256 : 2...80, step: 2)
-            guard value != current else { return }
-            applyValue(value, to: canvas)
-        }
-        canvas.restyle(restoreFocus: false, group: group)
-        if !canvas.hasSelection || canvas.input != nil { sync(canvas) }
+    private func adjust(_ parameter: PixelField, ticks: Int, fast: Bool, group: UUID) {
+        guard canvas?.canAdjustStyle == true else { return }
+        let control = parameters.first { !$0.isHidden && $0.field == parameter }
+        control?.adjust(ticks: ticks, fast: fast, group: group)
     }
 
     // Both editors route canvas scrolls here before normal pin zoom or scrolling.
@@ -722,7 +720,7 @@ final class CaptureTools: FloatingSurface {
         let point = canvas.convert(location, from: nil)
         guard canvas.visibleRect.contains(point), canvas.model.state.crop.contains(point) else { return false }
         let opacity = !event.modifierFlags.intersection([.command, .control]).isEmpty
-        switch penWheel.consume(event, over: opacity ? .opacity : .stroke) {
+        switch penWheel.consume(event, over: opacity ? .opacity : .brush) {
         case .browse: return opacity
         case .ignore: break
         case .adjust(let target, let ticks, let group):
@@ -798,7 +796,10 @@ final class CaptureTools: FloatingSurface {
         }
         let optionCenter = Self.rowInset + Layout.optionHeight / 2
         paletteAxis = below ? optionCenter : height - optionCenter
-        layoutPalette()
+        if let canvas, canvas.styleTool == .number || canvas.styleTool == .shape {
+            syncPalette(canvas, kind: canvas.styleTool)
+        }
+        else { layoutPalette() }
         value.frame = CGRect(x: 0, y: paletteAxis - 9, width: rowWidth, height: 18)
         isHidden = false
         return target

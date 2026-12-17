@@ -7,7 +7,7 @@ private func checkFloatingSymbols() {
     let controls = ["lock.fill", "lock.open", "eyedropper", "checkmark", "plus", "minus", "link", "trash",
                     "macwindow", "arrow.uturn.backward", "arrow.uturn.forward", "minus.magnifyingglass",
                     "plus.magnifyingglass", "arrow.down.right.and.arrow.up.left"]
-    var images = (symbols + controls).map { ($0, FloatingSymbol.image($0)!) }
+    var images = (symbols + controls + ["rectangle.dashed", "number", "arrow.left.and.right"]).map { ($0, FloatingSymbol.image($0)!) }
     for name in TextStyle.allCases.map({ $0.presentation.icon }) + ["link"] {
         images.append((name, FloatingSymbol.image(name, size: 13)!))
     }
@@ -16,6 +16,12 @@ private func checkFloatingSymbols() {
     }
     for name in ["chevron.up", "chevron.down"] {
         images.append((name, FloatingSymbol.image(name, size: 10)!))
+    }
+    images.append(("blur", OptionSymbols.blur))
+    images.append(("diameter", OptionSymbols.diameter))
+    for option in BadgeStyle.Shape.allCases { images.append((option.title, option.icon!)) }
+    for kind in ShapeStyle.Kind.allCases {
+        for filled in [false, true] { images.append((kind.title, OptionSymbols.paint(kind, filled: filled))) }
     }
     images.append(("line group", LineControls.icon))
     images.append(("open link", FloatingSymbol.image("arrow.up.right", weight: .semibold)!))

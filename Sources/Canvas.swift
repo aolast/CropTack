@@ -8,6 +8,8 @@ final class Canvas: NSView {
     private(set) var lineStyle: LineStyle
     private static var preferredShape = ShapeStyle()
     var shape = Canvas.preferredShape
+    private static var preferredBadge = BadgeStyle()
+    var badge = Canvas.preferredBadge
     private static var preferredOpacity: CGFloat = 1
     var opacity = Canvas.preferredOpacity {
         didSet { if opacity != oldValue && tool == .pen { window?.invalidateCursorRects(for: self) } }
@@ -17,7 +19,9 @@ final class Canvas: NSView {
         didSet { if penTip != oldValue && tool == .pen { window?.invalidateCursorRects(for: self) } }
     }
     private static var preferredEffectBrush = EffectBrush()
-    private(set) var effectBrush = Canvas.preferredEffectBrush
+    private(set) var effectBrush = Canvas.preferredEffectBrush {
+        didSet { if effectBrush != oldValue && tool.isEffect { window?.invalidateCursorRects(for: self) } }
+    }
     private static var preferredFont = AnnotationFont()
     var textFont = Canvas.preferredFont
     private(set) var input: AnnotationText?
@@ -29,6 +33,7 @@ final class Canvas: NSView {
             activeTool = newValue
             if tool.isLine { lineStyle = .preferred(for: tool) }
             if tool == .shape { shape = Self.preferredShape }
+            if tool == .number { badge = Self.preferredBadge }
             if tool == .pen {
                 opacity = Self.preferredOpacity
                 penTip = Self.preferredPenTip
@@ -99,7 +104,7 @@ final class Canvas: NSView {
     }
     var styleTool: Tool { input != nil ? .text : selectedMark?.tool ?? tool }
     var isTextStyle: Bool { styleTool == .text }
-    var usesBrush: Bool { styleTool == .pen || (styleTool.isEffect && effectBrush.shape != .rectangle) }
+    var usesBrush: Bool { sizeField == .brush }
     var pixelWidth: CGFloat {
         get { styleTool.isEffect ? effectBrush.size : stroke }
         set {
@@ -107,11 +112,14 @@ final class Canvas: NSView {
             else { stroke = newValue }
         }
     }
-    var hasStroke: Bool {
+    var sizeField: PixelField? {
         switch styleTool {
-        case .shape: !shape.filled
-        case .line, .arrow: true
-        default: usesBrush
+        case .text: .font
+        case .shape: shape.filled ? nil : .stroke
+        case .line, .arrow: .stroke
+        case .pen: .brush
+        case .mosaic, .blur: effectBrush.shape == .rectangle ? nil : .brush
+        case .number, .select, .crop, .picker: nil
         }
     }
     private var pointSize: CGFloat { abs(convert(CGSize(width: 1, height: 0), from: nil).width) }
@@ -168,7 +176,27 @@ final class Canvas: NSView {
     }
 
     var drawingBrush: Bool { start != nil && draft?.brushSize != nil }
-    private var drawingCursor: NSCursor { tool == .pen ? penCursor : .crosshair }
+    private var effectCursor: (brush: EffectBrush, size: CGFloat, cursor: NSCursor)?
+    private var drawingCursor: NSCursor {
+        if tool == .pen { return penCursor }
+        guard tool.isEffect, effectBrush.shape != .rectangle else { return .crosshair }
+        let size = max(4, effectBrush.size / pointSize)
+        if let effectCursor, effectCursor.brush == effectBrush, effectCursor.size == size { return effectCursor.cursor }
+        let radius = ceil(size / 2) + 2
+        let round = effectBrush.shape == .round
+        let image = NSImage(size: CGSize(width: radius * 2, height: radius * 2), flipped: false) { bounds in
+            for (color, offset) in [(NSColor.black, -0.5), (.white, 0.5)] {
+                color.setStroke()
+                let margin = radius - size / 2 + offset
+                let box = bounds.insetBy(dx: margin, dy: margin)
+                (round ? NSBezierPath(ovalIn: box) : NSBezierPath(rect: box)).stroke()
+            }
+            return true
+        }
+        let cursor = NSCursor(image: image, hotSpot: CGPoint(x: radius, y: radius))
+        effectCursor = (effectBrush, size, cursor)
+        return cursor
+    }
     private static let transparentCursor = NSCursor(
         image: NSImage(size: CGSize(width: 16, height: 16), flipped: false) { _ in true }, hotSpot: .zero)
 
@@ -207,7 +235,7 @@ final class Canvas: NSView {
         if let grip = controls?.grip(at: p) { return grip.cursor(dragging: false) }
         if let input, input.box.contains(p) { return .iBeam }
         if hitMark(at: p, picking: tool == .select) != nil { return .openHand }
-        return tool == .pen ? penCursor : nil
+        return tool == .pen || (tool.isEffect && usesBrush) ? drawingCursor : nil
     }
 
     init(_ model: Markup) {
@@ -562,8 +590,8 @@ final class Canvas: NSView {
         if tool == .pen {
             mark.opacity = opacity
             mark.penTip = penTip
-            if window?.isVisible == true { penCursor.set() }
         }
+        if usesBrush, window?.isVisible == true { drawingCursor.set() }
         if tool.isEffect { mark.effectBrush = effectBrush }
         switch tool {
         case .picker:
@@ -583,6 +611,7 @@ final class Canvas: NSView {
                 mark.points = [abs(p.x-last.x) >= abs(p.y-last.y)
                     ? CGPoint(x: p.x, y: last.y) : CGPoint(x: last.x, y: p.y)]
             }
+            mark.badge = badge
             mark.text = String(1 + (model.state.marks.filter { $0.tool == .number }.compactMap { Int($0.text) }.max() ?? 0))
             model.change { $0.marks.append(mark) }
             clear(keeping: model.state.marks.count - 1)
@@ -989,6 +1018,7 @@ final class Canvas: NSView {
         if mark.tool == .text { textFont = mark.textFont }
         if mark.hasEndpoints { lineStyle = mark.line }
         if mark.tool == .shape { shape = mark.shape }
+        if mark.tool == .number { badge = mark.badge }
         if mark.tool == .pen {
             opacity = mark.opacity
             penTip = mark.penTip
@@ -1020,6 +1050,7 @@ final class Canvas: NSView {
         if tool != .select && styleTool == tool {
             Self.styles[tool] = (color, stroke)
             if tool == .shape { Self.preferredShape = shape }
+            if tool == .number { Self.preferredBadge = badge }
             if tool == .pen {
                 Self.preferredOpacity = opacity
                 Self.preferredPenTip = penTip
@@ -1038,6 +1069,7 @@ final class Canvas: NSView {
             mark.color = color
             mark.width = stroke
             if mark.tool == .shape { mark.shape = shape }
+            if mark.tool == .number { mark.badge = badge }
             if mark.tool == .pen {
                 mark.opacity = opacity
                 mark.penTip = penTip
@@ -1287,7 +1319,7 @@ final class Canvas: NSView {
                 let name: String
                 switch mark.tool {
                 case .shape: name = mark.shape.kind.title
-                case .number: name = L10n.badgeNumber(mark.text)
+                case .number: name = L10n.badgeNumber(mark.badge.format.label(mark.text))
                 default: name = mark.tool.title
                 }
                 let label = L10n.layerItem(String(position+1), name)
@@ -1295,8 +1327,12 @@ final class Canvas: NSView {
                 item.target = self
                 item.tag = i
                 item.state = index == i ? .on : .off
-                let icon = mark.tool == .shape ? mark.shape.kind.icon : mark.tool.icon
-                item.image = NSImage(systemSymbolName: icon, accessibilityDescription: name)
+                switch mark.tool {
+                case .shape: item.image = OptionSymbols.paint(mark.shape.kind, filled: mark.shape.filled)
+                case .number: item.image = mark.badge.shape.icon
+                case .blur, .mosaic: item.image = OptionSymbols.effect(mark.tool)
+                default: item.image = NSImage(systemSymbolName: mark.tool.icon, accessibilityDescription: name)
+                }
             }
             let picker = menu.addItem(withTitle: L10n.chooseLayer, action: nil, keyEquivalent: "")
             picker.submenu = choices

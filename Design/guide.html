@@ -107,18 +107,20 @@ main{padding-block:42px 64px}
 .tip:before{content:"";width:12px;height:12px;border:1.5px solid currentColor;border-radius:2px}
 .tip[data-tip=round]:before{border-radius:50%}
 .penValue{display:flex;align-items:center;gap:5px;color:var(--sub)}
-.valueBox{display:flex;align-items:center;height:26px;border-radius:8px;background:var(--bg);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 13%,transparent)}
-.valueBox label{display:flex;align-items:baseline;gap:3px;padding:0 2px 0 5px;cursor:text;line-height:26px;font-size:11px}
-.valueBox input{appearance:textfield;width:26px;min-width:0;padding:0;border:none;background:none;color:var(--text);font:550 12px/1.2 system-ui;font-variant-numeric:tabular-nums;text-align:right}
-.valueBox input[data-value=ordinal]{width:38px;text-align:center}
+.valueBox{position:relative;display:flex;align-items:center;justify-content:center;width:var(--valueWidth);height:var(--optionHeight);border-radius:8px;background:var(--bg);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 13%,transparent)}
+.valueBox label{display:flex;justify-content:center;align-items:baseline;gap:3px;width:100%;cursor:text}
+.valueUnit{font-size:11px;line-height:26px;pointer-events:none}
+.valueBox input{appearance:textfield;height:26px;width:calc(var(--digits) * 1ch + 1px);min-width:0;max-width:3.2ch;padding:0;border:none;background:none;color:var(--text);font:550 12px/26px system-ui;font-variant-numeric:tabular-nums;text-align:center}
+.valueBox:has([data-value=ordinal]){width:64px;padding-right:var(--stepWidth)}
+.valueBox input[data-value=ordinal]{width:38px;max-width:none}
 .valueBox input::-webkit-inner-spin-button,.valueBox input::-webkit-outer-spin-button{appearance:none;margin:0}
 .valueBox input:focus{outline:none}
 .valueBox:has(input:focus){outline:2px solid var(--blue);outline-offset:1px}
 .valueBox:has([aria-invalid=true]){outline-color:var(--err)}
 .valueBox input[aria-invalid=true]{color:var(--err)}
-/* Reserve both targets even at rest so the value, suffix and adjoining fields stay put. */
-.valueSteps{display:grid;width:18px;box-shadow:inset 1px 0 0 color-mix(in srgb,var(--ink) 10%,transparent)}
-.valueSteps button{width:18px;height:13px;color:var(--sub);border-radius:0 8px 0 0}
+/* The suffix and the two buttons occupy the same fixed column. */
+.valueSteps{position:absolute;right:0;top:0;display:grid;width:var(--stepWidth);box-shadow:inset 1px 0 0 color-mix(in srgb,var(--ink) 10%,transparent)}
+.valueSteps button{width:var(--stepWidth);height:calc(var(--optionHeight) / 2);color:var(--sub);border-radius:0 8px 0 0}
 .valueSteps button:last-child{border-radius:0 0 8px 0}
 .valueSteps button:enabled:hover{background:var(--soft);color:var(--ink)}
 .valueSteps button:enabled:active{background:var(--active);color:var(--blue)}
@@ -126,7 +128,11 @@ main{padding-block:42px 64px}
 .valueSteps svg{width:8px;height:5px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
 .valueSteps button:last-child svg{transform:rotate(180deg)}
 @media(hover:hover) and (pointer:fine){
- .penValue:not(:hover):not(:has(input:focus,button:focus-visible)) .valueSteps{opacity:0}
+ .valueBox:not(:hover):not(:has(button:focus-visible)) .valueSteps{opacity:0;pointer-events:none}
+ .valueBox:is(:hover,:has(button:focus-visible)) .valueUnit{opacity:0}
+}
+@media(hover:none),(pointer:coarse){
+ .valueBox:has(.valueUnit){width:calc(var(--valueWidth) + var(--stepWidth));padding-right:var(--stepWidth)}
 }
 .ruler #fixture>.glass,.ruler .frame .glass,.ruler .bar,.ruler .linkrow{outline:1px dashed #ff663a;outline-offset:1px}
 .ruler .disk{box-shadow:0 0 0 .7px #ff663a}
@@ -258,7 +264,7 @@ footer .wrap{padding-block:21px}
 }
 @media(max-width:570px){.choice{display:block}.choice .specimen{height:70px}.choice h3{margin-top:11px}}
 @media(max-width:440px){.nav{gap:4px;font-size:clamp(11px,3.2vw,13px)}}
-/* The proposal has its own controls so the shipped toolbar remains comparable. */
+/* The focused demo shares measurements with the full toolbar. */
 #paletteDemo .head{margin-bottom:22px}
 #paletteDemo .stage{width:100%;height:auto;aspect-ratio:1000/460;min-height:390px;max-height:460px;background:var(--stripe)}
 #paletteDemo canvas{display:block;width:100%;height:100%;position:absolute;object-fit:cover}
@@ -268,7 +274,6 @@ footer .wrap{padding-block:21px}
 @container (max-width:330px){
  #paletteDemo .barbox .palette{column-gap:5px}
  #paletteDemo .pMenu{padding:0 2px}
- #paletteDemo .pColorMenu summary{gap:1px}
 }
 #paletteDemo .badge:before{background:#ffca67}
 #paletteDemo .barbox{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);width:min(550px, 100% - 24px);padding:0 6px 3px}
@@ -286,19 +291,17 @@ footer .wrap{padding-block:21px}
 .pSoft{display:inline-block;width:18px;height:18px;border-radius:50%;background:radial-gradient(closest-side,currentColor 12%,transparent 99%)}
 .pChoice svg.ico,.pField svg.ico,.pLegend svg.ico{width:17px;height:17px}
 .pMenu{position:relative;gap:2px;height:24px;padding:0 6px;border-radius:9px;background:rgb(128 128 128 / .17);font-size:13px;font-weight:600}
-.pMenu svg:last-child{width:11px}
 .pStyle{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;font:650 11px/1 system-ui}
 .pStyle.square{border-radius:4px}
 .pStyle.outline{border:1.6px solid currentColor}
 .pStyle.solid{background:var(--ink);color:var(--bg)}
 .pStyle.plain{font-size:14px}
 .pColorMenu{position:relative}
-.pColorMenu summary{cursor:pointer;list-style:none;gap:5px}
+.pColorMenu summary{display:flex;align-items:center;justify-content:center;cursor:pointer;list-style:none}
 .pColorMenu summary::-webkit-details-marker{display:none}
 .pColorMenu .pColors{position:absolute;bottom:calc(100% + 41px);left:-10px;background:var(--bg);border-radius:18px;box-shadow:0 2px 14px #0003;margin:0;padding:10px;z-index:1}
 .pColorMenu .dot{display:block}
 .pColorMenu .pColors .pChoice{color:var(--text)}
-.pColorMenu summary .ico{height:12px}
 .pFrames .pChoice{gap:5px;font-size:11px;flex-direction:column;min-width:0}
 .pFrames .pName{white-space:nowrap}
 .pFrames .pThumb{position:relative}
@@ -621,7 +624,7 @@ header .wrap{gap:clamp(18px,3vw,46px)}
     "图片边框": "Image frame",
     "切换工具，在同一张图上比较样式。": "Switch tools to compare styles on the same image.",
     "山湖上方的红色缆车": "Red cable car above an alpine lake",
-    "设计提案": "Proposal",
+    "截图与贴图": "Captures and pins",
     "查看原图": "Show original",
     "示例工具": "Sample tools",
     "当前工具参数": "Current tool options",
@@ -661,7 +664,7 @@ header .wrap{gap:clamp(18px,3vw,46px)}
     "绘制方式": "Paint mode",
     "填充": "Fill",
     "点缩略图更换整张图片的边框。可用撤销和重做来回比较。": "Choose a thumbnail to frame the entire image. Use Undo and Redo to compare.",
-    "悬停或聚焦数值框，右侧会显示微调箭头。也可滚动或直接输入。回车提交，Esc 放弃。": "Hover over a field or focus it to reveal its arrows. Scroll or type to adjust. Return applies and Esc cancels.",
+    "鼠标移入数值框，单位换成微调箭头，移出后恢复。也可滚动或直接输入。回车提交，Esc 放弃。": "Hover over a field to replace its unit with arrows. Move away to restore the unit. Scroll or type to adjust. Return applies and Esc cancels.",
     "保留笔迹和范围。调大色块，单个方格会变大。": "Keep the strokes and region. Increase block size for larger squares.",
     "同一位置切换为柔边圆。半径越大，细节越少。": "Switch to a soft circle in the same spot. A larger radius hides more detail.",
     "框选与涂抹": "Region and brush",
@@ -763,7 +766,7 @@ header .wrap{gap:clamp(18px,3vw,46px)}
     "在原尺寸与放大实窗中检查图标重心、笔画清晰度和文字。2× 下估算偏移不超过一个设备像素。": "Check visual centers, strokes and text at original and enlarged sizes. At 2× the estimated offset must stay within one device pixel.",
     "图标与文字": "Icons and text",
     "遮住提示，能否说出每个动作的对象和后果？检查纯图标的名称、切换状态、图文按钮的单一焦点和窄屏下的动作文字。": "Can you predict each target and outcome without tooltips? Check accessible names, toggle states, a single focus stop per action and visible labels on narrow screens.",
-    "悬停或用 Tab 聚焦时，箭头在框内出现，数字和单位保持原位。分别调节笔刷和效果。用白色标记、四位数和 AA 检查对比度与留白。切换填充再恢复边框，确认线宽未变。": "Hover or tab into a field. Check that arrows appear inside without shifting the value or unit. Adjust brush size and effect strength separately. Test white badges, four digits and AA. Switch to fill and back to verify stroke width.",
+    "数字和单位整体居中。移入数值框时箭头替换单位，移出后恢复单位，数字保持原位。点编号色块可展开色板。分别调节笔刷和效果。用白色标记、四位数和 AA 检查对比度与留白。切换填充再恢复边框，确认线宽未变。": "Center the value and unit together. Check that hovering swaps the unit for arrows and leaving restores it without moving the value. Click the badge swatch to open the palette. Adjust brush size and effect strength separately. Test white badges, four digits and AA. Switch to fill and back to verify stroke width.",
     "手势与边界": "Gestures and limits",
     "用鼠标和触控板检查常规、⇧、横滑、移出、反向及惯性。到达边界或编辑数字时，确认贴图和邻项不变。": "Try a mouse and trackpad with Shift, horizontal swipes, exit, reversal and momentum. Reaching a limit or editing a number must leave the pin and nearby values unchanged.",
     "画布与选中项": "Canvas selection",
@@ -838,6 +841,7 @@ header .wrap{gap:clamp(18px,3vw,46px)}
   "linkPreview" : 0.16,
   "notice" : 30,
   "noticeFont" : 12.5,
+  "optionHeight" : 26,
   "optionRow" : 29,
   "panelSizeFont" : 15,
   "pitch" : 34,
@@ -868,11 +872,13 @@ header .wrap{gap:clamp(18px,3vw,46px)}
   "sizeFont" : 13,
   "small" : 13,
   "standard" : 14,
+  "stepWidth" : 18,
   "successTime" : 1.5,
   "swatch" : 16,
   "swatchPitch" : 24,
   "target" : 30,
   "titleFont" : 15,
+  "valueWidth" : 54,
   "warningTime" : 4,
   "wideTarget" : 32
 }
@@ -1071,15 +1077,18 @@ function slots(){
  return Math.max(1,Math.min(variant===2?3:9,Math.floor(available/t.pitch)-8));
 }
 const pen={tip:'round',size:5,opacity:100};
+function fitDigits(input){
+ input.style.setProperty('--digits',Math.max(1,input.value.length));
+}
 function valueBox(input,unit,name,action){
  const arrow='<svg viewBox="0 0 8 5" aria-hidden="true"><path d="M1 4 4 1 7 4"/></svg>';
- return `<div class="valueBox"><label>${input}${unit}</label><span class="valueSteps">
+ return `<div class="valueBox"><label>${input}${unit?`<span class="valueUnit" aria-hidden="true">${unit}</span>`:''}</label><span class="valueSteps">
   <button data-${action}="1" aria-label="${tr('增大{0}',name)}">${arrow}</button>
   <button data-${action}="-1" aria-label="${tr('减小{0}',name)}">${arrow}</button>
  </span></div>`;
 }
 function penValue(key,label,unit,max){
- const input=`<input data-param="${key}" type="number" min="1" max="${max}" value="${pen[key]}" aria-label="${label} ${unit}">`;
+ const input=`<input style="--digits:${String(pen[key]).length}" data-param="${key}" type="number" min="1" max="${max}" value="${pen[key]}" aria-label="${label} ${unit}">`;
  return `<div class="penValue">${valueBox(input,unit,label,'step')}</div>`;
 }
 function toolbar(){
@@ -1235,7 +1244,7 @@ function palettePage(){
  return `<div class="page" id="paletteDemo">
  ${heading(tr('图形参数栏'),tr('切换工具，在同一张图上比较样式。'),seg(paletteTools.map(pair=>pair[1]),0,'sample'))}
  <div class="stage"><canvas width="1000" height="460" role="img" aria-label="${tr('山湖上方的红色缆车')}"></canvas><div id="pBlur" aria-hidden="true" hidden></div>
- <span class="badge">${tr('设计提案')}</span><div class="stagecontrols"><button id="original" aria-pressed="false">${tr('查看原图')}</button></div>
+ <span class="badge">${tr('截图与贴图')}</span><div class="stagecontrols"><button id="original" aria-pressed="false">${tr('查看原图')}</button></div>
  <div class="glass barbox"><div class="bar" role="group" aria-label="${tr('示例工具')}"></div>
  <div class="palette" role="group" aria-label="${tr('当前工具参数')}"></div></div></div>
  <div class="pStatus"><span role="status" id="pSummary"></span><button class="reset" id="pReset">${tr('重置示例')}</button></div>
@@ -1276,7 +1285,6 @@ function initPalette(saved){
   diameter:'<circle cx="12" cy="12" r="9"/><path d="M6 18 18 6m-5 0h5v5M6 13v5h5"/>',
   hash:'<path d="M9 3 6 21m12-18-3 18M3 9h18M2 15h18"/>',
   weight:'<path d="M3 5h18M3 11h18" /><path d="M4 18h16" stroke-width="5"/>',
-  down:'<path d="m5 9 7 7 7-7"/>'
  };
  const outlines=['M2 5H22V19H2Z','M22 12A10 7 0 1 1 2 12A10 7 0 1 1 22 12Z','M12 2 22 9 18 21H6L2 9Z','M3 10Q4 1 11 6C20 0 25 14 19 16Q12 24 9 18Q1 19 3 10Z'];
  function symbol(name,fill=false){
@@ -1306,7 +1314,7 @@ function initPalette(saved){
   const strip=group('color',tr('标注颜色'),[tr('红色'),tr('橙色'),tr('黄色'),tr('绿色'),tr('蓝色'),tr('紫色'),tr('白色'),tr('黑色')],i=>
    `<span class="dot ${state().color===i?'on':''}" style="background:${colors[i]}"></span>`,'pColors');
   if(active!==1)return strip;
-  return `<details class="pColorMenu"><summary class="pMenu" aria-label="${tr('编号颜色')}" title="${tr('编号颜色')}"><span class="dot" style="background:${colors[state().color]}"></span>${symbol('down')}</summary>${strip}</details>`;
+  return `<details class="pColorMenu"><summary class="pChoice" aria-label="${tr('编号颜色')}" title="${tr('编号颜色')}"><span class="dot" style="background:${colors[state().color]}"></span></summary>${strip}</details>`;
  }
  function params(){
   const s=state();
@@ -1325,7 +1333,7 @@ function initPalette(saved){
  }
  function explain(){
   const s=state();
-  $('#pHint').textContent=active===3?tr('点缩略图更换整张图片的边框。可用撤销和重做来回比较。'):tr('悬停或聚焦数值框，右侧会显示微调箭头。也可滚动或直接输入。回车提交，Esc 放弃。');
+  $('#pHint').textContent=active===3?tr('点缩略图更换整张图片的边框。可用撤销和重做来回比较。'):tr('鼠标移入数值框，单位换成微调箭头，移出后恢复。也可滚动或直接输入。回车提交，Esc 放弃。');
   const notes=[
    [['grid',tr('马赛克'),tr('保留笔迹和范围。调大色块，单个方格会变大。')],['soft',tr('模糊'),tr('同一位置切换为柔边圆。半径越大，细节越少。')],
     ['box',tr('框选与涂抹'),tr('虚线框选取整块区域。点圆头或方头，试试笔刷大小。')],['brush',tr('两个像素值'),tr('双箭头调涂抹宽度，像素格或柔边圆调效果强度。')]],
@@ -1434,6 +1442,7 @@ function initPalette(saved){
   for(const input of row.querySelectorAll('input')){
    const key=input.dataset.value,[,min,max]=fields[key];
    if(document.activeElement!==input)input.value=s[key];
+   fitDigits(input);
    for(const b of input.closest('.valueBox').querySelectorAll('button'))b.disabled=+b.dataset.nudge>0?s[key]>=max:s[key]<=min;
   }
   draw();
@@ -1707,7 +1716,7 @@ function checksForLanguage(){return [
  [tr('几何和命中范围'),tr('主栏中心距 {0} pt，选中正圆 {1} pt。复查首尾留白、分隔线、窄屏及翻页后的固定区。',t.pitch,t.disk)],
  [tr('光学对齐'),tr('在原尺寸与放大实窗中检查图标重心、笔画清晰度和文字。2× 下估算偏移不超过一个设备像素。')],
  [tr('图标与文字'),tr('遮住提示，能否说出每个动作的对象和后果？检查纯图标的名称、切换状态、图文按钮的单一焦点和窄屏下的动作文字。')],
- [tr('图形参数栏'),tr('悬停或用 Tab 聚焦时，箭头在框内出现，数字和单位保持原位。分别调节笔刷和效果。用白色标记、四位数和 AA 检查对比度与留白。切换填充再恢复边框，确认线宽未变。')],
+ [tr('图形参数栏'),tr('数字和单位整体居中。移入数值框时箭头替换单位，移出后恢复单位，数字保持原位。点编号色块可展开色板。分别调节笔刷和效果。用白色标记、四位数和 AA 检查对比度与留白。切换填充再恢复边框，确认线宽未变。')],
  [tr('手势与边界'),tr('用鼠标和触控板检查常规、⇧、横滑、移出、反向及惯性。到达边界或编辑数字时，确认贴图和邻项不变。')],
  [tr('画布与选中项'),tr('在截图和贴图中切换 ⇧、⌥，核对静止指针下的预览。检查多选移动、取消、撤销以及导出图片中没有辅助线。')],
  [tr('单位与撤销'),tr('核对原图 px、逻辑 pt 和百分点。用 2× 下的 243 px 验证单位往返。连续滚动后一次撤销，切换目标分开撤销。')],
@@ -1758,6 +1767,7 @@ function wheelDirection(e){
 function adjustPen(input,step){
  const value=Math.round(Number(input.value))+step;
  pen[input.dataset.param]=input.value=Math.min(+input.max,Math.max(1,value));
+ fitDigits(input);
 }
 $('#content').addEventListener('wheel',e=>{
  const input=e.target.closest('.penValue:not(.pField)')?.querySelector('input');
@@ -1765,6 +1775,7 @@ $('#content').addEventListener('wheel',e=>{
  e.preventDefault();
  if(document.activeElement!==input)adjustPen(input,wheelDirection(e)*(e.shiftKey?5:1));
 },{passive:false});
+$('#content').addEventListener('input',e=>{if(e.target.matches('.valueBox input'))fitDigits(e.target)});
 $('#content').addEventListener('change',e=>{
  if(e.target.matches('[data-param]'))adjustPen(e.target,0);
  if(e.target.matches('[data-item]')){

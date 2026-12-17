@@ -46,6 +46,7 @@ enum DesignGuide {
         let values: [String: Any] = [
             "target": Bar.target, "wideTarget": Bar.wideTarget, "pitch": Bar.pitch,
             "bar": Bar.height, "disk": Bar.disk, "optionRow": Bar.optionRow, "selectionGap": Bar.selectionGap,
+            "valueWidth": Bar.valueWidth, "stepWidth": Bar.stepWidth, "optionHeight": Bar.optionHeight,
             "swatch": Bar.swatch, "swatchPitch": Bar.swatchPitch,
             "side": Symbol.side, "standard": Symbol.standard, "small": Symbol.small,
             "chevron": Symbol.chevron, "sampleScale": Symbol.sampleScale,

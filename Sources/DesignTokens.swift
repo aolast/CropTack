@@ -12,6 +12,8 @@ enum DesignTokens {
         static let height = target + 2 * inset
         static let disk: CGFloat = 26
         static let optionHeight: CGFloat = 26
+        static let valueWidth: CGFloat = 54
+        static let stepWidth: CGFloat = 18
         static let optionRow = optionHeight + inset
         static let shapePitch: CGFloat = 32
         static let swatch: CGFloat = 16

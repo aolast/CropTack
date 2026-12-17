@@ -38,7 +38,7 @@ private final class LineChoiceButton: NSButton {
 }
 
 /// Render the menu samples with the same geometry used for export.
-final class LineControls: NSView {
+final class LineControls: NSView, ToolbarStyleControls {
     static let icon: NSImage = {
         let image = NSImage(size: CGSize(width: 20, height: 20), flipped: false) { _ in
             guard let g = NSGraphicsContext.current?.cgContext else { return false }

@@ -83,7 +83,12 @@ final class AppColor: NSObject {
     // The toolbar uses white symbols on dark material. Light custom fills
     // need a dark foreground even when the rest of the toolbar stays dark.
     var foreground: NSColor {
-        guard mode == .custom, let rgb = custom else { return .white }
+        guard mode == .custom, let custom else { return .white }
+        return Self.contrastingText(on: custom)
+    }
+
+    static func contrastingText(on color: NSColor) -> NSColor {
+        guard let rgb = color.usingColorSpace(.sRGB) else { return .white }
         func linear(_ c: CGFloat) -> CGFloat {
             c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
         }

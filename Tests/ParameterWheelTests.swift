@@ -134,6 +134,21 @@ func testParameterWheel() async {
         entry.stringValue = input
         entry.delegate?.controlTextDidEndEditing?(Notification(name: NSControl.textDidEndEditingNotification, object: entry))
     }
+    typeWidth("22")
+    let box = entry.superview as! PixelControls
+    let suffix = box.subviews.compactMap { $0 as? NSTextField }.first { $0 !== entry }!
+    let numberFrame = entry.frame
+    let unitWidth = (suffix.stringValue as NSString).size(withAttributes: [.font: suffix.font!]).width
+    let digitWidth = (entry.stringValue as NSString).size(withAttributes: [.font: entry.font!]).width
+    let left = numberFrame.midX - digitWidth / 2
+    let right = suffix.frame.midX + unitWidth / 2
+    check(abs(left + right - box.bounds.width) < 0.5 && box.bounds.width == 54, "center number and unit together")
+    box.mouseEntered(with: mouse(.mouseMoved, 0, 0))
+    check(suffix.isHidden && entry.frame == numberFrame, "arrows replace the unit without shifting digits")
+    await inspect(panel, "step-hover")
+    box.mouseExited(with: mouse(.mouseMoved, 0, 0))
+    check(!suffix.isHidden && entry.frame == numberFrame, "restore unit on exit")
+    await inspect(panel, "step-rest")
     typeWidth("17")
     check(canvas.selectedMark?.width == 17 && entry.integerValue == 17, "enter an exact stroke width")
     typeWidth("33")
@@ -171,7 +186,7 @@ func testParameterWheel() async {
     let up = control(bar, L10n.opacityHigher) as! NSButton
     let down = control(bar, L10n.opacityLower) as! NSButton
     check(up.frame.midX == down.frame.midX && up.frame.minY == down.frame.maxY &&
-          down.frame.minX > opacity.frame.maxX, "stack adjustment arrows to the right")
+          down.frame.minX >= opacity.frame.maxX, "stack adjustment arrows to the right")
     wheel(opacity)
     check(canvas.selectedMark?.opacity == 0.33 && canvas.selectedMark?.points == originalPen.points,
           "adjust opacity on the same pen stroke")
@@ -231,16 +246,11 @@ func testParameterWheel() async {
     await inspect(panel, "pen-round")
     for tool in [Tool.mosaic,.blur] {
         draw(tool)
-        wheel(control(bar,L10n.scrollParameter),y:-1)
+        wheel(control(bar,L10n.effectSizeHint),y:-1)
         check(canvas.selectedMark?.width == 4.5, "filter pixels")
     }
-    let brush = bar.subviews.flatMap(\.subviews).compactMap { $0 as? NSSegmentedControl }.first {
-        !$0.isHidden && $0.label(forSegment: 1) == L10n.squareBrush
-    }!
-    func chooseBrush(_ index: Int) {
-        brush.selectedSegment = index
-        check(brush.sendAction(brush.action, to: brush.target), "choose effect brush")
-    }
+    let brush = [L10n.blockBrush, L10n.squareBrush, L10n.roundBrush].map { bar.testButton($0) as! CaptureButton }
+    func chooseBrush(_ index: Int) { brush[index].performClick(nil) }
     let rectangle = canvas.selectedMark!
     chooseBrush(2)
     check(!canvas.hasSelection && canvas.model.state.marks == [rectangle], "switch gesture without flattening the rectangle")
@@ -248,7 +258,7 @@ func testParameterWheel() async {
     canvas.mouseDragged(with: mouse(.leftMouseDragged,130,150))
     canvas.mouseUp(with: mouse(.leftMouseUp,220,165))
     typeWidth("80")
-    wheel(control(bar,L10n.scrollParameter))
+    wheel(control(bar,L10n.effectSizeHint))
     check(canvas.selectedMark?.points.count == 3 && canvas.selectedMark?.width == 5 &&
           canvas.selectedMark?.brushSize == 80, "brush size and blur radius change independently")
     await inspect(panel, "brush-blur")
@@ -260,12 +270,12 @@ func testParameterWheel() async {
           "change tip on the same path")
     await inspect(panel, "brush-square")
     canvas.history(redo: false)
-    check(canvas.selectedMark == round && brush.selectedSegment == 2, "undo the tip change")
+    check(canvas.selectedMark == round && brush[2].highlightedTool, "undo the tip change")
     chooseBrush(0)
-    check(!canvas.hasStroke && canvas.model.state.marks.count == 2, "restore rectangular effect")
+    check(canvas.sizeField == nil && canvas.model.state.marks.count == 2, "restore rectangular effect")
     draw(.number)
-    wheel(control(bar,L10n.scrollParameter))
-    wheel(control(bar,L10n.scrollNumber))
+    wheel(control(bar,L10n.badgeSizeHint))
+    wheel(control(bar,L10n.badgeIndexHint))
     check(canvas.selectedMark?.text == "2" && canvas.selectedMark?.width == 5.2, "independent number and diameter")
     canvas.history(redo:false)
     check(canvas.model.state.marks.first?.text == "1" && canvas.model.state.marks.first?.width == 5.2,

@@ -5,7 +5,7 @@ import AppKit
 private final class EditingStrip: KeyPanel {
     override var canBecomeKey: Bool {
         guard let canvas = (parent as? Pin)?.editing?.canvas else { return false }
-        return canvas.isTextStyle || canvas.hasStroke
+        return canvas.sizeField != nil || canvas.styleTool.markSize != nil
     }
     override func resignKey() {
         if (firstResponder as? NSTextView)?.isFieldEditor == true { makeFirstResponder(nil) }
@@ -77,7 +77,7 @@ final class PinEditing: NSView {
     func layoutCanvas() {
         canvas.frame = bounds
         canvas.bounds = canvas.model.state.output
-        if canvas.tool == .pen { canvas.window?.invalidateCursorRects(for: canvas) }
+        if canvas.usesBrush { canvas.window?.invalidateCursorRects(for: canvas) }
         canvas.needsDisplay = true
     }
 

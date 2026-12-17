@@ -101,7 +101,9 @@ extension Mark {
                 if solid && path.contains(p, using: .evenOdd) { return true }
                 return path.copy(strokingWithWidth: 2*d, lineCap: .round, lineJoin: .round, miterLimit: 1).contains(p)
             }
-        case .number: return ellipse(r.insetBy(dx: -tolerance, dy: -tolerance))
+        case .number:
+            let target = r.insetBy(dx: -tolerance, dy: -tolerance)
+            return badge.shape.circular ? ellipse(target) : target.contains(p)
         default: return r.insetBy(dx: -tolerance, dy: -tolerance).contains(p)
         }
     }

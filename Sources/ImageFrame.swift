@@ -7,8 +7,29 @@ enum ImageFrame: Int, CaseIterable {
     var title: String {
         [L10n.frameNone, L10n.frameLight, L10n.frameDark, L10n.frameMist, L10n.framePaper][rawValue]
     }
-    var icon: String {
-        ["rectangle.dashed", "macwindow", "moon.stars", "rectangle.inset.filled", "photo"][rawValue]
+    // Use one neutral sample for every frame. Never expose the unredacted source in a menu.
+    @MainActor var preview: NSImage {
+        NSImage(size: CGSize(width: 54, height: 36), flipped: false) { rect in
+            guard let g = NSGraphicsContext.current?.cgContext else { return false }
+            let crop = CGRect(x: 0, y: 0, width: 324, height: 186)
+            let bounds = geometry(crop).bounds
+            let scale = min(rect.width / bounds.width, rect.height / bounds.height)
+            g.saveGState()
+            defer { g.restoreGState() }
+            g.translateBy(x: rect.midX, y: rect.midY)
+            g.scaleBy(x: scale, y: scale)
+            g.translateBy(x: -bounds.midX, y: -bounds.midY)
+            draw(g, crop: crop)
+            g.setFillColor(CGColor(red: 0.42, green: 0.74, blue: 0.94, alpha: 1))
+            g.fill(crop)
+            g.setFillColor(CGColor(red: 1, green: 0.91, blue: 0.68, alpha: 1))
+            g.fillEllipse(in: CGRect(x: 222, y: 105, width: 50, height: 50))
+            g.setFillColor(CGColor(red: 0.12, green: 0.38, blue: 0.53, alpha: 1))
+            g.addLines(between: [.zero, CGPoint(x: 109, y: 127), CGPoint(x: 190, y: 45),
+                                 CGPoint(x: 258, y: 87), CGPoint(x: crop.width, y: 0)])
+            g.fillPath()
+            return true
+        }
     }
 
     struct Geometry {

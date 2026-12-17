@@ -11,6 +11,29 @@ private func testBrushPixels() {
     }
     let original = Markup(g.makeImage()!)
     var model = original
+    for color in [NSColor.white, .yellow, .black] {
+        let ink = AppColor.contrastingText(on: color)
+        check(ink == (color == .black ? .white : .black), "contrast for light and dark badges")
+        for value in ["1", "888", "1000", "27"] {
+            let badge = BadgeStyle(format: value == "27" ? .uppercase : .decimal)
+            let mark = Mark(tool: .number, points: [CGPoint(x: 40, y: 60)], color: color, width: 7,
+                            badge: badge, text: value)
+            let g = rgbaContext(80, 120)!
+            mark.draw(g, original: original.render()!)
+            let pixels = NSBitmapImageRep(cgImage: g.makeImage()!)
+            var bounds = CGRect.null
+            for x in 4..<76 {
+                for y in 24..<96 {
+                    let pixel = pixels.colorAt(x: x, y: y)!
+                    if pixel.alphaComponent > 0.95 && (pixel.redComponent > 0.5) == (ink == .white) {
+                        bounds = bounds.union(CGRect(x: x, y: y, width: 1, height: 1))
+                    }
+                }
+            }
+            check(!bounds.isEmpty && bounds.width <= 54 && abs(bounds.midX - 40) <= 1 &&
+                  abs(bounds.midY - 60) <= 1, "center and fit badge glyphs")
+        }
+    }
     let a = CGPoint(x: 30, y: 40), b = CGPoint(x: 130, y: 40), c = CGPoint(x: 130, y: 90)
     let mark = Mark(tool: .pen, points: [a,b,c,b,a], color: .black, width: 20, opacity: 0.5)
     model.change { $0.marks = [mark] }
@@ -147,19 +170,16 @@ func testMarkLayers() async {
     check(row.filter { Tool(rawValue: $0.tag)?.isEffect == true }.count == 1 && effect.tag == Tool.mosaic.rawValue,
           "one effect button defaults to pixelate")
     effect.performClick(nil)
-    let picker = tools.subviews.flatMap(\.subviews).compactMap { $0 as? NSSegmentedControl }.first { !$0.isHidden }!
-    check(picker.label(forSegment: 0) == L10n.mosaic && picker.label(forSegment: 1) == L10n.blur &&
-          picker.selectedSegment == 0 && effect.visibleRect == effect.bounds, "visible effect options")
-    func chooseEffect(_ index: Int) {
-        picker.selectedSegment = index
-        check(picker.sendAction(picker.action, to: picker.target), "switch effect")
-    }
+    let picker = [L10n.mosaic, L10n.blur].map { tools.testButton($0) as! CaptureButton }
+    check(picker[0].highlightedTool && !picker[1].highlightedTool && effect.visibleRect == effect.bounds,
+          "visible effect options")
+    func chooseEffect(_ index: Int) { picker[index].performClick(nil) }
     let mosaicIcon = effect.image
     chooseEffect(1)
     check(canvas.tool == .blur && effect.tag == Tool.blur.rawValue && effect.image != nil && effect.image !== mosaicIcon &&
           !canvas.model.canUndo, "switch the drawing effect without adding history")
     tools.testButton(L10n.lineAndArrow).performClick(nil)
-    check(picker.isHidden, "hide effect options for other tools")
+    check(picker.allSatisfy { $0.isHidden }, "hide effect options for other tools")
     effect.performClick(nil)
     check(canvas.tool == .blur && CaptureTools().testButton(L10n.effectTool).tag == Tool.blur.rawValue,
           "reuse blur in this capture and a new pin editor")
@@ -171,9 +191,9 @@ func testMarkLayers() async {
     chooseEffect(0)
     check(canvas.selectedMark == pixelated && canvas.model.state.marks == [pixelated], "convert the same region and strength")
     canvas.history(redo: false)
-    check(canvas.selectedMark == blurred && picker.selectedSegment == 1 && effect.tag == Tool.blur.rawValue, "undo effect change")
+    check(canvas.selectedMark == blurred && picker[1].highlightedTool && effect.tag == Tool.blur.rawValue, "undo effect change")
     canvas.history(redo: true)
-    check(canvas.selectedMark == pixelated && picker.selectedSegment == 0 && canvas.tool == .mosaic, "redo effect change")
+    check(canvas.selectedMark == pixelated && picker[0].highlightedTool && canvas.tool == .mosaic, "redo effect change")
     canvas.tool = .select
     drag(170, 200)
     chooseEffect(1)
@@ -234,7 +254,7 @@ func testMarkLayers() async {
     canvas.model = empty
     tools.testButton(L10n.shapeTool).performClick(nil)
     let palette = tools.testButton(L10n.rectangle).superview!
-    let paint = palette.subviews.compactMap { $0 as? NSSegmentedControl }.first { !$0.isHidden }!
+    let paint = tools.testButton(L10n.shapeFill) as! CaptureButton
     let pixels = palette.subviews.compactMap { $0 as? PixelControls }.first!
     for kind in [Tool.pen, .text, .line, .arrow, .number, .mosaic, .blur, .shape] {
         canvas.tool = kind
@@ -250,7 +270,7 @@ func testMarkLayers() async {
     canvas.model = empty
     canvas.tool = .shape
     func fill(_ enabled: Bool) {
-        paint.selectedSegment = enabled ? 1 : 0
+        let paint = tools.testButton(enabled ? L10n.shapeFill : L10n.shapeOutline)
         check(paint.sendAction(paint.action, to: paint.target), "change shape paint")
     }
     check(canvas.tool == .shape && !palette.subviews.contains { $0.toolTip == L10n.pixels("5") },
@@ -290,7 +310,7 @@ func testMarkLayers() async {
     canvas.history(redo: true)
     canvas.tool = .select
     drag(350, 205)
-    check(canvas.selectedMark == ellipse && paint.selectedSegment == 1, "reselect shows saved shape style")
+    check(canvas.selectedMark == ellipse && paint.highlightedTool, "reselect shows saved shape style")
     fill(false)
     check(!pixels.isHidden && canvas.selectedMark?.width == outline.width && canvas.model.hex(at: center) == "#FFFFFF",
           "switch back to outline with previous width")
@@ -467,6 +487,21 @@ func testMarkLayers() async {
     canvas.tool = .select
     drag(375, 210)
     await inspect(panel, "mark-number")
+    let badgeControls = palette.subviews.compactMap { $0 as? BadgeControls }.first!
+    let square = badgeControls.subviews.compactMap { $0 as? CaptureButton }.first { $0.toolTip == L10n.badgeOutline }!
+    let before = canvas.selectedMark!
+    square.performClick(nil)
+    badgeControls.formatMenu().performActionForItem(at: BadgeStyle.Format.uppercase.rawValue)
+    canvas.renumber(27, group: UUID())
+    let styled = canvas.selectedMark!
+    check(styled.badge.shape == .outline && styled.badge.format.label(styled.text) == "AA" &&
+          styled.rect == before.rect && styled.hits(styled.points[0], tolerance: 0, interior: false),
+          "badge styles preserve numeric index, size and hit area")
+    check(BadgeStyle.Format.lowercase.label("26") == "z" && BadgeStyle.Format.lowercase.label("703") == "aaa",
+          "alphabetic numbering carries past Z")
+    await inspect(panel, "badge-letters")
+    for _ in 0..<3 { canvas.history(redo: false) }
+    check(canvas.selectedMark == before && canvas.badge == before.badge, "undo badge style, format and index separately")
     drag(295, 258)
     await inspect(panel, "mark-arrow")
     guard !quietTests else { return }

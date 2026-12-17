@@ -90,7 +90,7 @@ Before considering width, decide what someone needs to know before clicking. **O
 
 ### Tool options
 
-**Design proposal.** Open Components → Tool options in the [interactive guide](Design/guide.html). Captures and pins share these controls. The demo shows only relevant tools and history. Preserve main toolbar order, spacing and fixed actions. See the [user guide](GUIDE.md) for shipped behavior.
+Try [Tool options in the interactive guide](Design/guide.html). Captures and pins share these controls. The demo shows only relevant tools and history. Preserve main toolbar order, spacing and fixed actions. See the [user guide](GUIDE.md) for shipped behavior.
 
 Use symbols for types, previews for styles and numbers with units for values. Keep the same property in the same position. Retain text for font names, color values and visually ambiguous options. Give adjacent pixel fields distinct identifying icons within each target.
 
@@ -99,13 +99,17 @@ Use symbols for types, previews for styles and numbers with units for values. Ke
 | Mosaic and blur | Grid or soft circle, region or round/square tip, brush size, block size or blur radius | Reflect the effect in the main icon. Hide brush size for regions. Match pen tip order and footprint. Switching effects keeps the region and strength. Changing between region and brush applies to the next stroke. |
 | Number | Swatches, badge, format, diameter, selected index | Compare filled and outlined circles and rounded squares plus text alone using one glyph. Preview 1, A and a. Continue from Z to AA. Diameter uses source px. Hide the unitless index without a selection. Edit only the current badge. |
 | Shape | Swatches, rectangle/ellipse/polygon/freeform, outline/fill, line width | Match the outline and fill icons to the shape. Hide width for fill and restore it for outline. |
-| Image frame | Thumbnail menu from the toolbar | Compare the same crop without a frame, in light and dark windows, on a mist gradient and on white paper. Retain names and selection. Apply to the whole output and keep source and annotation coordinates intact. |
+| Image frame | Thumbnail menu from the toolbar | Compare a fixed sample crop without a frame, in light and dark windows, on a mist gradient and on white paper. Retain names and selection. Apply to the whole output and keep source and annotation coordinates intact. |
 
 On solid badges, choose black or white text by luminance. Keep the chosen color on outlines and plain text, adding a contrasting stroke on complex backgrounds. Fit glyphs using measured bounds and padding. Preserve diameter, center and target. Test 1, 888, 1000 and AA on white, yellow and dark colors.
 
 Use 32 pt centers and 26 pt circular highlights. Separate groups with gaps or dividers and recenter visible controls. On narrow screens, collapse long style groups into a menu showing the current sample before scaling. Keep color, selection and output distinct. Include the property in help and accessible names and expose the selected option.
 
-Preview keyboard and pointer changes immediately. Support typing, steppers and scrolling. Return or Tab commits, Esc cancels or closes the menu. Each style change and continuous adjustment on one target has its own undo step.
+**Numeric fields.** Place the property icon to the left. In a 54 × 26 pt field, place 12 pt tabular digits and the 11 pt secondary unit on one baseline with a 3 pt gap. Center their combined measured width. Recenter when the digit count changes and keep digits stationary as arrows appear or disappear. Center a unitless index in its editable area. The badge color swatch opens the palette directly without a dropdown chevron.
+
+**Inline steppers.** Show px or % at rest. On hover, replace the unit with two roughly 6 × 3 pt chevrons, each with an 18 × 13 pt target. Restore the unit on pointer exit. Keep arrows visible when a stepper button has keyboard focus. Include the unit in the accessible field name. On devices without hover, show units and steppers side by side. Test pointer entry, exit and Tab navigation with 5 px, 256 px, 100% and a four-digit index.
+
+Preview keyboard and pointer changes immediately. Support typing, steppers and scrolling. Right-click the diameter, index, block size or blur radius for presets. Return or Tab commits, Esc cancels or closes the menu. Each style change and continuous adjustment on one target has its own undo step.
 
 ### Wheel and numeric input
 
