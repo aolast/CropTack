@@ -68,6 +68,12 @@ trap 'rm -f "$notes"' EXIT
     cat "$file.sha256"
     echo '~~~'
 } > "$notes"
+if [[ ${1:-} == --prepare ]]; then
+    mkdir ../release
+    cp "$file" "$file.sha256" appcast.xml "${ocr[@]}" ../release/
+    cp "$notes" ../release/notes.md
+    exit 0
+fi
 gh release create "$tag" --repo "$repo" --draft --target "$commit" --title "CropTack $version" \
     --notes-file "$notes" "$file" "$file.sha256" appcast.xml "${ocr[@]}"
 echo "Review the draft, then run git tag $tag $commit && git push origin refs/tags/$tag"

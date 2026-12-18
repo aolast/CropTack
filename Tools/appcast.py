@@ -1,4 +1,5 @@
 """Build and validate the single stable GitHub release consumed by Sparkle."""
+import os
 import re
 import plistlib
 from pathlib import Path
@@ -94,14 +95,20 @@ def check_app(info):
 def sign(info, tools):
     check_app(info)
     account = info["CFBundleIdentifier"]
-    public = subprocess.check_output([tools / "generate_keys", "--account", account, "-p"], text=True).strip()
-    require(public == PUBLIC_KEY, "Wrong Sparkle signing key")
+    # Keep the key off the command line, filesystem and child process environment.
+    key = os.environ.pop("SPARKLE_PRIVATE_KEY", "").strip()
+    if key:
+        command = [tools / "sign_update", "--ed-key-file", "-"]
+    else:
+        require(not os.getenv("GITHUB_ACTIONS"), "Missing SPARKLE_PRIVATE_KEY")
+        public = subprocess.check_output([tools / "generate_keys", "--account", account, "-p"], text=True).strip()
+        require(public == PUBLIC_KEY, "Wrong Sparkle signing key")
+        command = [tools / "sign_update", "--account", account]
     archive = PACKAGES / f"CropTack-{info['CFBundleShortVersionString']}-arm64.dmg"
-    command = [tools / "sign_update", "--account", account]
-    signature = subprocess.check_output(command + ["-p", archive], text=True).strip()
+    signature = subprocess.check_output(command + ["-p", archive], input=key, text=True).strip()
     feed = PACKAGES / "appcast.xml"
     feed.write_bytes(manifest(info, archive.stat().st_size, signature))
-    subprocess.run(command + ["--disable-signing-warning", feed], check=True)
+    subprocess.run(command + ["--disable-signing-warning", feed], input=key, text=True, check=True)
     check(info)
 
 
