@@ -27,6 +27,7 @@ class Pin: KeyPanel {
     var tables = [TextTable]()
     private(set) var gridEditor: TableEditor?
     private(set) var proof: ProofStrip?
+    private var assistant: ProofAssistant? { proof?.assistant ?? gridEditor?.strip.assistant }
     var reviewing: Bool { gridEditor != nil || proof != nil }
     private var rawLayout: TextLayout?
     private var scale: CGFloat = 1
@@ -376,6 +377,11 @@ class Pin: KeyPanel {
     }
 
     override func sendEvent(_ event: NSEvent) {
+        if let assistant {
+            if event.type == .leftMouseDown || event.type == .rightMouseDown { assistant.dismiss(); return }
+            if event.type == .keyDown { _ = handleReviewKey(event); return }
+            if event.type == .scrollWheel || event.type == .magnify { return }
+        }
         if reviewing {
             switch event.type {
             case .rightMouseDown:
@@ -472,6 +478,17 @@ class Pin: KeyPanel {
     }
 
     private func handleReviewKey(_ event: NSEvent) -> Bool {
+        if let assistant {
+            if event.keyCode == 53 { assistant.dismiss() }
+            else { assistant.makeKey() }
+            return true
+        }
+        if event.modifierFlags.intersection([.command,.option,.control,.shift]) == .command,
+           [36,76].contains(event.keyCode) {
+            proof?.proofread()
+            gridEditor?.strip.proofread()
+            return true
+        }
         if event.keyCode == 53, proof != nil { endReview(); return true }
         if gridEditor?.handle(event) == true { return true }
         let key = event.charactersIgnoringModifiers?.lowercased()

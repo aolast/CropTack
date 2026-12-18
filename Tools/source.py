@@ -22,7 +22,7 @@ DEMOS = {Path("Media") / (clip + suffix)
          for clip in ("01-capture", "02-edit", "03-zoom", "04-table", "05-scan", "06-scroll")
          for suffix in (".gif", ".mp4")}
 PATTERNS = """
-LLM/Sources/CropTackLLM/*.swift LLM/Tests/CropTackLLMTests/*.swift
+LLM/Sources/CropTackLLM/*.swift LLM/Sources/CropTackProof/*.swift LLM/Tests/CropTackLLMTests/*.swift
 Design/*.svg Native/*.mm Native/*.h Native/*.cpp Sources/*.swift Tests/*.swift
 Tools/*.sh Tools/*.py Tools/*.swift Tools/BackendBench/*.py Tools/BackendBench/*.swift
 Tools/BackendBench/*.cpp Tools/models.sha256 Tools/PaddleOCR-LICENSE.txt

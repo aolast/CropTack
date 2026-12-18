@@ -22,6 +22,7 @@ final class TableStrip: ReadingStrip, NSTextFieldDelegate {
         }
         let cell = range.first
         let row = cell.row, column = cell.column
+        item(L10n.aiReview) { [weak self] in self?.proofread() }
         item(L10n.gridAll) { [weak editor] in editor?.select(table.all) }
         item(L10n.gridRow) { [weak editor] in
             editor?.select(CellRange(.init(row:row,column:0),.init(row:row,column:table.columns-1)))
@@ -75,6 +76,18 @@ final class TableStrip: ReadingStrip, NSTextFieldDelegate {
         formats.menu?.autoenablesItems = false
         addRow([label(address),adjust,options,button(L10n.gridCopy,#selector(copyCells),primary:true),
                 formats,button(L10n.done,#selector(exitEditor))])
+    }
+
+    func proofread() {
+        guard let editor, let selection = editor.selection, let table = editor.table, !editing else { return }
+        let draft = ProofDraft(table:table,range:selection)
+        let index = editor.index
+        requestReview(draft) { [weak editor] changes in
+            guard let editor, editor.index == index, editor.selection == selection, var next = editor.table,
+                  next.values(selection) == draft.rows else { return }
+            for change in changes { next.correct(draft.location(change),to:change.to) }
+            editor.record(next)
+        }
     }
 
     @objc private func exitEditor() { editor?.finish() }

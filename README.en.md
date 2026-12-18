@@ -57,10 +57,12 @@ make local
 open .build/local/CropTack.app
 ```
 
-The preview uses ad hoc signing and Apple Vision. It requires no signing certificate or model download. Allow screen recording when prompted. macOS may ask again after a rebuild.
+The first build downloads the AI review dependencies via SwiftPM and needs several GB of disk space. The preview uses ad hoc signing and Apple Vision. It requires no signing certificate or model download. Allow screen recording when prompted. macOS may ask again after a rebuild.
 
 ## Privacy and licensing
 
-Capture, OCR, table extraction and code recognition run locally. In releases with online installation, choose a PP-OCRv6 small engine from Text Recognition Engine and confirm the download. CropTack installs it automatically. Opening a link from a pin or a scan result sends it to your default browser.
+Capture, OCR, table extraction and code recognition run locally. For optional AI review, press ⌘Return in text or table review. Preview the text, optionally include a cropped image and send to OpenAI, Anthropic Claude or Amazon Bedrock with your own API key. Review suggestions before copying.
+
+In releases with online installation, choose a PP-OCRv6 small engine from Text Recognition Engine and confirm the download. CropTack installs it automatically. Opening a link from a pin or a scan result sends it to your default browser.
 
 CropTack is licensed under [Apache-2.0](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for optional dependencies.

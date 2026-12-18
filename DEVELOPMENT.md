@@ -8,7 +8,7 @@
 
 首次参与开发，推荐从 `make local` 开始。项目入口是 Makefile，使用 Swift 和 AppKit。构建前不需要创建 Xcode 工程，也不需要申请签名证书。启动命令为 `open .build/local/CropTack.app`。
 
-在 Apple Silicon Mac 上安装包含 Swift 6.4 或更高版本、Clang、Python 3 及 macOS 27 或更高版本 SDK 的 Command Line Tools。`make build` 和 `make dmg` 只构建主应用，无需下载 PP-OCR 模型或运行库。
+在 Apple Silicon Mac 上安装包含 Swift 6.4 或更高版本、Clang、Python 3 及 macOS 27 或更高版本 SDK 的 Command Line Tools。`make build` 和 `make dmg` 构建主应用和 AI 校对助手，无需下载 PP-OCR 模型或 OCR 运行库。
 
 `make ocr-packs OCR_BUILD=1` 单独生成签名组件。`make test` 覆盖全部引擎，`make test-ocr-packs` 在隔离目录验证组件安装与热更新。这些目标首次运行需要 uv 或预先在 .build/mlx-env 准备好带 numpy、onnx 的 Python 3.12 环境，并下载模型、ONNX Runtime 1.22.0 和 MLX Metal 0.32.5 的 macOS 15 arm64 运行库。版本和校验和见 Tools 目录。
 
@@ -42,7 +42,7 @@
 
 ## LLM 接口
 
-[CropTackLLM](LLM/Package.swift) 是独立的 macOS 27 Swift 包。当前没有应用功能调用它。普通应用构建不下载或链接这些 SDK。运行 `make llm` 构建静态库，运行 `make test-llm` 单独验证。首次构建或测试此包时，SwiftPM 需要下载 [Package.resolved](LLM/Package.resolved) 锁定的依赖，AWS 仓库及构建缓存需要数 GB 磁盘空间。
+[CropTackLLM](LLM/Package.swift) 是独立的 macOS 27 Swift 包。应用构建会将 [CropTackProof](LLM/Sources/CropTackProof/Worker.swift) 编译、签名并放入应用的 Contents/Helpers。仅在用户发送校对请求时启动该进程。运行 `make llm` 构建静态库，运行 `make test-llm` 单独验证。首次构建或测试此包时，SwiftPM 需要下载 [Package.resolved](LLM/Package.resolved) 锁定的依赖，AWS 仓库及构建缓存需要数 GB 磁盘空间。
 
 | Provider | 实现 | 调用方提供的凭据 |
 | --- | --- | --- |
@@ -52,7 +52,7 @@
 
 [LLMProvider.swift](LLM/Sources/CropTackLLM/LLMProvider.swift) 提供单轮文本生成。构造 `LLMRequest` 时传入模型 ID 和提示词，可附加系统指令及一张 PNG 或 JPEG 图片。默认输出上限为 2048 tokens。调用 `try await provider.generate(request, apiKey: key)` 才会发送内容，返回一次性文本结果。取消抛出 `CancellationError`，其他错误映射为 `LLMError`。Claude 的桥接层内部接收流式响应，未公开原始停止原因。返回的输出用量达到上限时，按可能截断处理。
 
-后续接入功能时，在调用目标中引入本地包的 `CropTackLLM` 产品。向用户说明发送范围和接收方。不要将密钥写入代码、资源或日志。
+[校对面板](Sources/ProofAssistant.swift) 预览文本和可选裁剪图。[校对逻辑](Sources/Proofreading.swift) 通过管道传递单次请求，按选区快照验证返回的行列位置、原文和替换内容。拒绝错位、重复或越界的建议。不要将密钥写入命令行、代码、资源或日志。用 `.build/check review-ocr` 验证发送范围、取消、选择性应用和撤销。
 
 `make test` 和 `make test-full` 均包含 [ProviderTests.swift](LLM/Tests/CropTackLLMTests/ProviderTests.swift)。测试检查 OpenAI 请求和响应、Claude 模型和提示词、AWS SDK 在模拟 HTTP 客户端上执行的 Converse 请求，以及输入校验和取消。测试无需真实密钥，不向模型发送请求。
 

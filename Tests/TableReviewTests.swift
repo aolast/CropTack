@@ -68,14 +68,6 @@ func testReviewWindow(_ pin: Pin, board: NSPasteboard) {
             windowNumber:panel.windowNumber,context:nil,characters:value,charactersIgnoringModifiers:value,
             isARepeat:false,keyCode:code)!)
     }
-    func sample(_ panel: NSWindow, _ name: String) {
-        guard CommandLine.arguments.contains("inspect"), let view = panel.contentView else { return }
-        panel.displayIfNeeded()
-        guard let rep = view.bitmapImageRepForCachingDisplay(in:view.bounds) else { return }
-        view.cacheDisplay(in:view.bounds,to:rep)
-        let url = URL(fileURLWithPath:".build/ocr-" + name + ".png")
-        try? rep.representation(using:.png,properties:[:])?.write(to:url)
-    }
     pin.picture.mouseMoved(with:NSEvent.mouseEvent(with:.mouseMoved,location:CGPoint(x:165,y:75),
         modifierFlags:[],timestamp:0,windowNumber:pin.windowNumber,context:nil,eventNumber:1,clickCount:0,pressure:0)!)
     let hint = pin.childWindows?.compactMap { $0 as? TableHint }.first
@@ -147,4 +139,14 @@ func testReviewWindow(_ pin: Pin, board: NSPasteboard) {
     pin.picture.resetReading()
     check(pin.tables.isEmpty && pin.picture.selectedText.isEmpty,"reread clears review data")
     print("Inline table and text review PASS")
+}
+
+@MainActor
+func sample(_ panel: NSWindow, _ name: String) {
+    guard CommandLine.arguments.contains("inspect"), let view = panel.contentView else { return }
+    panel.displayIfNeeded()
+    guard let rep = view.bitmapImageRepForCachingDisplay(in:view.bounds) else { return }
+    view.cacheDisplay(in:view.bounds,to:rep)
+    let url = URL(fileURLWithPath:".build/ocr-" + name + ".png")
+    try? rep.representation(using:.png,properties:[:])?.write(to:url)
 }

@@ -148,6 +148,7 @@ Links, text and tables share [InlinePanel](Sources/InlinePanel.swift) for anchor
 
 - Press ⇧⌘T or choose Review Table. Drag or use headers to select a range. Offer whole rows and columns in the actions menu when headers do not fit. Keep the image visible and show the recognized or corrected value in the field. Tab and Shift-Tab move horizontally. Return moves down. In grid adjustment, drag interior dividers only. One drag creates one undo step.
 - Press ⇧⌘E or use the context menu to review selected text, defaulting to all recognized text. Return copies and Shift-Return inserts a line break. Respect input method composition. Escape cancels the draft before leaving each mode. Keep grids and corrections out of the image and clear them on recognition.
+- Choose AI Review in the text strip or table actions, or press ⌘Return. Preview the recipient and the draft or selected cells. Images are opt-in. Send explicitly, compare suggestions and apply selected changes as one undoable edit. Esc cancels. Ignore stale replies. Only copy on request.
 
 ### Focus, dismissal and recovery
 

@@ -163,6 +163,8 @@ func test() async {
         exit(0)
     }
     if CommandLine.arguments.contains("review-ocr") {
+        await testProofreading()
+        await testProofingPanel()
         testPinUX()
         testPinDragZones()
         do { try await testTableImage() } catch { print(error); exit(1) }
@@ -242,7 +244,9 @@ func test() async {
         print("Unknown test command. Run without arguments for quiet tests or use full for window tests.")
         exit(2)
     }
+    await testProofreading()
     testAppearance()
+    if !quietTests { await testProofingPanel() }
     check(ShortcutPair.standard.bindings.map(\.display) == ["⌥A", "⌃⌥S"], "default pin and copy shortcuts")
     check(ShortcutPair.controlOption.bindings.map(\.display) == ["⌃⌥A", "⌃⌥S"], "preserve Control + Option preset")
     do { try await testBarcodes(image) } catch { print(error); exit(1) }

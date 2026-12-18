@@ -20,6 +20,7 @@ let package = Package(
             .product(name: "SmithyHTTPAuth", package: "smithy-swift"),
             .product(name: "SmithyIdentity", package: "smithy-swift"),
         ]),
+        .executableTarget(name: "CropTackProof", dependencies: ["CropTackLLM"]),
         .executableTarget(name: "LLMChecks", dependencies: [
             "CropTackLLM",
             .product(name: "AWSBedrockRuntime", package: "aws-sdk-swift"),

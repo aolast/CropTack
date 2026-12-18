@@ -11,6 +11,6 @@
 
 模型修订号和 SHA-256 见 [models.sh](Tools/models.sh) 与 [models.sha256](Tools/models.sha256)。MLX 与 Sparkle 的下载地址和校验值分别见 [mlx.sh](Tools/mlx.sh) 与 [sparkle.sh](Tools/sparkle.sh)。构建工具和基准测试使用的 Python 环境不随主程序分发。
 
-## 语言模型开发依赖
+## AI 校对依赖
 
-独立的 [CropTackLLM](LLM/Package.swift) Swift 包使用 Anthropic 的 [ClaudeForFoundationModels](https://github.com/anthropics/ClaudeForFoundationModels)、Amazon 的 [AWS SDK for Swift](https://github.com/awslabs/aws-sdk-swift) 和对应的 [Smithy Swift](https://github.com/smithy-lang/smithy-swift) 运行库，均采用 Apache-2.0 许可。直接依赖及传递依赖的版本和来源见 [Package.resolved](LLM/Package.resolved)。目前这些依赖仅用于独立构建和测试，不随主应用分发。
+独立的 [CropTackLLM](LLM/Package.swift) Swift 包使用 Anthropic 的 [ClaudeForFoundationModels](https://github.com/anthropics/ClaudeForFoundationModels)、Amazon 的 [AWS SDK for Swift](https://github.com/awslabs/aws-sdk-swift) 和对应的 [Smithy Swift](https://github.com/smithy-lang/smithy-swift) 运行库，均采用 Apache-2.0 许可。直接依赖及传递依赖的版本和来源见 [Package.resolved](LLM/Package.resolved)。应用内的 CropTackProof 助手使用这些依赖。构建时将依赖的许可和声明汇总到应用内的 `Contents/Resources/LLM-NOTICES.txt`。

@@ -32,7 +32,7 @@ WORKERS = $(MLX_ASSETS) $(ORT_NATIVE)
 TEST_SOURCES = $(filter-out Tests/Localization.swift,$(wildcard Tests/*.swift))
 APP_SOURCES = $(wildcard Sources/*.swift)
 TABLES = $(wildcard Resources/*.lproj/*.strings)
-SOURCES = $(APP_SOURCES) .build/L10n.swift
+SOURCES = $(APP_SOURCES) .build/L10n.swift LLM/Sources/CropTackProof/ProofMessage.swift
 LIB_SOURCES = $(filter-out Sources/main.swift,$(SOURCES))
 
 ifneq ($(strip $(FEED_URL)),)
@@ -42,8 +42,12 @@ endif
 
 .PHONY: build test test-full test-barcodes test-ux run bench local profile check-localizations test-localizations
 build: $(BIN)
-# Keep the provider package separate until an application feature needs it.
+# Keep provider SDKs outside the GUI process. Build the helper with the pinned Swift package.
 LLM_FLAGS = --package-path LLM --scratch-path "$(CURDIR)/.build/llm" -c release --force-resolved-versions
+PROOF = .build/CropTackProof
+$(PROOF): LLM/Package.swift LLM/Package.resolved $(wildcard LLM/Sources/*/*.swift) Makefile
+	xcrun swift build $(LLM_FLAGS) --product CropTackProof
+	cp .build/llm/release/CropTackProof $@
 .PHONY: llm test-llm
 llm:
 	xcrun swift build $(LLM_FLAGS) --product CropTackLLM
@@ -116,10 +120,13 @@ $(APP).config: force-configuration
 	@mkdir -p "$(@D)"
 	@printf '%s\n' "$$FEED_URL" "$$ED_PUBLIC_KEY" "$$OCR_BASE_URL" "$$SIGN_IDENTITY" "$$DISTRIBUTION" "$$APP_BUNDLE_ID" | shasum -a 256 > "$@.new"
 	@if ! cmp -s "$@.new" "$@"; then mv "$@.new" "$@"; else unlink "$@.new"; fi
-$(BIN): $(APP).config
+$(BIN): $(APP).config $(PROOF) Tools/llm-notices.py
 $(BIN): .build/CropTack.icns Design/CropTack-menu.svg $(WEB) $(SOURCES) $(TABLES) Info.plist LICENSE Makefile Tools/localize.py Tools/sign.sh Native/OCRChannel.h
 	@if test -e "$(APP).partial"; then mv "$(APP).partial" "$(APP).partial-$$(date +%s)"; fi
-	mkdir -p $(CONTENTS)/MacOS $(CONTENTS)/Resources $(CONTENTS)/Frameworks
+	mkdir -p $(CONTENTS)/MacOS $(CONTENTS)/Resources $(CONTENTS)/Frameworks $(CONTENTS)/Helpers
+	cp $(PROOF) $(CONTENTS)/Helpers/
+	python3 Tools/llm-notices.py $(CONTENTS)/Resources/LLM-NOTICES.txt
+	cp -R .build/llm/release/*Runtime*.bundle $(CONTENTS)/Resources/
 	cp Info.plist $(CONTENTS)/
 	@printf '%s' "$$APP_BUNDLE_ID" | grep -Eq '^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$$' || { echo "Invalid bundle identifier"; exit 1; }
 	@plutil -replace CFBundleIdentifier -string "$$APP_BUNDLE_ID" $(CONTENTS)/Info.plist
@@ -152,7 +159,7 @@ endif
 	mv "$(APP).partial" "$(APP)"
 run: build
 	open $(APP)
-.build/check: $(LIB_SOURCES) $(TABLES) $(TEST_SOURCES) $(WORKERS) Makefile Native/OCRChannel.h
+.build/check: $(PROOF) $(LIB_SOURCES) $(TABLES) $(TEST_SOURCES) $(WORKERS) Makefile Native/OCRChannel.h
 	cp -R Resources/*.lproj .build/
 	$(SWIFT) $(LIB_SOURCES) $(TEST_SOURCES) $(CHANNEL) -o .build/check
 test: check-design test-localizations .build/check test-llm

@@ -6,6 +6,13 @@ class ReadingStrip: InlinePanel {
     private var rows = [[NSView]]()
     private var heights = [CGFloat]()
     var targetRect = CGRect.zero
+    var assistant: ProofAssistant?
+
+    func requestReview(_ draft: ProofDraft, apply: @escaping ([ProofDraft.Change]) -> Void) {
+        guard assistant == nil, let pin = parent as? Pin else { return }
+        assistant = ProofAssistant(owner:self,draft:draft,apply:apply)
+        assistant?.present(on:pin)
+    }
     override var canBecomeKey: Bool { false }
 
     func button(_ title: String, _ action: Selector, primary: Bool = false) -> NSButton {
@@ -79,6 +86,7 @@ class ReadingStrip: InlinePanel {
     }
 
     func detach() {
+        assistant?.dismiss(restoreFocus:false)
         parent?.removeChildWindow(self)
         orderOut(nil)
     }
@@ -116,12 +124,31 @@ final class ProofStrip: ReadingStrip, NSTextViewDelegate {
         scroll.documentView = input
         addRow([scroll], height: 100)
         let formats = menu(ReadingFormat.allCases.map(\.title), label: L10n.reviewFormat, action: #selector(change(_:)))
-        addRow([formats, button(L10n.cancel,#selector(cancelOperation(_:))),
+        addRow([formats, button(L10n.aiReview,#selector(proofread)), button(L10n.cancel,#selector(cancelOperation(_:))),
                 button(L10n.reviewCopy,#selector(copyResult),primary:true)])
         show(on: pin)
         makeKey()
         makeFirstResponder(input)
         input.selectAll(nil)
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.modifierFlags.intersection([.command,.option,.control,.shift]) == .command,
+           [36,76].contains(event.keyCode) {
+            proofread()
+            return true
+        }
+        return super.performKeyEquivalent(with:event)
+    }
+
+    @objc func proofread() {
+        guard !input.hasMarkedText() else { return }
+        let draft = ProofDraft(text:input.string,boxes:boxes)
+        requestReview(draft) { [weak self] changes in
+            guard let self, input.string == draft.preview else { return }
+            makeFirstResponder(input)
+            input.insertText(draft.replacing(changes),replacementRange:NSRange(location:0,length:input.string.utf16.count))
+        }
     }
 
     @objc private func change(_ sender: NSPopUpButton) {
