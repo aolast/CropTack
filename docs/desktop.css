@@ -160,9 +160,9 @@ body:has(.expanded) { overflow: hidden }
 #dimensions input { width: 68px; font-size: 14px; border: none; color: white; background: #fff3; padding: 4px; border-radius: 6px }
 #dimensions button { padding: 4px 12px; background: #087fff; border-radius: 6px }
 #guides { pointer-events: none; position: absolute; z-index: 4; width: 1px; height: 1px }
-#guides:before,#guides:after { content:""; position: absolute; opacity: .72 }
-#guides:before { width: 1px; height: 200vh; top:-100vh; background:repeating-linear-gradient(#fff 0 4px,#0009 4px 7px) }
-#guides:after { height: 1px; width: 200vw; left:-100vw; background:repeating-linear-gradient(90deg,#fff 0 4px,#0009 4px 7px) }
+#guides:before,#guides:after { content:""; position: absolute; opacity: .9 }
+#guides:before { width: 1.5px; height: 200vh; top:-100vh; background:repeating-linear-gradient(#087fff 0 5px,#fff 5px 8px) }
+#guides:after { height: 1.5px; width: 200vw; left:-100vw; background:repeating-linear-gradient(90deg,#087fff 0 5px,#fff 5px 8px) }
 #guides div { position: absolute; padding: 4px; color: white; background: #13141af5; border-radius: 13px; border: 1px solid #fff7; text-align: center; white-space: pre; font: 12px/22px ui-monospace,monospace }
 #guides canvas { display: block; border-radius: 9px }
 .dragging:not(.pinned) #selection:not(.drawing)::before,
@@ -227,7 +227,7 @@ body:has(.expanded) { overflow: hidden }
   #palette { width: 94% }
   .macmenus { display:none }
 }
-#context.touch button:not([data-act=copySelection]) { display: none }
+#context.touch button:not([data-act=copySelection],[data-act=review]) { display: none }
 #context.touch { width: max-content }
 #context.touch span { display: none }
 .stage.idle #screen, .stage.pinned #screen { touch-action: pan-y }
@@ -251,3 +251,15 @@ body:has(.expanded) { overflow: hidden }
 #palette [data-badge="Square"], #palette [data-badge="Outline"] { border-radius: 7px }
 #palette input[type=number] { cursor: text; font-variant-numeric: tabular-nums }
 #palette input[type=number]:not(:hover):not(:focus)::-webkit-inner-spin-button { display: none }
+
+.legacy { display: inline-block; margin-top: 5px; text-decoration: underline; text-underline-offset: 3px }
+#context b { font-weight: inherit }
+#review { width: min(440px, 94vw); padding: 14px; color: #222; border: 1px solid #fff8; border-radius: 16px; background: #fafafaf5; box-shadow: 0 8px 32px #10142733; font-size: 14px }
+#review::backdrop { background: #161b2829 }
+#review label { font-weight: 600 }
+#draft { width: 100%; margin: 10px 0; border: 1px solid #0002; border-radius: 8px; padding: 8px; resize: vertical; font: 16px/1.4 system-ui }
+#review div { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end }
+#review button { padding: 6px 10px; background: #eaeaec; border-radius: 9px }
+#review #joinLines { margin-right: auto }
+#review #copyDraft { background: #0667d4; color: white }
+#review p { color: #94280b; margin-bottom: 0 }

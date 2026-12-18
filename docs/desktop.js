@@ -1,5 +1,5 @@
 import { $, density, clamp, drawDesktop, drawNote, place } from './workspace.js';
-import { invalidatePatterns, markup, region, setupTools, selectTool, resetMarks, beginMark, redraw, beginEdit, cancelEdit } from './markup.js?v=4';
+import { invalidatePatterns, markup, region, setupTools, selectTool, resetMarks, beginMark, redraw, beginEdit, cancelEdit } from './markup.js?v=5';
 
 const stage = $('.stage');
 const box = $('#selection');
@@ -10,6 +10,8 @@ const ink = $('#ink');
 const photo = $('#snapshot');
 const hint = $('.guidance [role=status]');
 
+const review = $('#review');
+const draft = $('#draft');
 const menu = $('#context');
 const guides = $('#guides');
 const tip = $('#tip');
@@ -135,6 +137,7 @@ function capture(rect,final=true) {
 
 
 function clearFrame() {
+  review.close();
   stage.onpointermove = stage.onlostpointercapture = null;
   box.hidden = toolbar.hidden = menu.hidden = form.hidden = guides.hidden = hud.hidden = true;
   pinned = editing = false;
@@ -256,9 +259,18 @@ function guide(p) {
     ctx.fillRect(i*8,0,1,136);
     ctx.fillRect(0,i*8,136,1);
   }
-  ctx.strokeStyle = '#ff8020';
-  ctx.lineWidth = 2;
-  ctx.strokeRect((x-sx)*8,(y-sy)*8,8,8);
+  const cx = (x-sx)*8+4, cy = (y-sy)*8+4;
+  ctx.beginPath();
+  ctx.rect(cx-4,cy-4,8,8);
+  ctx.moveTo(0,cy); ctx.lineTo(cx-4,cy);
+  ctx.moveTo(cx+4,cy); ctx.lineTo(136,cy);
+  ctx.moveTo(cx,0); ctx.lineTo(cx,cy-4);
+  ctx.moveTo(cx,cy+4); ctx.lineTo(cx,136);
+  for (const [color,width] of [['#fff',2.5],['#087fffe6',1.5]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
   const label = $('#guides span');
   label.textContent = format(label.dataset.label,x,y);
 }
@@ -414,6 +426,40 @@ words.onpointerdown = event => {
 function allText() {
   return Array.from(words.children,span=>span.textContent).join('\n').trim();
 }
+function reviewText() {
+  const chosen = selectedText();
+  draft.value = chosen || allText();
+  if (!draft.value) return notify('empty');
+  const labels = $('[data-act=review] b').dataset;
+  $('#reviewLabel').textContent = chosen ? labels.selection : labels.all;
+  $('#review p').hidden = true;
+  menu.hidden = true;
+  review.showModal();
+  draft.select();
+}
+$('#dismiss').onclick = () => review.close();
+$('#joinLines').onclick = () => {
+  draft.value = draft.value.trim().replace(/\s*\n\s*/g,' ');
+  draft.focus();
+};
+$('#copyDraft').onclick = async () => {
+  const text = draft.value;
+  if (!text) return draft.focus();
+  try {
+    await navigator.clipboard.writeText(text);
+    remember(text);
+    review.close();
+  } catch {
+    $('#review p').hidden = false;
+    draft.select();
+  }
+};
+draft.onkeydown = event => {
+  if (event.key==='Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    $('#copyDraft').click();
+  }
+};
 function remember(value) {
   copied = value;
   $('#insert').hidden = false;
@@ -430,6 +476,7 @@ async function copyText(value) {
   }
 }
 document.addEventListener('copy',event => {
+  if (review.open) return;
   const value = selectedText();
   if (!value || document.activeElement === note || !event.clipboardData) return;
   event.clipboardData.setData('text/plain',value);
@@ -481,6 +528,10 @@ function openMenu(p,touch=false) {
   const chosen = selectedText();
   menu.querySelector('[data-act=copySelection]').hidden = !chosen;
   menu.querySelector('[data-act=copyAll]').disabled = !allText();
+  const action = menu.querySelector('[data-act=review]');
+  action.disabled = !allText();
+  const label = action.querySelector('b');
+  label.textContent = chosen ? label.dataset.selection : label.dataset.all;
   menu.classList.toggle('touch',touch);
   menu.hidden = false;
   const left = clamp(p.x-10,4,layout.W-menu.offsetWidth-4);
@@ -503,7 +554,7 @@ menu.onclick = event => {
   const actions = {
     copyImage:()=>$('#copy').click(),
     copySelection:()=>copyText(selectedText()),
-    copyAll:()=>copyText(allText()),
+    copyAll:()=>copyText(allText()), review:reviewText,
     edit, save:()=>$('#save').click(), scanCodes:scan, closePin:close
   };
   actions[button.dataset.act]();
@@ -522,6 +573,7 @@ function expand() {
 $('#expand').onclick = expand;
 
 $('#desktop').addEventListener('keydown',e => {
+  if (review.open) return;
   if (e.key==='Escape') {
     if (!form.hidden) form.hidden = true;
     else if (!menu.hidden) menu.hidden = true;
@@ -542,6 +594,10 @@ $('#desktop').addEventListener('keydown',e => {
   if (!cmd && !pinned && e.code==='KeyG') { showGuides = !showGuides; guides.hidden = true; return; }
   if (box.hidden) return;
   if (cmd) {
+    if (e.code==='KeyE' && e.shiftKey && pinned && !editing) {
+      e.preventDefault();
+      return reviewText();
+    }
     const shortcuts = {
       KeyA:()=>{ if (pinned && !editing) getSelection().selectAllChildren(words); },
       KeyB:scan, KeyS:()=>$('#save').click(),

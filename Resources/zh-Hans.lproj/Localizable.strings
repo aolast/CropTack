@@ -10,7 +10,7 @@
 "headline" = "截图置顶，";
 "accent" = "随手取字。";
 "download" = "下载 Mac 版";
-"requirements" = "Apple Silicon  ·  macOS 15.2 及以上";
+"requirements" = "Apple Silicon  ·  macOS 27 及以上";
 "copied" = "图片已复制";
 "copyError" = "浏览器未能复制图片，请使用「保存 PNG」。";
 "demos" = "看看 CropTack 怎么用";
@@ -20,7 +20,7 @@
 "zoom" = "缩放与透明度";
 "zoomInfo" = "在贴图上滚动即可缩放。按住 Control 滚动，调低透明度就能看见下方的窗口。";
 "table" = "复制表格";
-"tableInfo" = "在表格贴图上按 ⇧⌘C，粘贴到电子表格，内容会按行列分入单元格。";
+"tableInfo" = "按 ⇧⌘C 复制表格，粘贴到电子表格即可分列。按 ⇧⌘T 可先校对单元格或选择部分区域。";
 "scan" = "识别二维码和条码";
 "scanInfo" = "框选或贴图后按 ⌘B 识别图中的码。可以先查看链接，再决定是否打开。";
 "scroll" = "滚动长截图";
@@ -35,10 +35,10 @@
 "start" = "如何安装和开始截图？";
 "startInfo" = "点击「下载 Mac 版」，打开下载的 DMG，将 CropTack 拖入「应用程序」。打开后按提示授予屏幕录制权限，按 ⌥A 框选，再按回车贴图。";
 "hardware" = "支持哪些 Mac？";
-"hardwareInfo" = "CropTack 支持搭载 Apple 芯片、运行 macOS 15.2 或更高版本的 Mac。菜单栏应用提供简体中文和英语界面。";
+"hardwareInfo" = "CropTack 0.4.0 需要 Apple 芯片和 macOS 27 或更高版本。macOS 15.2 至 26 可使用 0.3.1。两个版本均提供简体中文和英语界面。";
 "local" = "截图会上传到服务器吗？";
 "updates" = "怎么更新 CropTack？";
-"updatesInfo" = "如果你用的是 0.3.0 或更早版本，请先退出应用，再从本页下载新版并替换「应用程序」中的旧版。从 0.3.1 起，可在菜单栏点「检查更新」获取 GitHub 正式版。后台检查只提示版本，确认后才安装。可在「设置 → 通用」关闭自动检查。";
+"updatesInfo" = "在 macOS 27 或更高版本上，从菜单栏选择「检查更新」。如果还在用 0.3.0 或更早版本，请先手动安装一次新版。macOS 15.2 至 26 请使用下载按钮下方的 0.3.1 链接。可在「设置 → 通用」关闭自动检查。";
 "localInfo" = "截图、实时观看、文字识别、表格提取和扫码都在本机处理。检查应用更新和下载可选组件时会连接 GitHub。主动打开网址时，地址会交给浏览器。";
 "free" = "CropTack 免费吗？";
 "freeInfo" = "免费。你可以直接下载使用，也可以自行编译。源码采用 Apache 2.0 许可证。";
@@ -113,9 +113,9 @@
 "pixelHeight" = "高度（像素）";
 "applyDimensions" = "应用尺寸";
 "readyHint" = "点蓝色图钉或按回车贴图，再拖选图中文字。";
-"pinned" = "拖选文字后按 ⌘C 复制，右键可查看更多操作。";
+"pinned" = "拖选文字，按 ⇧⌘E 校对或 ⌘C 复制。右键查看更多操作。";
 "noteHint" = "先贴图，再复制订单号，粘贴到这里。";
-"pinTouch" = "轻点贴图中的文字，选中后点「复制所选文字」。";
+"pinTouch" = "轻点贴图中的文字，即可校对或复制。";
 "mobileReady" = "轻点蓝色图钉，再点贴图里的订单号。";
 "macFile" = "文件";
 "macEdit" = "编辑";
@@ -136,7 +136,7 @@
 "ocr" = "怎样安装其他文字识别引擎？";
 "ocrInfo" = "默认的 Apple Vision 无需下载。在「文字识别引擎」中选择 MLX、CPU 或实验性的 Core ML，确认后，CropTack 会从 GitHub 下载并安装对应组件，无需重启。";
 "appearance" = "可以更改选框颜色吗？";
-"appearanceInfo" = "在「设置」的「外观」中可以调整主题色和菜单栏图标圆点的颜色。导出的图片不受影响。";
+"appearanceInfo" = "在「设置 → 外观」调整主题色、菜单栏图标圆点、对齐线和吸附距离。在「截图 → 辅助设置」预览十字线、三分线和像素放大镜。截图时按 G 可临时开关辅助线。";
 "shapeTool" = "形状";
 "squareBrush" = "方头";
 "badgeDisk" = "实心圆";
@@ -147,3 +147,11 @@
 "badgeDigits" = "数字";
 "badgeUppercase" = "大写字母";
 "badgeLowercase" = "小写字母";
+"legacy" = "macOS 15.2 至 26 下载 0.3.1";
+"proofFAQ" = "复制前能校对识别结果吗？";
+"proofInfo" = "可以。在贴图上选字后按 ⇧⌘E 修改文字，回车复制，Esc 取消。按 ⇧⌘T 可校对表格、调整行列，再把选中区域复制为 TSV、CSV、Markdown、纯文本或 JSON。校对不会改动原图。";
+"textReview" = "校对识别文字";
+"textReviewSelection" = "校对所选文字";
+"oneLine" = "合并为一行";
+"reviewCopy" = "复制文字";
+"reviewTable" = "校对表格";

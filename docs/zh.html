@@ -9,8 +9,8 @@
   <link rel="icon" href="CropTack-dark.svg">
   <link rel="stylesheet" href="style.css?v=2">
   <script defer src="site.js?v=4"></script>
-  <link rel="stylesheet" href="desktop.css?v=4">
-  <script type="module" src="desktop.js?v=4"></script>
+  <link rel="stylesheet" href="desktop.css?v=5">
+  <script type="module" src="desktop.js?v=5"></script>
 </head>
 <body>
 <header>
@@ -36,10 +36,10 @@
     <h1>截图置顶， <span>随手取字。</span></h1>
     <p>把截图钉在窗口上方，直接拖选图中文字。识别全程在 Mac 上完成。</p>
     <div class="actions">
-      <a id="download" class="primary" href="https://github.com/aolast/CropTack/releases/download/v0.3.1/CropTack-0.3.1-arm64.dmg" download><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.3 1c.2 1.2-.5 2.7-1.3 3.6-.9 1-2.1 1.7-3.4 1.6-.2-1.3.5-2.7 1.3-3.5C14.7 1.8 16.1 1.1 17.3 1ZM20.9 8.3c-3.6 2.1-3.1 7.1.6 8.5-.6 1.9-2.8 6.3-5 6.3-1.4 0-2.2-.9-3.9-.9-1.7 0-2.7.9-4 .9-2.3 0-5.9-5.6-5.9-10.4 0-3.9 2.5-6.4 5.8-6.4 1.6 0 3.1 1.1 4.1 1.1 1 0 2.8-1.2 4.5-1.2 1.5 0 2.9.6 3.8 2.1Z"/></svg>下载 Mac 版</a>
+      <a id="download" class="primary" href="https://github.com/aolast/CropTack/releases/download/v0.4.0/CropTack-0.4.0-arm64.dmg" download><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.3 1c.2 1.2-.5 2.7-1.3 3.6-.9 1-2.1 1.7-3.4 1.6-.2-1.3.5-2.7 1.3-3.5C14.7 1.8 16.1 1.1 17.3 1ZM20.9 8.3c-3.6 2.1-3.1 7.1.6 8.5-.6 1.9-2.8 6.3-5 6.3-1.4 0-2.2-.9-3.9-.9-1.7 0-2.7.9-4 .9-2.3 0-5.9-5.6-5.9-10.4 0-3.9 2.5-6.4 5.8-6.4 1.6 0 3.1 1.1 4.1 1.1 1 0 2.8-1.2 4.5-1.2 1.5 0 2.9.6 3.8 2.1Z"/></svg>下载 Mac 版</a>
       <a href="#desktop" id="try"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5M12 8v8m-4-4h8"/></svg>在线体验</a>
     </div>
-    <small>Apple Silicon  ·  macOS 15.2 及以上</small>
+    <small>Apple Silicon  ·  macOS 27 及以上<br><a class="legacy" href="https://github.com/aolast/CropTack/releases/download/v0.3.1/CropTack-0.3.1-arm64.dmg" download>macOS 15.2 至 26 下载 0.3.1</a></small>
   </section>
 
   <section id="desktop" aria-label="模拟 Mac 桌面，可截取示例订单并在备忘录里粘贴">
@@ -119,6 +119,7 @@
           <button data-act="copyImage">复制图片<span></span></button>
           <button data-act="copySelection">复制所选文字<span>⌘C</span></button>
           <button data-act="copyAll">复制全部文字<span></span></button>
+          <button data-act="review" aria-keyshortcuts="Meta+Shift+E"><b data-all="校对识别文字" data-selection="校对所选文字"></b><span>⇧⌘E</span></button>
           <button data-act="edit">编辑贴图<span>⌘E</span></button>
           <button data-act="save">另存为 PNG…<span>⌘S</span></button>
           <button data-act="scanCodes">识别二维码和条码<span>⌘B</span></button>
@@ -139,8 +140,18 @@
         </div>
       </div>
     </div>
+    <dialog id="review" aria-labelledby="reviewLabel">
+      <label for="draft" id="reviewLabel">校对识别文字</label>
+      <textarea id="draft" rows="4" spellcheck="false"></textarea>
+      <div>
+        <button id="joinLines">合并为一行</button>
+        <button id="dismiss">取消</button>
+        <button id="copyDraft">复制文字</button>
+      </div>
+      <p role="alert" hidden>请按 ⌘C 或 Ctrl+C 复制所选文字。</p>
+    </dialog>
     <div class="guidance">
-      <p role="status" data-copied="图片已复制" data-pinned="拖选文字后按 ⌘C 复制，右键可查看更多操作。" data-error="浏览器未能复制图片，请使用「保存 PNG」。" data-drawing="在选区内标注 · ⌘Z 撤销 · ⌘C 复制 · 回车确认" data-mobile="轻点蓝色图钉，再点贴图里的订单号。" data-touch="轻点贴图中的文字，选中后点「复制所选文字」。"
+      <p role="status" data-copied="图片已复制" data-pinned="拖选文字，按 ⇧⌘E 校对或 ⌘C 复制。右键查看更多操作。" data-error="浏览器未能复制图片，请使用「保存 PNG」。" data-drawing="在选区内标注 · ⌘Z 撤销 · ⌘C 复制 · 回车确认" data-mobile="轻点蓝色图钉，再点贴图里的订单号。" data-touch="轻点贴图中的文字，即可校对或复制。"
          data-start="在模拟桌面上拖动，截取任意区域。" data-ready="点蓝色图钉或按回车贴图，再拖选图中文字。" data-done="文字已复制，试试粘贴到备忘录。" data-failed="请按 ⌘C 或 Ctrl+C 复制所选文字。" data-empty="选区里没有文字，试试框选订单号。" data-paste="按 ⌘V 或 Ctrl+V 粘贴。" data-inserted="文字已添加到备忘录。">点蓝色图钉或按回车贴图，再拖选图中文字。</p>
       <button id="again">重新框选 ⌥A</button>
       <button id="reset">重置选区</button>
@@ -162,7 +173,7 @@
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 7v6m-3-3h6"/></svg>缩放与透明度<span>在贴图上滚动即可缩放。按住 Control 滚动，调低透明度就能看见下方的窗口。</span>
         </button>
         <button data-clip="Media/04-table.mp4" aria-pressed="false">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 10v10"/></svg>复制表格<span>在表格贴图上按 ⇧⌘C，粘贴到电子表格，内容会按行列分入单元格。</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 10v10"/></svg>复制表格<span>按 ⇧⌘C 复制表格，粘贴到电子表格即可分列。按 ⇧⌘T 可先校对单元格或选择部分区域。</span>
         </button>
         <button data-clip="Media/05-scan.mp4" aria-pressed="false">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8V4h4m10 0h4v4m0 8v4h-4M3 16v4h4M3 12h18"/></svg>识别二维码和条码<span>框选或贴图后按 ⌘B 识别图中的码。可以先查看链接，再决定是否打开。</span>
@@ -182,6 +193,8 @@
         <div><dt>截图并贴图</dt><dd><kbd>⌥</kbd><kbd>A</kbd></dd></div>
         <div><dt>截图到剪贴板</dt><dd><kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd></dd></div>
         <div><dt>复制所选文字</dt><dd><kbd>⌘</kbd><kbd>C</kbd></dd></div>
+        <div><dt>校对识别文字</dt><dd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>E</kbd></dd></div>
+        <div><dt>校对表格</dt><dd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>T</kbd></dd></div>
         <div><dt>复制表格</dt><dd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd></dd></div>
         <div><dt>编辑标注</dt><dd><kbd>⌘</kbd><kbd>E</kbd></dd></div>
         <div><dt>识别图中条码和二维码</dt><dd><kbd>⌘</kbd><kbd>B</kbd></dd></div>
@@ -191,12 +204,13 @@
     <section id="faq">
       <h2>常见问题</h2>
       <details><summary>如何安装和开始截图？</summary><p>点击「下载 Mac 版」，打开下载的 DMG，将 CropTack 拖入「应用程序」。打开后按提示授予屏幕录制权限，按 ⌥A 框选，再按回车贴图。</p></details>
-      <details><summary>怎么更新 CropTack？</summary><p>如果你用的是 0.3.0 或更早版本，请先退出应用，再从本页下载新版并替换「应用程序」中的旧版。从 0.3.1 起，可在菜单栏点「检查更新」获取 GitHub 正式版。后台检查只提示版本，确认后才安装。可在「设置 → 通用」关闭自动检查。</p></details>
+      <details><summary>怎么更新 CropTack？</summary><p>在 macOS 27 或更高版本上，从菜单栏选择「检查更新」。如果还在用 0.3.0 或更早版本，请先手动安装一次新版。macOS 15.2 至 26 请使用下载按钮下方的 0.3.1 链接。可在「设置 → 通用」关闭自动检查。</p></details>
       <details><summary>怎样让贴图跟着原窗口更新？</summary><p>在同一个窗口内框选并贴图，右键选择「实时观看」。即使窗口被挡住，也能看到进度或画面变化。选择「定格当前画面」后就能选字和标注。实时贴图只显示画面，无法操作原窗口。</p></details>
       <details><summary>怎么打开截图里的网址？</summary><p>把指针移到贴图中的网址上预览地址。单击可以修正识别结果，点 ↗ 打开。确认无误时也可以按住 ⌘ 单击直接打开。</p></details>
+      <details><summary>复制前能校对识别结果吗？</summary><p>可以。在贴图上选字后按 ⇧⌘E 修改文字，回车复制，Esc 取消。按 ⇧⌘T 可校对表格、调整行列，再把选中区域复制为 TSV、CSV、Markdown、纯文本或 JSON。校对不会改动原图。</p></details>
       <details><summary>怎样安装其他文字识别引擎？</summary><p>默认的 Apple Vision 无需下载。在「文字识别引擎」中选择 MLX、CPU 或实验性的 Core ML，确认后，CropTack 会从 GitHub 下载并安装对应组件，无需重启。</p></details>
-      <details><summary>可以更改选框颜色吗？</summary><p>在「设置」的「外观」中可以调整主题色和菜单栏图标圆点的颜色。导出的图片不受影响。</p></details>
-      <details><summary>支持哪些 Mac？</summary><p>CropTack 支持搭载 Apple 芯片、运行 macOS 15.2 或更高版本的 Mac。菜单栏应用提供简体中文和英语界面。</p></details>
+      <details><summary>可以更改选框颜色吗？</summary><p>在「设置 → 外观」调整主题色、菜单栏图标圆点、对齐线和吸附距离。在「截图 → 辅助设置」预览十字线、三分线和像素放大镜。截图时按 G 可临时开关辅助线。</p></details>
+      <details><summary>支持哪些 Mac？</summary><p>CropTack 0.4.0 需要 Apple 芯片和 macOS 27 或更高版本。macOS 15.2 至 26 可使用 0.3.1。两个版本均提供简体中文和英语界面。</p></details>
       <details><summary>截图会上传到服务器吗？</summary><p>截图、实时观看、文字识别、表格提取和扫码都在本机处理。检查应用更新和下载可选组件时会连接 GitHub。主动打开网址时，地址会交给浏览器。</p></details>
       <details><summary>CropTack 免费吗？</summary><p>免费。你可以直接下载使用，也可以自行编译。源码采用 Apache 2.0 许可证。</p></details>
     </section>

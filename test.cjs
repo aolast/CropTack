@@ -144,6 +144,11 @@ async function check(browser, locale, width) {
   await page.mouse.move(rect.x+30,rect.y+35);
   await page.mouse.down();
   await page.mouse.move(rect.x+42,rect.y+10,{steps:12});
+  assert.ok(await page.locator('#guides').isVisible());
+  assert.ok(await page.locator('#guides canvas').evaluate(canvas=>{
+    const [r,g,b] = canvas.getContext('2d').getImageData(68,25,1,1).data;
+    return b>r+80 && b>g;
+  }), 'Pixel magnifier crosshair');
   await page.mouse.up();
   await checkCapture(page);
   await page.click('#pin');
@@ -156,8 +161,23 @@ async function check(browser, locale, width) {
   await page.mouse.up();
   await page.keyboard.press('Meta+c');
   assert.equal(await page.evaluate(()=>window.copied),'CT-8274-9316');
+  await page.keyboard.press('Meta+Shift+e');
+  assert.equal(await page.inputValue('#draft'),'CT-8274-9316');
+  await page.fill('#draft','discard');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#review',{state:'hidden'});
+  assert.equal(await page.evaluate(()=>window.copied),'CT-8274-9316');
+  await word.click({button:'right'});
+  await page.click('[data-act=review]');
+  await page.fill('#draft','Booking\nCT-8274-9316');
+  await page.click('#joinLines');
+  assert.equal(await page.inputValue('#draft'),'Booking CT-8274-9316');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#review',{state:'hidden'});
+  assert.equal(await page.evaluate(()=>window.copied),'Booking CT-8274-9316');
+  await checkCapture(page);
   await page.click('#insert');
-  assert.equal(await page.inputValue('#note'),'CT-8274-9316');
+  assert.equal(await page.inputValue('#note'),'Booking CT-8274-9316');
   await page.close();
   console.log(locale, width, 'PASS');
 }

@@ -10,7 +10,7 @@
 "headline" = "Pin screenshots.";
 "accent" = "Copy text.";
 "download" = "Download for Mac";
-"requirements" = "Apple Silicon  ·  macOS 15.2 or later";
+"requirements" = "Apple Silicon  ·  macOS 27 or later";
 "copied" = "Image copied";
 "copyError" = "Can’t copy here. Use Save PNG instead.";
 "demos" = "See CropTack in action";
@@ -20,7 +20,7 @@
 "zoom" = "Zoom and adjust opacity";
 "zoomInfo" = "Scroll over a pin to zoom. Hold Control while scrolling to see the window underneath.";
 "table" = "Copy a table";
-"tableInfo" = "Press ⇧⌘C on a pinned table, then paste into a spreadsheet to keep rows and columns separate.";
+"tableInfo" = "Press ⇧⌘C to copy a table into a spreadsheet. To check cells or select a range before copying, press ⇧⌘T.";
 "scan" = "Read QR codes and barcodes";
 "scanInfo" = "Press ⌘B on a selection or a pin to read a code. Check the link before opening it.";
 "scroll" = "Capture a scrolling window";
@@ -35,10 +35,10 @@
 "start" = "How do I get started?";
 "startInfo" = "Click “Download for Mac”, open the DMG, and drag CropTack into Applications. Open it, allow Screen Recording when prompted, then press ⌥A to select an area and Return to pin it.";
 "hardware" = "Will it run on my Mac?";
-"hardwareInfo" = "CropTack runs on Apple Silicon Macs with macOS 15.2 or later. The menu bar app supports English and Simplified Chinese.";
+"hardwareInfo" = "CropTack 0.4.0 requires Apple Silicon and macOS 27 or later. Use 0.3.1 on macOS 15.2 through 26. Both versions support English and Simplified Chinese.";
 "local" = "Do screenshots leave my Mac?";
 "updates" = "How do I update CropTack?";
-"updatesInfo" = "On 0.3.0 or earlier, quit CropTack, download the new version here and replace the copy in Applications. Starting with 0.3.1, choose Check for Updates from the menu bar to find GitHub releases. Automatic checks only notify you. You decide when to install. Turn off automatic checks in Settings → General.";
+"updatesInfo" = "On macOS 27 or later, choose Check for Updates in the CropTack menu. If you use 0.3.0 or earlier, install the new version manually once. On macOS 15.2 through 26, use the 0.3.1 link below the download button. You can turn off automatic checks in Settings → General.";
 "localInfo" = "Capture, live view, text recognition, table extraction and scanning run on your Mac. Checking for updates and downloading optional engines connect to GitHub. Opening a link sends its address to your browser.";
 "free" = "Is CropTack free?";
 "freeInfo" = "Yes. You can download CropTack for free or build it yourself. The source code is available under the Apache 2.0 license.";
@@ -113,9 +113,9 @@
 "pixelHeight" = "Height in pixels";
 "applyDimensions" = "Apply size";
 "readyHint" = "Click the blue pin or press Return. Then select text in the pin.";
-"pinned" = "Drag to select text and press ⌘C. Right-click for more actions.";
+"pinned" = "Select text and press ⇧⌘E to review or ⌘C to copy. Right-click for more actions.";
 "noteHint" = "Pin the booking, then copy its number here.";
-"pinTouch" = "Tap text in the pin to select and copy it.";
+"pinTouch" = "Tap text in the pin to review or copy it.";
 "mobileReady" = "Tap the blue pin, then tap the booking number.";
 "macFile" = "File";
 "macEdit" = "Edit";
@@ -136,7 +136,7 @@
 "ocr" = "How do I add a text recognition engine?";
 "ocrInfo" = "Apple Vision is built in. Choose MLX, CPU or experimental Core ML from the Text Recognition Engine menu and confirm the download. CropTack installs the component from GitHub without restarting.";
 "appearance" = "Can I change the selection color?";
-"appearanceInfo" = "Open Settings and choose Appearance to customize the accent color and the menu bar icon dot. Exported images keep their original colors.";
+"appearanceInfo" = "In Settings → Appearance, change the accent color, menu bar dot, alignment guides and snapping distance. In Capture → Customize Guides, preview the crosshair, rule of thirds and pixel magnifier. Press G during capture to toggle the guides.";
 "shapeTool" = "Shape";
 "squareBrush" = "Square";
 "badgeDisk" = "Filled circle";
@@ -147,3 +147,11 @@
 "badgeDigits" = "Numbers";
 "badgeUppercase" = "Uppercase letters";
 "badgeLowercase" = "Lowercase letters";
+"legacy" = "Download 0.3.1 for macOS 15.2–26";
+"proofFAQ" = "Can I correct recognized text before copying?";
+"proofInfo" = "Yes. Select text in a pin and press ⇧⌘E to edit it. Press Return to copy or Esc to cancel. For a table, press ⇧⌘T to edit cells, adjust rows and columns, or copy a range as TSV, CSV, Markdown, plain text or JSON. The image stays unchanged.";
+"textReview" = "Review Recognized Text";
+"textReviewSelection" = "Review Selected Text";
+"oneLine" = "Single Line";
+"reviewCopy" = "Copy Text";
+"reviewTable" = "Review Table";
