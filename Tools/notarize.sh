@@ -5,14 +5,16 @@ if [[ -z "$profile" && -f .local/notary-profile ]]; then
     profile=$(<.local/notary-profile)
 fi
 profile=${profile:-CropTack-notary}
+auth=(--keychain-profile "$profile")
+if [[ -n ${NOTARY_KEYCHAIN:-} ]]; then auth+=(--keychain "$NOTARY_KEYCHAIN"); fi
 if [[ ${1:-} == --check-profile ]]; then
-    xcrun notarytool history --keychain-profile "$profile" --output-format json >/dev/null
+    xcrun notarytool history "${auth[@]}" --output-format json >/dev/null
     echo "Notary authentication OK"
     exit 0
 fi
 if [[ ${1:-} == --ocr ]]; then
     cd .build/distribution/ocr
-    xcrun notarytool submit workers.zip --keychain-profile "$profile" --wait --output-format json > submission.json
+    xcrun notarytool submit workers.zip "${auth[@]}" --wait --output-format json > submission.json
     cat submission.json
     [[ $(plutil -extract status raw submission.json) == Accepted ]]
     shasum -a 256 CropTack-{MLX,ONNX}.{json,snapocr} > accepted.sha256
@@ -26,12 +28,16 @@ dmg=".build/packages/CropTack-$version-DeveloperID.dmg"
 mkdir -p .build/packages
 zip=".build/packages/CropTack-$version-notary.zip"
 ditto -c -k --keepParent "$app" "$zip"
-xcrun notarytool submit "$zip" --keychain-profile "$profile" --wait
+xcrun notarytool submit "$zip" "${auth[@]}" --wait --output-format json > .build/packages/app-submission.json
+cat .build/packages/app-submission.json
+[[ $(plutil -extract status raw .build/packages/app-submission.json) == Accepted ]]
 xcrun stapler staple "$app"
 xcrun stapler validate "$app"
 spctl --assess --type execute --verbose "$app"
 bash Tools/package.sh "$app" DeveloperID
-xcrun notarytool submit "$dmg" --keychain-profile "$profile" --wait
+xcrun notarytool submit "$dmg" "${auth[@]}" --wait --output-format json > .build/packages/dmg-submission.json
+cat .build/packages/dmg-submission.json
+[[ $(plutil -extract status raw .build/packages/dmg-submission.json) == Accepted ]]
 xcrun stapler staple "$dmg"
 xcrun stapler validate "$dmg"
 hdiutil verify -quiet "$dmg"

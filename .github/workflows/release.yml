@@ -1,26 +1,191 @@
-name: Publish notarized app and OCR components
+name: Release CropTack
 
 on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: 'Sign and notarize a new candidate without publishing'
+        type: boolean
+        default: false
 
 permissions: {}
+concurrency:
+  group: croptack-${{ github.event_name }}
+  cancel-in-progress: false
 
 jobs:
+  prepare:
+    if: >-
+      github.repository_id == '1495987929' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.ref_type == 'tag' && github.event.created && !github.event.deleted))
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    outputs:
+      draft: ${{ steps.check.outputs.draft }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make check-source
+      - name: Check release commit, version and any existing local draft
+        id: check
+        if: github.ref_type == 'tag' || inputs.sign
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 Tools/ci-release.py preflight
+      - name: Render bilingual download pages
+        run: bash Tools/ci-pages.sh
+      - name: Test desktop and narrow layouts with simulated downloads
+        run: |
+          npm install --prefix "$RUNNER_TEMP/web" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          export NODE_PATH="$RUNNER_TEMP/web/node_modules"
+          cd .build/site
+          python3 -m http.server 8613 --bind 127.0.0.1 --directory docs &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8613/ -o /dev/null
+          node test.cjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag'
+        with:
+          name: pages
+          path: .build/pages/
+          if-no-files-found: error
+          retention-days: 7
+
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.draft != 'true'
+    runs-on: xcode-27
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    environment: release
+    env:
+      NOTARY_PROFILE: CropTack-CI
+      SIGN_RELEASE: ${{ github.ref_type == 'tag' || inputs.sign }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check required environment secrets before compiling
+        if: env.SIGN_RELEASE == 'true'
+        env:
+          READY: >-
+            ${{ secrets.APPLE_CERTIFICATE_BASE64 != '' && secrets.APPLE_CERTIFICATE_PASSWORD != '' &&
+                secrets.APPLE_TEAM_ID != '' && secrets.APPLE_ID != '' &&
+                secrets.APPLE_APP_SPECIFIC_PASSWORD != '' && secrets.SPARKLE_PRIVATE_KEY != '' }}
+        run: |
+          test "$READY" = true || { echo "::error::Missing release environment secrets. See RELEASE.md."; exit 1; }
+      - name: Check Apple Silicon toolchain
+        run: |
+          test "$(uname -m)" = arm64
+          xcrun swift --version
+          xcrun --show-sdk-version
+          command -v uv || brew install uv
+      - name: Test before loading signing credentials
+        run: |
+          make test
+          make https-preview FEED_URL=https://github.com/aolast/CropTack/releases/latest/download/appcast.xml ED_PUBLIC_KEY="$(python3 Tools/appcast.py public-key)"
+      - name: Import Developer ID and validate Apple credentials
+        if: env.SIGN_RELEASE == 'true'
+        env:
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: bash Tools/ci-sign.sh
+      - name: Sign and notarize both OCR workers, application and disk image
+        if: env.SIGN_RELEASE == 'true'
+        run: |
+          bash Tools/notarize.sh --check-profile
+          make distribution
+          make release-ocr DISTRIBUTION=1
+          bash Tools/notarize.sh --ocr
+          bash Tools/notarize.sh .build/distribution/CropTack.app
+      - name: Delete temporary keychain
+        if: always() && env.SIGN_RELEASE == 'true'
+        run: bash Tools/ci-sign.sh cleanup
+      - name: Sign update and feed with the existing Sparkle key
+        if: env.SIGN_RELEASE == 'true'
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: python3 Tools/appcast.py sign .build/sparkle-2.11.0/bin
+      - name: Check tickets, signatures, release notes and seven files
+        if: env.SIGN_RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash Tools/stage-release.sh --prepare
+          python3 Tools/ci-release.py verify
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag'
+        with:
+          name: signed-assets
+          path: .build/release/
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
-    if: github.repository_id == '1495987929' && github.event.created && !github.event.deleted
+    needs: [prepare, build]
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref_type == 'tag' &&
+      needs.prepare.result == 'success' &&
+      (needs.build.result == 'success' || needs.prepare.outputs.draft == 'true')
     permissions:
       contents: write
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check tag, changelog and source tree
-        run: python3 Tools/source.py --check
-      - name: Verify staged assets and publish
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.prepare.outputs.draft != 'true'
+        with:
+          name: signed-assets
+          path: .build/release
+      - name: Verify tag and stage the draft
+        if: needs.prepare.outputs.draft != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 Tools/publish.py
+        run: python3 Tools/ci-release.py stage
+      - name: Re-download and verify before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 Tools/source.py --check
+          python3 Tools/ci-release.py check-commit
+          python3 Tools/publish.py
+
+  pages:
+    needs: publish
+    permissions:
+      contents: write
+      pages: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pages
+          path: .build/pages
+      - name: Update codex/pages and request a Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash Tools/deploy-pages.sh
+      - name: Verify latest Sparkle feed and both live downloads in Chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP/web" --ignore-scripts --no-fund --no-audit playwright@1.62.1
+          export NODE_PATH="$RUNNER_TEMP/web/node_modules"
+          bash Tools/verify-live.sh
