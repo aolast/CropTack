@@ -41,11 +41,15 @@ Keep the capture or pinned image in view. People should be able to see the selec
 
 ### Capture guides
 
-When drawing or resizing a selection, use 1.5 pt dashed crosshairs and thirds in the accent color at 90% opacity. Black or white strokes in the gaps keep the guides visible against similar colors. In the 17 × 17 pixel magnifier, solid lines of the same color meet the target box on all four sides. Leave the pixel inside clear. Near screen edges, move the crosshairs with the sampled pixel. G toggles both aids for this capture without changing the selection, exported image or undo history.
+When drawing or resizing a selection, use 1.5 pt dashed crosshairs by default and thirds in the accent color at 90% opacity. Black or white strokes in the gaps keep the guides visible against similar colors. In the 17 × 17 pixel magnifier, solid lines of the same color meet the target box on all four sides. Leave the pixel inside clear. Near screen edges, move the crosshairs with the sampled pixel. G toggles the chosen aids for this capture without changing the selection, exported image or undo history.
+
+Capture → Customize Guides previews changes on a light and dark sample. Select at least one of crosshair, thirds and magnifier. The main switch controls only these three aids. Choose 1, 1.5, 2 or 2.5 pt at 50%, 70%, 90% or 100% opacity. The outside mask offers 20%, 34% (default), 50% or 65%. The border offers 1, 2 (default) or 3 pt. Magnifier cells measure 6, 8 (default) or 10 pt with a fixed 1.5 pt reticle. Handles and hit areas stay unchanged. Tab moves focus, Space toggles a checkbox or opens a menu, and arrows select a value. Restore Guide Defaults changes the draft. Return saves for future captures and Esc discards changes. Size editors remember the last successfully applied unit.
+
+Fewer hints keeps essential steps and errors visible. Manual scanning with ⌘B remains available when automatic suggestions are off. Pin shadows offer Off, Light and Standard. Light halves the shadow layer opacity.
 
 ### Canvas guides
 
-Use thin accent outlines for selected marks, a dashed marquee with a light fill for selection and thin alignment guides while moving. Short end ticks show equal spacing. Use 1 pt lines and a 3 pt snapping distance, converting through pin zoom into image coordinates. Hold Control to hide guides and suspend snapping. Keep guides out of exports and undo history.
+Use thin accent outlines for selected marks, a dashed marquee with a light fill for selection and thin alignment guides while moving. Short end ticks show equal spacing. Appearance offers 1 (default) or 1.5 pt guides. Disable snapping or choose 2, 3 (default) or 5 pt. Convert through pin zoom into image coordinates. Hold Control to hide guides and suspend snapping. Keep guides out of exports and undo history.
 
 ### Toolbar geometry
 
@@ -169,7 +173,7 @@ Links, text and tables share [InlinePanel](Sources/InlinePanel.swift) for anchor
 
 Use window animation `.none` for capture, pins, scans and notices. Retain native control transitions. Avoid bounce, delays and loops. Honor Reduce Motion for optional animation. Check readability with Reduce Transparency and Increase Contrast.
 
-HUDs stay visible for 0.8 s. Repeated changes extend the same timer. Success lasts 1.5 s, information 2.5 s, warnings and errors 4 s, and recovery notices 6 s. Pause a recovery timer on hover or keyboard focus, then resume the remaining time. Keep editor focus intact.
+HUDs stay visible for 0.8 s by default. Users can extend this to 2 s or turn them off. Repeated changes extend the same timer. Success lasts 1.5 s, information 2.5 s, warnings and errors 4 s, and recovery notices 6 s. Pause a recovery timer on hover or keyboard focus, then resume the remaining time. Keep editor focus intact.
 
 ## Maintenance and review
 

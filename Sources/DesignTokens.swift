@@ -5,6 +5,9 @@ enum DesignTokens {
     enum CaptureGuide {
         static let width: CGFloat = 1.5
         static let opacity: CGFloat = 0.9
+        static let border: CGFloat = 2
+        static let shade: CGFloat = 0.34
+        static let cell: CGFloat = 8
     }
 
     enum Toolbar {
@@ -64,6 +67,7 @@ enum DesignTokens {
         static let recoveryHeight: CGFloat = 36
         static let recoveryButton: CGFloat = 26
         static let hudSeconds = 0.8
+        static let longHUDSeconds = 2.0
         static let successSeconds = 1.5
         static let infoSeconds = 2.5
         static let warningSeconds = 4.0

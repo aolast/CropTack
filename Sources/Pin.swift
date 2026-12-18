@@ -147,6 +147,7 @@ class Pin: KeyPanel {
 
     @objc private func refreshAccent() { lift?.update(self) }
 
+    func refreshShadowStrength() { lift?.refreshStrength() }
     func refreshAppearance() {
         glow = !UserDefaults.standard.bool(forKey: "disableGlow")
         syncShadow()
@@ -349,13 +350,15 @@ class Pin: KeyPanel {
         guard !UserDefaults.standard.bool(forKey: "disableHUD") else { return }
         let percent = Double(value).formatted(.percent.precision(.fractionLength(0)))
         showHUD(opacity ? L10n.alphaHUD(percent) : L10n.zoomHUD(percent),
-                symbol: opacity ? "circle.lefthalf.filled" : "plus.magnifyingglass")
+                symbol: opacity ? "circle.lefthalf.filled" : "plus.magnifyingglass",
+                duration: UserDefaults.standard.bool(forKey: "longHUD")
+                    ? DesignTokens.Feedback.longHUDSeconds : DesignTokens.Feedback.hudSeconds)
     }
 
-    func showHUD(_ text: String, symbol: String) {
+    func showHUD(_ text: String, symbol: String, duration: TimeInterval = DesignTokens.Feedback.hudSeconds) {
         guard isVisible else { return }
         if feedback == nil { feedback = PinFeedback() }
-        feedback?.show(text, on: self, symbol: symbol)
+        feedback?.show(text, on: self, symbol: symbol, duration: duration)
     }
 
     override func close() {
@@ -644,6 +647,13 @@ class Pin: KeyPanel {
         if watching { toggleLive() }
         if lens?.activateResults() == true { return }
         showCodes(automatic:false)
+    }
+    func refreshScanPreference() {
+        if UserDefaults.standard.bool(forKey: "disableAutoScan") {
+            if lens?.active == false { lens?.dismiss() }
+        } else if isVisible && !watching && editing == nil && picture.selectedText.isEmpty {
+            suggestCodes()
+        }
     }
     private func suggestCodes() {
         guard !reviewing, lens == nil, !ignoresMouseEvents, !requiresManualReading,

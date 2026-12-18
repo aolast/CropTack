@@ -71,6 +71,7 @@ final class Canvas: NSView {
     private var marquee: (origin: CGPoint, box: CGRect, previous: IndexSet)?
     private var toggleOnClick: IndexSet?
     private var alignment: MarkAlignment?
+    private var alignmentStyle = AlignmentPreferences()
     private var guides = [MarkAlignment.Guide]()
     private var duplicateOrigin: CGPoint?
     private var temporaryTool: Tool?
@@ -84,7 +85,9 @@ final class Canvas: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
     private var start: CGPoint?
-    private var drag: MarkDrag?
+    private var drag: MarkDrag? {
+        didSet { if drag?.grip == .move { alignmentStyle = AlignmentPreferences() } }
+    }
     private var drawingBox = false
     private var pointer: CGPoint?
     private var copying = false
@@ -334,9 +337,10 @@ final class Canvas: NSView {
             g.saveGState()
             g.clip(to: model.state.crop)
             let unit = pointSize
-            g.setLineWidth(unit)
+            g.setLineWidth(unit * alignmentStyle.width)
             g.setStrokeColor(AppColor.accent.color.cgColor)
             for guide in guides { guide.draw(in: g, unit: unit) }
+            g.setLineWidth(unit)
             for i in group {
                 let box = model.state.marks[i].rect.offsetBy(dx: groupOffset.x, dy: groupOffset.y)
                 g.stroke(box.insetBy(dx: -4*unit, dy: -4*unit))
@@ -715,7 +719,7 @@ final class Canvas: NSView {
                 var offset = drag.offset(to: p, snap: snap)
                 let oldGuides = guides
                 guides = []
-                if tool == .select, input == nil, !flags.contains(.control),
+                if tool == .select, input == nil, alignmentStyle.distance > 0, !flags.contains(.control),
                    model.state.marks.count > selection.count, hypot(offset.x, offset.y) > 3*unit {
                     if alignment == nil {
                         let moving = selection
@@ -723,7 +727,7 @@ final class Canvas: NSView {
                             moving.contains(i) || !mark.rect.intersects(crop) ? nil : mark.rect
                         })
                     }
-                    (offset, guides) = alignment!.align(drag.box, by: offset, locked: snap, tolerance: 3*unit)
+                    (offset, guides) = alignment!.align(drag.box, by: offset, locked: snap, tolerance: alignmentStyle.distance*unit)
                     p = CGPoint(x: drag.start.x+offset.x, y: drag.start.y+offset.y)
                 }
                 for guide in oldGuides + guides {

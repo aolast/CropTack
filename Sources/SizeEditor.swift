@@ -42,6 +42,10 @@ final class SizeEditor: FloatingSurface, NSTextFieldDelegate {
             field.nextKeyView = i == 0 ? heightField : widthField
             addSubview(field)
         }
+        if UserDefaults.standard.bool(forKey: "sizeInPoints") {
+            units.selectedSegment = 1
+            changeUnits()
+        }
         let times = NSTextField(labelWithString: L10n.sizeSeparator)
         times.alignment = .center
         addSubview(times)
@@ -170,6 +174,7 @@ final class SizeEditor: FloatingSurface, NSTextFieldDelegate {
             }
             return
         }
+        UserDefaults.standard.set(units.selectedSegment == 1, forKey: "sizeInPoints")
         submit?(CGSize(width: w, height: h))
     }
 

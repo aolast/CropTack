@@ -91,8 +91,16 @@ final class PinShadow: NSPanel {
         contentView = host
         alphaValue = owner.alphaValue
         level = owner.level
+        refreshStrength()
         update(owner)
         owner.addChildWindow(self,ordered:.below)
+    }
+
+    func refreshStrength() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        surface.opacity = UserDefaults.standard.bool(forKey: "lightShadow") ? 0.5 : 1
+        CATransaction.commit()
     }
 
     func update(_ owner: Pin) {

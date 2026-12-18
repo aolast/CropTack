@@ -395,8 +395,15 @@ header .wrap{gap:clamp(18px,3vw,46px)}
     "标注时追加 {0} pt。色板和图标一起等比适配窄屏，圆形保持正圆。": "Add {0} pt for annotation controls. Scale swatches and symbols together on narrow screens to keep circles round.",
     "选区提示": "Selection hints",
     "像素放大镜": "Pixel magnifier",
+    "辅助线粗细": "Guide width",
+    "辅助线不透明度": "Guide opacity",
+    "辅助设置": "Customize Guides",
+    "在截图设置里预览线宽、遮罩、选框和放大镜大小。至少保留一项，用总开关整组隐藏。恢复默认值只改草稿，回车保存，Esc 取消。": "Preview guide width, mask, border and magnifier size in Capture settings. Keep one aid selected and use the main switch to hide all. Reset changes the draft. Return saves, Esc cancels.",
+    "界面偏好": "Interface preferences",
+    "尺寸只记忆已应用的单位。外观设置可改标注对齐线宽和吸附距离。精简提示保留错误，关闭自动扫码后仍可按 ⌘B。贴图可选轻淡阴影，缩放与透明度提示可关闭或显示 0.8 秒、2 秒。": "Size remembers the last applied unit. Set alignment width and snapping distance in Appearance. Fewer hints keeps errors visible. ⌘B works with automatic scans off. Pins offer light shadows and zoom or opacity feedback for 0.8 s, 2 s or never.",
+    "只留放大镜，试用三档大小。取消重置后检查原设置。验证吸附关闭与 5 pt、精简提示、手动扫码和贴图提示时长。": "Keep only the magnifier and test all three sizes. Cancel a reset and verify the original settings. Test snapping off and at 5 pt, fewer hints, manual scanning and pin feedback duration.",
     "截图辅助线": "Capture guides",
-    "拖动选区时，{0} pt 虚线跟随指针。镜内同色实线指向当前像素，框内留空。按 G 临时切换两者。": "While dragging, {0} pt dashed lines follow the pointer. Matching solid lines in the magnifier point to the current pixel without covering it. Press G to toggle both aids for this capture.",
+    "十字线、三分线和放大镜可分别选择。虚线默认 {0} pt，调整粗细时准星保持不变。G 临时切换所选组合。": "Choose crosshairs, thirds and magnifier separately. Dashes default to {0} pt. The reticle stays fixed as width changes. G toggles your chosen aids temporarily.",
     "在明暗背景上拖到屏幕四角，检查十字线是否对准坐标对应的像素。切换主题色，再按 G 隐藏和恢复辅助线与放大镜。": "Drag to each screen corner on light and dark backgrounds. Check that the crosshairs point to the pixel at the displayed coordinates. Change the accent, then press G to hide and restore the guides and magnifier.",
     "尺寸跟随选区，操作说明避开工具和已选内容。": "Dimensions follow the selection. Keep instructions clear of tools and selected content.",
     "尺寸": "Dimensions",
@@ -1124,13 +1131,18 @@ function toolbar(){
  ${['undo','redo','close','save','copy','pin'].map((key,i)=>cell(key,[tr('撤销'),tr('重做'),tr('取消'),tr('保存'),tr('复制'),tr('贴图')][i],{static:true,sep:i===0||i===2,off:i<2})).join('')}</div>
  ${variant===1||chosen==='pen'?`<div class="palette">${swatches.map((c,i)=>`<button class="dot ${c===accent?'on':''}" style="background:${c}" data-swatch="${c}" aria-label="${[tr('红色'),tr('橙色'),tr('黄色'),tr('绿色'),tr('蓝色'),tr('紫色'),tr('白色'),tr('黑色')][i]}" aria-pressed="${c===accent}"></button>`).join('')}<span class="lineSample">${icon('picker')} ${sample}</span></div>`:''}</div>`;
 }
+const guideDemo={width:t.guideWidth,opacity:t.guideOpacity};
+function guideFields(){
+ const field=(name,title,values)=>`<label>${title} <select data-guide="${name}">${values.map(v=>`<option value="${v}" ${v===guideDemo[name]?'selected':''}>${name==='width'?v+' pt':Math.round(v*100)+'%'}</option>`).join('')}</select></label>`;
+ return `<div id="guideFields" class="line" style="flex-wrap:wrap;justify-content:center;margin:12px 0">${field('width',tr('辅助线粗细'),[1,1.5,2,2.5])}${field('opacity',tr('辅助线不透明度'),[.5,.7,.9,1])}</div>`;
+}
 function magnifier(){
  const arms='M0 68H64M72 68H136M68 0V64M68 72V136M64 64h8v8h-8Z';
  return `<svg role="img" aria-label="${tr('像素放大镜')}" width="296" height="168" viewBox="0 0 296 168">
   <defs><pattern id="pixels" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 8V0H8" fill="none" stroke="#808080" opacity=".45"/></pattern></defs>
-  <g fill="none" stroke-width="${t.guideWidth}">
-   <path d="M0 72H296M76 0V168" stroke="black" opacity=".6"/>
-   <path d="M0 72H296M76 0V168" stroke="var(--accent)" opacity="${t.guideOpacity}" stroke-dasharray="5 3"/>
+  <g fill="none" stroke-width="${guideDemo.width}">
+   <path d="M0 72H296M76 0V168" stroke="black" opacity="${.6*guideDemo.opacity/t.guideOpacity}"/>
+   <path d="M0 72H296M76 0V168" stroke="var(--accent)" opacity="${guideDemo.opacity}" stroke-dasharray="5 3"/>
   </g>
   <g transform="translate(152 0)">
    <rect width="144" height="168" rx="14" fill="#191919" stroke="#ffffff80"/>
@@ -1180,6 +1192,7 @@ function catalog(){
    <div class="sidefoot"><a href="../Sources/DesignTokens.swift">${icon('code')}${tr('设计参数 ↗')}</a><p>macOS · AppKit</p></div></aside>
    <section style="min-width:0"><div class="head"><div><h1>${title}</h1><p>${intro}</p></div>${seg(states,variant)}</div>
    <div class="stage">${scene}<span class="badge">${tr('组件预览')}</span><div class="stagecontrols"><button id="measure" aria-pressed="false">${icon('ruler')}${tr('辅助线')}</button><button class="zoom" id="zoom" title="${tr('切换缩放')}"></button></div><div id="fixture"></div></div>
+   ${page==='hint'?guideFields():''}
    <div class="info">${icon('info')}<span>${instruction()}${page==='toolbar'?`　<a href="#palette">${tr('试用图形参数栏 →')}</a>`:''}</span></div><div id="numbers"></div>
    ${page==='toolbar'?`<div class="section"><h2>${tr('按钮状态')}</h2><a class="subtle" href="#alignment">${tr('检查对齐 ↗')}</a></div><div class="states">${[tr('默认'),tr('悬停'),tr('按下'),tr('选中'),tr('主操作'),tr('禁用')].map((s,i)=>`<div class="state"><span style="opacity:${i===5 ? .35 : 1}">${glyph(i===4?'pin':'shape',['','demoHover','demoPress','chosen','',''][i])}</span>${s}</div>`).join('')}</div>`:''}
    <div class="section"><h2>${tr('使用规范')}</h2><a class="subtle" href="../Sources/${source}.swift">${icon('code')}${source}.swift ↗</a></div>
@@ -1200,6 +1213,7 @@ function fit(){
 }
 function update(){
  $('#fixture').innerHTML=preview();
+ if(page==='hint')$('#guideFields').style.display=variant===2?'flex':'none';
  $('.stage').classList.toggle('ruler',ruler);
  $('#measure').setAttribute('aria-pressed',String(ruler));
  document.querySelectorAll('[data-variant]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.variant===variant)));
@@ -1600,7 +1614,9 @@ function interaction(){
    <h3>${tr('写出操作结果')}</h3><p>${tr('涉及损失、范围或相似动作时，写清动词与对象。「丢弃更改」比「确定」更容易预判结果。')}</p></article>
  </div>
  ${rows([[tr('同一符号，不同场景'),tr('链条放在宽高之间表示约束两者。移到设置面板，写「锁定比例」。↗ 离开地址后，配上「打开链接」。')],
- [tr('截图辅助线'),tr('拖动选区时，{0} pt 虚线跟随指针。镜内同色实线指向当前像素，框内留空。按 G 临时切换两者。',t.guideWidth)],
+ [tr('辅助设置'),tr('在截图设置里预览线宽、遮罩、选框和放大镜大小。至少保留一项，用总开关整组隐藏。恢复默认值只改草稿，回车保存，Esc 取消。')],
+ [tr('界面偏好'),tr('尺寸只记忆已应用的单位。外观设置可改标注对齐线宽和吸附距离。精简提示保留错误，关闭自动扫码后仍可按 ⌘B。贴图可选轻淡阴影，缩放与透明度提示可关闭或显示 0.8 秒、2 秒。')],
+ [tr('截图辅助线'),tr('十字线、三分线和放大镜可分别选择。虚线默认 {0} pt，调整粗细时准星保持不变。G 临时切换所选组合。',t.guideWidth)],
  [tr('校对文字与表格'),tr('悬停看行列数，⇧⌘T 打开网格。拖选后复制，单击校对一格，Tab 前进，Esc 取消输入。⇧⌘E 校对所选文字。')],
  [tr('AI 校对'),tr('文字浮条或表格操作中按 ⌘回车预览草稿或选区。附图默认关闭。发送后逐项核对，应用后再复制。')],
  [tr('窄屏与辅助功能'),tr('先去掉重复装饰，保留单位、风险和恢复动作。图文按钮只有一个焦点，纯图标提供可访问名称和提示，切换项还要读出状态。')]])}
@@ -1756,6 +1772,7 @@ function checksForLanguage(){return [
  [tr('图标与文字'),tr('遮住提示，能否说出每个动作的对象和后果？检查纯图标的名称、切换状态、图文按钮的单一焦点和窄屏下的动作文字。')],
  [tr('图形参数栏'),tr('数字和单位整体居中。移入数值框时箭头替换单位，移出后恢复单位，数字保持原位。点编号色块可展开色板。分别调节笔刷和效果。用白色标记、四位数和 AA 检查对比度与留白。切换填充再恢复边框，确认线宽未变。')],
  [tr('手势与边界'),tr('用鼠标和触控板检查常规、⇧、横滑、移出、反向及惯性。到达边界或编辑数字时，确认贴图和邻项不变。')],
+ [tr('界面偏好'),tr('只留放大镜，试用三档大小。取消重置后检查原设置。验证吸附关闭与 5 pt、精简提示、手动扫码和贴图提示时长。')],
  [tr('截图辅助线'),tr('在明暗背景上拖到屏幕四角，检查十字线是否对准坐标对应的像素。切换主题色，再按 G 隐藏和恢复辅助线与放大镜。')],
  [tr('画布与选中项'),tr('在截图和贴图中切换 ⇧、⌥，核对静止指针下的预览。检查多选移动、取消、撤销以及导出图片中没有辅助线。')],
  [tr('单位与撤销'),tr('核对原图 px、逻辑 pt 和百分点。用 2× 下的 243 px 验证单位往返。连续滚动后一次撤销，切换目标分开撤销。')],
@@ -1818,6 +1835,7 @@ $('#content').addEventListener('wheel',e=>{
 },{passive:false});
 $('#content').addEventListener('input',e=>{if(e.target.matches('.valueBox input'))fitDigits(e.target)});
 $('#content').addEventListener('change',e=>{
+ if(e.target.matches('[data-guide]')){guideDemo[e.target.dataset.guide]=+e.target.value;update();return}
  if(e.target.matches('[data-param]'))adjustPen(e.target,0);
  if(e.target.matches('[data-item]')){
    const i=+e.target.dataset.item;

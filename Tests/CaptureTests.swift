@@ -282,7 +282,7 @@ private func testSelectionGuides(_ image: CGImage) {
     for scale in [1, 2] {
         let bounds = CGRect(x: 0, y: 0, width: image.width / scale, height: image.height / scale)
         let host = CALayer()
-        let aids = SelectionAids(image: image, bounds: bounds, host: host)
+        let aids = SelectionAids(image: image, bounds: bounds, host: host, style: CapturePreferences())
         aids.enabled = true
         let guide = host.sublayers!.compactMap { $0 as? CAShapeLayer }.first { $0.lineDashPattern != nil }!
         let glass = host.sublayers!.last!
@@ -302,6 +302,23 @@ private func testSelectionGuides(_ image: CGImage) {
         check(!stroke.contains(.zero) && stroke.contains(CGPoint(x: 4, y: 2)) &&
               [-120.0, 120.0].allSatisfy { stroke.contains(CGPoint(x: $0, y: 0)) && stroke.contains(CGPoint(x: 0, y: $0)) },
               "loupe arms reach all sides and leave the target pixel clear")
+        for cell in CapturePreferences.cells {
+            let container = CALayer()
+            let style = CapturePreferences(crosshair: false, width: 2.5, opacity: 0.5, cell: cell)
+            let custom = SelectionAids(image: image, bounds: bounds, host: container, style: style)
+            custom.enabled = true
+            let grid = container.sublayers![1] as! CAShapeLayer
+            let loupe = container.sublayers!.last!
+            let sample = loupe.sublayers!.first!
+            let reticle = sample.sublayers!.last as! CAShapeLayer
+            custom.update(.zero, selection: .zero, adjusting: true, showHandles: false)
+            check(grid.path == nil && !loupe.isHidden && bounds.contains(loupe.frame), "magnifier without crosshair")
+            check(reticle.position == CGPoint(x: cell/2, y: cell/2) && sample.bounds.width == 17*cell,
+                  "corner pixel and constant sample count")
+            custom.update(.zero, selection: bounds, adjusting: true, showHandles: false)
+            check(grid.path != nil && grid.lineWidth == 2.5 && reticle.lineWidth == 1.5 &&
+                  grid.strokeColor == AppColor.accent.color.withAlphaComponent(0.5).cgColor, "independent thirds and reticle")
+        }
         aids.enabled = false
         aids.update(.zero, selection: .zero, adjusting: true, showHandles: false)
         check(glass.isHidden && guide.path == nil, "disabling guides hides the loupe too")
@@ -310,6 +327,9 @@ private func testSelectionGuides(_ image: CGImage) {
 
 @MainActor
 func testCaptureUX() async {
+    let previousUnit = UserDefaults.standard.object(forKey: "sizeInPoints")
+    defer { UserDefaults.standard.set(previousUnit, forKey: "sizeInPoints") }
+    UserDefaults.standard.removeObject(forKey: "sizeInPoints")
     let bounds = CGRect(x:0,y:0,width:640,height:400)
     let g = rgbaContext(1280,800)!
     g.scaleBy(x:2,y:2)
@@ -464,6 +484,7 @@ func testCaptureUX() async {
     view.mouseUp(with:mouse(.leftMouseUp,changed.maxX+0.5,changed.midY))
     check(view.selection.width == 173.5, "resize after numeric edit")
     let lock = editSize()
+    check(inputs(lock)[0].doubleValue == 173.5, "reopen with last applied unit")
     button(lock,L10n.lockDimensions).performClick(nil)
     button(lock,L10n.applyDimensions).performClick(nil)
     let locked = view.selection

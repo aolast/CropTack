@@ -104,7 +104,7 @@ final class Settings: NSWindow {
     }
     @discardableResult
     private func row(_ icon: String, _ text: String, _ detail: String, _ control: NSControl,
-                     tint: AppColor = .accent) -> NSTextField? {
+                     tint: AppColor = .accent, accessory: NSButton? = nil) -> NSTextField? {
         let height: CGFloat = detail.isEmpty ? 50 : 76
         y -= height
         let card = NSBox(frame: CGRect(x: 0, y: y, width: body.bounds.width, height: height))
@@ -129,7 +129,13 @@ final class Settings: NSWindow {
         group.addSubview(control)
         let title = NSTextField(labelWithString: text)
         title.font = DesignTokens.Font.setting
-        let available = control.frame.minX - 60
+        if let accessory {
+            accessory.sizeToFit()
+            accessory.setFrameOrigin(CGPoint(x: control.frame.minX - accessory.frame.width - 14,
+                                             y: (height - accessory.frame.height)/2))
+            group.addSubview(accessory)
+        }
+        let available = (accessory ?? control).frame.minX - 60
         title.frame = CGRect(x:48, y: detail.isEmpty ? 15 : 45, width:available, height:19)
         group.addSubview(title)
         y -= 8
@@ -144,7 +150,7 @@ final class Settings: NSWindow {
         }
         return nil
     }
-    private func check(_ icon: String, _ text: String, _ key: String, _ detail: String = "", on: Bool? = nil, enabled: Bool = true) {
+    private func check(_ icon: String, _ text: String, _ key: String, _ detail: String = "", on: Bool? = nil, enabled: Bool = true, accessory: NSButton? = nil) {
         let button = NSSwitch()
         button.isEnabled = enabled
         button.identifier = NSUserInterfaceItemIdentifier(key)
@@ -152,7 +158,7 @@ final class Settings: NSWindow {
         button.action = #selector(toggle(_:))
         let stored = prefs.bool(forKey:key)
         button.state = (on ?? (inverted(key) ? !stored : stored)) ? .on : .off
-        row(icon, text, detail, button)
+        row(icon, text, detail, button, accessory: accessory)
     }
     private func inverted(_ key: String) -> Bool { key.hasPrefix("disable") || key == "includeIcons" }
 
@@ -173,14 +179,50 @@ final class Settings: NSWindow {
         body.addSubview(info)
         y -= height
     }
+    private func menu(_ titles: [String], index: Int, action: Selector) -> NSPopUpButton {
+        let menu = NSPopUpButton()
+        menu.addItems(withTitles: titles)
+        menu.selectItem(at: index)
+        menu.target = self
+        menu.action = action
+        return menu
+    }
+
+    @objc func showGuideSettings() {
+        body.subviews.forEach { $0.removeFromSuperview() }
+        let editor = CapturePreferencesEditor(frame: body.bounds)
+        editor.close = { [weak self] in self?.reload() }
+        body.addSubview(editor)
+    }
+
+    private func captureOptions() {
+        let group = NSStackView()
+        group.distribution = .equalSpacing
+        group.frame = CGRect(x: 10, y: y-29, width: body.bounds.width-20, height: 28)
+        for (title, key, hint) in [(L10n.conciseHints, "conciseHints", L10n.conciseDetail),
+                                   (L10n.scanAutomatically, "disableAutoScan", L10n.autoScanDetail)] {
+            let button = NSButton(checkboxWithTitle: title, target: self, action: #selector(toggle(_:)))
+            button.identifier = NSUserInterfaceItemIdentifier(key)
+            button.toolTip = hint
+            button.setAccessibilityHelp(hint)
+            button.state = prefs.bool(forKey: key) != inverted(key) ? .on : .off
+            group.addArrangedSubview(button)
+        }
+        body.addSubview(group)
+        y -= 34
+    }
+
     @objc func reload() {
         body.subviews.forEach { $0.removeFromSuperview() }
         y = body.bounds.height
         switch Page(rawValue: pages.selectedSegment) ?? .capture {
         case .capture:
             check("pencil.tip.crop.circle", L10n.alwaysTools, "disableCaptureTools", L10n.toolsDetail)
-            check("scope", L10n.guides, "disableGuides", L10n.guideHint)
+            let details = NSButton(title: L10n.guideDetails, target: self, action: #selector(showGuideSettings))
+            details.toolTip = L10n.guideHint
+            check("scope", L10n.guides, "disableGuides", accessory: details)
             check("rectangle.on.rectangle.slash", L10n.excludePins, "excludePins")
+            captureOptions()
             hint(shortcutConflict != nil ? L10n.shortcutConflict : accessConfirmed ? L10n.accessOK : shortcutLabel())
             buttons([(L10n.shortcutSettings,#selector(keys)), (L10n.checkAccess,#selector(permission))])
         case .selection:
@@ -192,8 +234,13 @@ final class Settings: NSWindow {
                 buttons([(L10n.openAccess, #selector(openAccess))])
             }
         case .pins:
-            check("square.on.square", L10n.pinGlow, "disableGlow", L10n.pinGlowHint)
-            check("plus.magnifyingglass", L10n.hud, "disableHUD", L10n.wheelHint)
+            let shadow = prefs.bool(forKey: "disableGlow") ? 0 : prefs.bool(forKey: "lightShadow") ? 1 : 2
+            row("square.on.square", L10n.pinGlow, L10n.pinGlowHint,
+                menu([L10n.choiceOff, L10n.shadowLight, L10n.shadowStandard], index: shadow, action: #selector(changeShadow)))
+            let hud = prefs.bool(forKey: "disableHUD") ? 0 : prefs.bool(forKey: "longHUD") ? 2 : 1
+            let times = [DesignTokens.Feedback.hudSeconds, DesignTokens.Feedback.longHUDSeconds]
+            row("plus.magnifyingglass", L10n.hud, L10n.wheelHint,
+                menu([L10n.choiceOff] + times.map { L10n.hudDuration($0.formatted()) }, index: hud, action: #selector(changeHUD)))
             check("play.rectangle", L10n.liveHUD, "disableLiveHUD")
             check("clock.arrow.circlepath", L10n.remember, "remember")
             hint(L10n.moveHint, height: 22)
@@ -226,6 +273,14 @@ final class Settings: NSWindow {
         case .appearance:
             row("paintpalette", L10n.themeColor, L10n.themeColorHint, AppearancePicker(.accent, label: L10n.themeColor))
             row("circle.fill", L10n.iconDotColor, L10n.iconDotHint, AppearancePicker(.dot, label: L10n.iconDotColor), tint: .dot)
+            let style = AlignmentPreferences(prefs)
+            let widths = AlignmentPreferences.widths, distances = AlignmentPreferences.distances
+            row("align.horizontal.center", L10n.alignWidth, "",
+                menu(widths.map { L10n.guidePoints(Double($0).formatted()) }, index: widths.firstIndex(of: style.width)!,
+                     action: #selector(changeAlignmentWidth)))
+            row("move.3d", L10n.snapDistance, L10n.snapDetail,
+                menu(distances.map { $0 == 0 ? L10n.choiceOff : L10n.guidePoints(Double($0).formatted()) },
+                     index: distances.firstIndex(of: style.distance)!, action: #selector(changeSnap)))
         case .general:
             let language = NSPopUpButton()
             for option in AppLanguage.allCases {
@@ -306,9 +361,26 @@ final class Settings: NSWindow {
         guard let raw = sender.selectedItem?.representedObject as? String, let engine = Engine(rawValue: raw) else { return }
         engineChanged(engine)
     }
-    @objc private func toggle(_ sender: NSSwitch) {
+    @objc private func changeAlignmentWidth(_ sender: NSPopUpButton) {
+        prefs.set(AlignmentPreferences.widths[sender.indexOfSelectedItem], forKey: "alignmentWidth")
+    }
+    @objc private func changeSnap(_ sender: NSPopUpButton) {
+        prefs.set(AlignmentPreferences.distances[sender.indexOfSelectedItem], forKey: "alignmentDistance")
+    }
+    @objc private func changeShadow(_ sender: NSPopUpButton) {
+        let disabled = sender.indexOfSelectedItem == 0
+        let toggled = disabled != prefs.bool(forKey: "disableGlow")
+        if !disabled { prefs.set(sender.indexOfSelectedItem == 1, forKey: "lightShadow") }
+        prefs.set(disabled, forKey: "disableGlow")
+        changed(toggled ? "disableGlow" : "lightShadow")
+    }
+    @objc private func changeHUD(_ sender: NSPopUpButton) {
+        prefs.set(sender.indexOfSelectedItem == 0, forKey: "disableHUD")
+        prefs.set(sender.indexOfSelectedItem == 2, forKey: "longHUD")
+    }
+    @objc private func toggle(_ sender: NSControl) {
         guard let key = sender.identifier?.rawValue else { return }
-        let enabled = sender.state == .on
+        let enabled = ((sender as? NSSwitch)?.state ?? (sender as? NSButton)?.state) == .on
         switch key {
         case "login":
             sender.isEnabled = false

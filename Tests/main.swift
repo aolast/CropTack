@@ -150,6 +150,12 @@ func test() async {
         do { try testUpdateFiles() } catch { print(error); exit(1) }
         exit(0)
     }
+    if CommandLine.arguments.contains("preferences") {
+        testInterfacePreferences()
+        await testPreferenceWindows(image)
+        await inspectPreferencePages()
+        exit(0)
+    }
     if CommandLine.arguments.contains("settings") {
         let panel = Settings(Updates())
         panel.shortcutLabel = { L10n.keyTooltip("⌥A","⌃⌥S") }
@@ -247,6 +253,7 @@ func test() async {
     await testProofreading()
     testAppearance()
     if !quietTests { await testProofingPanel() }
+    testInterfacePreferences()
     check(ShortcutPair.standard.bindings.map(\.display) == ["⌥A", "⌃⌥S"], "default pin and copy shortcuts")
     check(ShortcutPair.controlOption.bindings.map(\.display) == ["⌃⌥A", "⌃⌥S"], "preserve Control + Option preset")
     do { try await testBarcodes(image) } catch { print(error); exit(1) }
@@ -258,6 +265,7 @@ func test() async {
     if !quietTests {
         do { try await testPanels(image) } catch { print(error); exit(1) }
         await testInlineEditing()
+        await testPreferenceWindows(image)
         await testPinShadow()
     }
     await testCaptureUX()

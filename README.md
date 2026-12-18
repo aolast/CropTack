@@ -12,7 +12,7 @@ CropTack 是一款原生 macOS 菜单栏工具，支持 Apple Silicon 和 macOS 
 
 打开 arm64 版 DMG，将 CropTack 拖到「应用程序」。首次截图时按提示授予屏幕录制权限。默认使用系统自带的 Apple Vision，无需下载模型。
 
-使用 0.3.0 或更早版本时，请手动安装一次新版。之后可从菜单栏「检查更新」获取 GitHub 正式版，也可在「设置 → 通用」关闭自动检查。
+macOS 15.2 至 26 请使用 [0.3.1](https://github.com/aolast/CropTack/releases/tag/v0.3.1)。在 macOS 27 或更高版本上，使用 0.3.0 或更早版本时，请手动安装一次新版。之后可从菜单栏「检查更新」获取 GitHub 正式版，也可在「设置 → 通用」关闭自动检查。
 
 ## 功能演示
 

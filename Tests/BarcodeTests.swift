@@ -3,6 +3,9 @@ import CoreImage
 
 @MainActor
 func testBarcodes(_ ordinary: CGImage) async throws {
+    let previous = UserDefaults.standard.object(forKey: "disableAutoScan")
+    defer { UserDefaults.standard.set(previous, forKey: "disableAutoScan") }
+    UserDefaults.standard.removeObject(forKey: "disableAutoScan")
     let context = CIContext(options: [.useSoftwareRenderer: true])
     let link = "https://example.invalid/docs?id=29"
     let serial = "SNAPIN-290"
@@ -141,7 +144,8 @@ func testBarcodes(_ ordinary: CGImage) async throws {
         "relocalize without recreating markers or changing selection")
     check(pin.performKeyEquivalent(with: key("c", 8)) && board.string(forType: .string) == serial, "copy selected code")
     check(pin.lens == nil && pin.isVisible && strip.parent == nil, "copy keeps pin, dismisses controls")
-    check(pin.performKeyEquivalent(with: key("b", 11)), "scan shortcut")
+    UserDefaults.standard.set(true, forKey: "disableAutoScan")
+    check(pin.performKeyEquivalent(with: key("b", 11)), "manual scan with automatic suggestions disabled")
     let manual = try await results("manual pin", pin.lens, 2)
     manual.copy(all: true)
     check(board.string(forType: .string) == link + "\n" + serial, "copy all")
@@ -165,6 +169,7 @@ func testBarcodes(_ ordinary: CGImage) async throws {
     check(attempts == 2 && recovery.selected != nil, "retry once without replacing the lens")
     recovery.dismiss()
     let frame = CGRect(x: 110, y: 120, width: 380, height: 320)
+    UserDefaults.standard.removeObject(forKey: "disableAutoScan")
     let panel = KeyPanel(frame)
     defer { panel.close() }
     var finished = false

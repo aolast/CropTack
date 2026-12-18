@@ -5,8 +5,8 @@ import Vision
 // whether a selection is rectangular or a pin requires on-demand reading.
 enum AutomaticScan {
     static let delay: Duration = .milliseconds(380)
-    static func allows(_ pixels: CGSize) -> Bool {
-        min(pixels.width, pixels.height) >= 32 && pixels.width * pixels.height <= 4_000_000
+    static func allows(_ pixels: CGSize, preferences: UserDefaults = .standard) -> Bool {
+        !preferences.bool(forKey: "disableAutoScan") && min(pixels.width, pixels.height) >= 32 && pixels.width * pixels.height <= 4_000_000
     }
 }
 

@@ -200,6 +200,16 @@ func testEditorGestures() {
         isARepeat: false, keyCode: 9)!
     check(canvas.handleGestureKey(release) && canvas.tool == .shape, "restore previous tool")
     canvas.tool = .select
+    let oldDistance = UserDefaults.standard.object(forKey: "alignmentDistance")
+    defer { UserDefaults.standard.set(oldDistance, forKey: "alignmentDistance") }
+    for (distance, expected) in [(0, 254), (2, 254), (5, 250)] {
+        UserDefaults.standard.set(distance, forKey: "alignmentDistance")
+        mouse(.leftMouseDown, 370, 80)
+        mouse(.leftMouseDragged, 274, 84)
+        check(canvas.selectedMark?.rect.minX == CGFloat(expected), "configured snap distance")
+        mouse(.leftMouseUp, 370, 80)
+    }
+    UserDefaults.standard.removeObject(forKey: "alignmentDistance")
     mouse(.leftMouseDown, 370, 80)
     mouse(.leftMouseDragged, 271, 82)
     check(canvas.selectedMark?.rect.origin == CGPoint(x: 250, y: 60), "align top and even gaps")

@@ -10,7 +10,7 @@ Pin screenshots above other windows, select text directly in the image, and pres
 
 Open the arm64 DMG, drag CropTack into Applications, then grant screen recording access when prompted. Apple Vision works out of the box.
 
-On 0.3.0 or earlier, install the latest release manually once. Then use Check for Updates in the menu bar to find GitHub releases. You can turn off automatic checks in Settings → General.
+For macOS 15.2 through 26, use [0.3.1](https://github.com/aolast/CropTack/releases/tag/v0.3.1). On macOS 27 or later, install the latest release manually once if you use 0.3.0 or earlier. Then use Check for Updates in the menu bar to find GitHub releases. You can turn off automatic checks in Settings → General.
 
 ## Demos
 

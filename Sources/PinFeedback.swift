@@ -138,7 +138,8 @@ final class PinFeedback: NSPanel {
         action?()
     }
 
-    func show(_ text: String, on owner: Pin, symbol: String = "plus.magnifyingglass") {
+    func show(_ text: String, on owner: Pin, symbol: String = "plus.magnifyingglass",
+              duration: TimeInterval = DesignTokens.Feedback.hudSeconds) {
         setSymbol(symbol, color: .labelColor)
         if label.stringValue != text {
             label.stringValue = text
@@ -157,7 +158,7 @@ final class PinFeedback: NSPanel {
         let origin = CGPoint(x: round(x), y: round(y))
         if frame.origin != origin { setFrameOrigin(origin) }
         if parent == nil { owner.addChildWindow(self, ordered: .above) }
-        scheduleDismissal(after: Metrics.hudSeconds)
+        scheduleDismissal(after: duration)
     }
 
     private func scheduleDismissal(after delay: TimeInterval) {

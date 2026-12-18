@@ -168,6 +168,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 switch key {
                 case "remember": if !prefs.bool(forKey: "remember") { recovery.clear() }
                 case "disableGlow": pins.forEach { $0.refreshAppearance() }
+                case "lightShadow": pins.forEach { $0.refreshShadowStrength() }
+                case "disableAutoScan": pins.forEach { $0.refreshScanPreference() }
                 case "includeIcons": pins.forEach { $0.refreshFiltering() }
                 case "prewarm": scheduleWarmup()
                 default: break

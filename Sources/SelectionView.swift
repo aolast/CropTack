@@ -34,6 +34,7 @@ final class SelectionView: NSView {
     private func snap(_ p: CGPoint) -> CGPoint {
         CGPoint(x:(p.x*scale).rounded()/scale,y:(p.y*scale).rounded()/scale)
     }
+    private let conciseHints = UserDefaults.standard.bool(forKey: "conciseHints")
     private let shade = CAShapeLayer()
     private let outline = CAShapeLayer()
 
@@ -52,12 +53,13 @@ final class SelectionView: NSView {
         background.contentsGravity = .resize
         background.contents = image
         layer?.addSublayer(background)
+        let style = CapturePreferences.load()
         shade.fillRule = .evenOdd
-        shade.fillColor = NSColor.black.withAlphaComponent(0.34).cgColor
+        shade.fillColor = NSColor.black.withAlphaComponent(style.shade).cgColor
         shade.path = CGPath(rect: bounds, transform: nil)
         outline.strokeColor = AppColor.accent.color.cgColor
         outline.fillColor = nil
-        outline.lineWidth = 2
+        outline.lineWidth = style.border
         for shape in [shade, outline] {
             shape.frame = bounds
             shape.contentsScale = scale
@@ -66,7 +68,7 @@ final class SelectionView: NSView {
         let overlay = CALayer()
         overlay.frame = bounds
         layer?.addSublayer(overlay)
-        aids = SelectionAids(image:image, bounds:bounds, host:overlay)
+        aids = SelectionAids(image:image, bounds:bounds, host:overlay, style:style)
         AppColor.accent.observe(self, #selector(refreshAccent))
         addTrackingArea(NSTrackingArea(rect: bounds,
             options: [.activeAlways, .mouseMoved, .mouseEnteredAndExited, .cursorUpdate], owner: self))
@@ -304,6 +306,11 @@ final class SelectionView: NSView {
 
     private func positionHint(important: Bool = false) {
         guard sizePanel == nil else { return }
+        if conciseHints && !important && mode == .area && !fixed && loadingWindow == nil &&
+            points.isEmpty && detectedRadius == 0 && canvas?.placingPoints != true && canvas?.input == nil {
+            hint.isHidden = true
+            return
+        }
         let bar = tools.flatMap { $0.isHidden ? nil : $0.frame.insetBy(dx: -6, dy: -6) } ?? .zero
         let top = bounds.maxY - hint.frame.height
         let selected = previewRect
