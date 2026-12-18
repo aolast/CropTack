@@ -26,19 +26,16 @@ jobs:
     permissions:
       contents: read
     timeout-minutes: 15
-    outputs:
-      draft: ${{ steps.check.outputs.draft }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: make check-source
-      - name: Check release commit, version and any existing local draft
-        id: check
+      - name: Check release commit and version
         if: github.ref_type == 'tag' || inputs.sign
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 Tools/ci-release.py preflight
+        run: python3 Tools/ci-release.py check-commit
       - name: Render bilingual download pages
         run: bash Tools/ci-pages.sh
       - name: Test desktop and narrow layouts with simulated downloads
@@ -59,9 +56,33 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  build:
+  # GitHub omits drafts from the release list for read-only tokens. Keep
+  # this permission away from site scripts, tests and signing credentials.
+  draft:
     needs: prepare
-    if: needs.prepare.outputs.draft != 'true'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      found: ${{ steps.check.outputs.draft }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify any existing draft for this release commit
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 Tools/ci-release.py preflight
+
+  build:
+    needs: [prepare, draft]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (needs.draft.result == 'success' && needs.draft.outputs.found != 'true'))
     runs-on: xcode-27
     timeout-minutes: 120
     permissions:
@@ -134,11 +155,11 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: [prepare, build]
+    needs: [prepare, draft, build]
     if: >-
       !cancelled() && github.event_name == 'push' && github.ref_type == 'tag' &&
-      needs.prepare.result == 'success' &&
-      (needs.build.result == 'success' || needs.prepare.outputs.draft == 'true')
+      needs.prepare.result == 'success' && needs.draft.result == 'success' &&
+      (needs.build.result == 'success' || needs.draft.outputs.found == 'true')
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -148,12 +169,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.prepare.outputs.draft != 'true'
+        if: needs.draft.outputs.found != 'true'
         with:
           name: signed-assets
           path: .build/release
       - name: Verify tag and stage the draft
-        if: needs.prepare.outputs.draft != 'true'
+        if: needs.draft.outputs.found != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 Tools/ci-release.py stage
@@ -167,6 +188,7 @@ jobs:
 
   pages:
     needs: publish
+    if: "!cancelled() && needs.publish.result == 'success'"
     permissions:
       contents: write
       pages: write

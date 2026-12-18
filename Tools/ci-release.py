@@ -52,7 +52,11 @@ def check_files(tag):
     require(all(p.is_file() and not p.is_symlink() for p in files), "Invalid file type")
     assets = [dict(name=p.name, id=p.name, size=p.stat().st_size, state="uploaded") for p in files]
     verify(assets, f"CropTack-{tag[1:]}-arm64.dmg", lambda name: (OUTPUT / name).read_bytes())
-    require((OUTPUT / "notes.md").is_file(), "Missing release notes")
+    notes = OUTPUT / "notes.md"
+    require(notes.is_file(), "Missing release notes")
+    minimum = plistlib.loads(Path("Info.plist").read_bytes())["LSMinimumSystemVersion"]
+    require(notes.read_text().startswith(f"Apple Silicon · macOS {minimum}+ · "),
+            "Release notes do not match the minimum macOS version")
     return files
 
 

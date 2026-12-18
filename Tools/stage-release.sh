@@ -27,6 +27,7 @@ fi
     shasum -a 256 CropTack-{MLX,ONNX}.{json,snapocr} | cmp - accepted.sha256
 )
 python3 Tools/appcast.py check
+minimum=$(plutil -extract LSMinimumSystemVersion raw "$app/Contents/Info.plist")
 cd .build/packages
 ocr=(../distribution/ocr/CropTack-{MLX,ONNX}.{json,snapocr})
 python3 - "$file" <<'PY'
@@ -44,7 +45,7 @@ spctl --assess --type open --context context:primary-signature --verbose "$file"
 notes=$(mktemp)
 trap 'rm -f "$notes"' EXIT
 {
-    echo "Apple Silicon · macOS $(plutil -extract LSMinimumSystemVersion raw "$app/Contents/Info.plist")+ · Developer ID · Apple notarized"
+    echo "Apple Silicon · macOS $minimum+ · Developer ID · Apple notarized"
     echo
     echo "下载 **$file**，打开镜像并拖入「应用程序」。首次截图时按提示允许屏幕录制。"
     echo
