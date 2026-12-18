@@ -2,14 +2,37 @@ name: Publish notarized app and OCR components
 
 on:
   push:
+    branches: [codex/automate-releases]
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
 
 permissions: {}
 
 jobs:
+  check:
+    if: github.ref == 'refs/heads/codex/automate-releases'
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check release toolchain
+        run: |
+          test "$(uname -m)" = arm64
+          xcrun swift --version
+          xcrun --show-sdk-version
+          df -h .
+          make check-source
+          command -v uv || brew install uv
+      - name: Run CropTack tests
+        run: make test
+      - name: Build application with Sparkle and test signing
+        run: make https-preview FEED_URL=https://github.com/aolast/CropTack/releases/latest/download/appcast.xml ED_PUBLIC_KEY="$(python3 Tools/appcast.py public-key)"
   publish:
-    if: github.repository_id == '1495987929' && github.event.created && !github.event.deleted
+    if: github.repository_id == '1495987929' && github.ref_type == 'tag' && github.event.created && !github.event.deleted
     permissions:
       contents: write
     runs-on: ubuntu-latest
