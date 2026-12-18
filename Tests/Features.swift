@@ -148,15 +148,15 @@ private func testWindow(_ image: CGImage, size: CGSize) async {
 }
 
 @MainActor
-func testFeatures(_ image: CGImage, size: CGSize) async {
+func testFeatures(_ image: CGImage, size: CGSize, engine: Engine) async {
     testReadingOrder()
     testFragmentSelection()
     await testStitch()
     let blank = rgbaContext(image.width, image.height)!
     blank.setFillColor(gray: 1, alpha: 1)
     blank.fill(CGRect(x: 0, y: 0, width: image.width, height: image.height))
-    _ = try! await Reader.shared.recognize(image, size: size, engine: .vision)
-    let empty = try! await Reader.shared.recognize(blank.makeImage()!, size: size, engine: .vision)
+    _ = try! await Reader.shared.recognize(image, size: size, engine: engine)
+    let empty = try! await Reader.shared.recognize(blank.makeImage()!, size: size, engine: engine)
     check(empty.lines.isEmpty, "no text reused from prior image")
     testFineSelection(image, size)
     if !quietTests { await testLongWheel() }
@@ -176,7 +176,7 @@ func testFeatures(_ image: CGImage, size: CGSize) async {
     let png = try! PNG.data(rendered)
     let reopened = CGImageSourceCreateImageAtIndex(CGImageSourceCreateWithData(png as CFData, nil)!, 0, nil)!
     check(pixelsEqual(rendered, reopened), "PNG round trip")
-    let read = try! await Reader.shared.recognize(reopened, size: size, engine: .vision)
+    let read = try! await Reader.shared.recognize(reopened, size: size, engine: engine)
     check(!read.all.contains("Snapin") && read.all.contains("截图"), "OCR on composited output")
     let promise = ImagePromise(rendered)
     check(promise.pasteboardPropertyList(forType: .png) as? Data == png, "drag image matches PNG")
@@ -209,9 +209,10 @@ func testFeatures(_ image: CGImage, size: CGSize) async {
     long.setFillColor(NSColor.white.cgColor)
     long.fill(CGRect(x: 0, y: 0, width: 960, height: 2560))
     for y in [1140, 1900] { long.draw(image, in: CGRect(x: 0, y: y, width: 960, height: 280)) }
-    let layout = try! await Reader.shared.strips(long.makeImage()!, size: CGSize(width: 480, height: 1280), engine: .vision, dense: false)
+    let layout = try! await Reader.shared.strips(long.makeImage()!, size: CGSize(width: 480, height: 1280), engine: engine, dense: false)
     check(layout.all.components(separatedBy: "Snapin").count == 3 && layout.lines.count == 4, "long OCR strip overlap")
     print("Markup, crop, filled shapes, PNG, recovery, columns and strip OCR PASS")
+    await Reader.shared.unload()
     await testTextPage()
     guard !quietTests else { return }
     await testWindow(image, size: size)

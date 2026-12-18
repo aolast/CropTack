@@ -57,7 +57,7 @@ func testPinUX() {
 }
 
 @MainActor
-func testTableImage() async throws {
+func testTableImage(hasVision: Bool) async throws {
     let g = rgbaContext(1120,460)!
     g.setFillColor(gray:1,alpha:1)
     g.fill(CGRect(x:0,y:0,width:g.width,height:g.height))
@@ -72,7 +72,7 @@ func testTableImage() async throws {
     }
     NSGraphicsContext.restoreGraphicsState()
     let sample = g.makeImage()!
-    for engine in [Engine.mlx,.vision] {
+    for engine in [Engine.mlx,.vision] where engine != .vision || hasVision {
         let layout = try await Reader.shared.recognize(sample,size:CGSize(width:560,height:230),engine:engine)
         let table = TextTable(layout.filteringIcons(true))
         check(table?.cells == rows, "table \(engine) \(String(describing:table?.cells)) from \(layout.all)")

@@ -1,9 +1,29 @@
 import AppKit
+import Vision
 import ScreenCaptureKit
 import Carbon.HIToolbox
 
 // No arguments is the everyday suite. Only explicit commands may use the desktop.
 let quietTests = CommandLine.arguments.count == 1
+
+// The hosted macOS image can lack the system text recognizer. Probe Vision
+// directly on a synthetic image so failures in CropTack itself still fail CI.
+func supportsVisionText(_ image: CGImage) throws -> Bool {
+    let env = ProcessInfo.processInfo.environment
+    guard env["GITHUB_ACTIONS"] == "true", env["RUNNER_ENVIRONMENT"] == "github-hosted" else { return true }
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    request.recognitionLanguages = ["zh-Hans", "zh-Hant", "en-US"]
+    request.usesLanguageCorrection = false
+    do {
+        try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+        return true
+    } catch {
+        guard String(describing: error as NSError) == "TextRecognition.CRImageReaderError.unknownError" else { throw error }
+        print("::warning::Vision text recognition unavailable on hosted macOS. Run Vision tests on a physical Mac.")
+        return false
+    }
+}
 
 func check(_ value: Bool, _ message: String) {
     if !value { print("FAIL", message); exit(1) }
@@ -173,7 +193,7 @@ func test() async {
         await testProofingPanel()
         testPinUX()
         testPinDragZones()
-        do { try await testTableImage() } catch { print(error); exit(1) }
+        do { try await testTableImage(hasVision: true) } catch { print(error); exit(1) }
         exit(0)
     }
     if CommandLine.arguments.contains("pin-drag") { testPinDragZones(); exit(0) }
@@ -273,7 +293,11 @@ func test() async {
     check(LocalUpdate.folder(for: "org.croptack.CropTack").path.hasSuffix("/CropTack/Updates"), "separate public updates")
     testPinUX()
     if !quietTests { testPinDragZones() }
-    do { try await testTableImage() } catch { print(error); exit(1) }
+    let hasVision: Bool
+    do {
+        hasVision = try supportsVisionText(image)
+        try await testTableImage(hasVision: hasVision)
+    } catch { print(error); exit(1) }
     if CommandLine.arguments.contains("ux") { exit(0) }
     await testSmartHover()
     await testElements()
@@ -281,7 +305,7 @@ func test() async {
         testLanguagePicker(image)
         testShortcuts()
     }
-    await testFeatures(image, size: size)
+    await testFeatures(image, size: size, engine: hasVision ? .vision : .paddle)
     if !quietTests { await testLivePin() }
     do { try await testMLXRows() } catch { print(error); exit(1) }
     let panel = KeyPanel(CGRect(origin: .zero, size: size))
@@ -320,7 +344,7 @@ func test() async {
         check(crop?.width == 800 && crop?.height == 120, "retina crop")
     }
     print("100 crops ms", (CACurrentMediaTime() - start) * 1000)
-    for engine in Engine.allCases {
+    for engine in Engine.allCases where engine != .vision || hasVision {
         if quietTests {
             do {
                 let layout = try await Reader.shared.recognize(image, size: size, engine: engine)

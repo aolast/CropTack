@@ -62,7 +62,8 @@ func testOCRPacks(_ sample: CGImage, size: CGSize, install: Bool) async throws {
         let invalid = URL(string:cdn.replacingOccurrences(of:match,with:replacement))!
         check(!OCRDownload.allowsRedirect(from:origin,to:invalid), "reject unrelated asset")
     }
-    try await recognize(.vision)
+    let hasVision = try supportsVisionText(sample)
+    if hasVision { try await recognize(.vision) }
     check(await reader.workerPID == nil,"Vision starts without a worker")
     do { try await recognize(.mlx); check(false,"missing worker") } catch {}
     for pack in OCRPack.allCases {
@@ -119,7 +120,8 @@ func testOCRPacks(_ sample: CGImage, size: CGSize, install: Bool) async throws {
         let latest = CommandLine.arguments.count > 4 ? URL(fileURLWithPath:CommandLine.arguments[4]) : packages
         try await reader.install(latest.appendingPathComponent(pack.filename+".snapocr"),for:pack.engine)
         check(await reader.verifiedBuild(pack) != nil,"repair a damaged component")
-        try await recognize(.vision)
+        if hasVision { try await recognize(.vision) }
     }
-    print("Vision only, signed packs, hot reload, failed install, version and tamper checks PASS")
+    if hasVision { print("Vision without OCR components PASS") }
+    print("Signed packs, hot reload, failed install, version and tamper checks PASS")
 }
