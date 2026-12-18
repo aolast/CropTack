@@ -8,7 +8,7 @@
 
 首次参与开发，推荐从 `make local` 开始。项目入口是 Makefile，使用 Swift 和 AppKit。构建前不需要创建 Xcode 工程，也不需要申请签名证书。启动命令为 `open .build/local/CropTack.app`。
 
-在 Apple Silicon Mac 上安装包含 Swift 6.2 或更高版本、Clang、Python 3 及 macOS 26 或更高版本 SDK 的 Command Line Tools。`make build` 和 `make dmg` 只构建主应用，无需下载 PP-OCR 模型或运行库。
+在 Apple Silicon Mac 上安装包含 Swift 6.4 或更高版本、Clang、Python 3 及 macOS 27 或更高版本 SDK 的 Command Line Tools。`make build` 和 `make dmg` 只构建主应用，无需下载 PP-OCR 模型或运行库。
 
 `make ocr-packs OCR_BUILD=1` 单独生成签名组件。`make test` 覆盖全部引擎，`make test-ocr-packs` 在隔离目录验证组件安装与热更新。这些目标首次运行需要 uv 或预先在 .build/mlx-env 准备好带 numpy、onnx 的 Python 3.12 环境，并下载模型、ONNX Runtime 1.22.0 和 MLX Metal 0.32.5 的 macOS 15 arm64 运行库。版本和校验和见 Tools 目录。
 
@@ -39,6 +39,22 @@
 | 编辑与导出 | `Canvas.swift`、`Markup.swift` 维护可撤销标注，选区与贴图共用 `CaptureTools.swift`。`PinEditing.swift` 在原贴图的滚动视图中显示草稿。`Transfer.swift` 处理复制、PNG、文件拖出和限时恢复 |
 
 坐标换算需区分 AppKit 左下角原点、图像左上角原点和显示器全局坐标。重复截图只保存范围及轮廓。导出和识别读取已应用的图像，操作条、光标、阴影和扫码标记留在显示层。
+
+## LLM 接口
+
+[CropTackLLM](LLM/Package.swift) 是独立的 macOS 27 Swift 包。当前没有应用功能调用它。普通应用构建不下载或链接这些 SDK。运行 `make llm` 构建静态库，运行 `make test-llm` 单独验证。首次构建或测试此包时，SwiftPM 需要下载 [Package.resolved](LLM/Package.resolved) 锁定的依赖，AWS 仓库及构建缓存需要数 GB 磁盘空间。
+
+| Provider | 实现 | 调用方提供的凭据 |
+| --- | --- | --- |
+| `.openAI` | [原生 URLSession](LLM/Sources/CropTackLLM/OpenAIResponses.swift) 直连 [Responses](https://developers.openai.com/api/docs/guides/text)，设置 `store: false` | OpenAI API Key |
+| `.anthropic` | [ClaudeForFoundationModels](https://github.com/anthropics/ClaudeForFoundationModels) 和 Apple 的 `LanguageModelSession`。通过 SDK 的自定义请求头将 [Messages 版本](https://platform.claude.com/docs/en/api/versioning) 固定为 `2026-10-21`，直连 Anthropic | Anthropic API Key |
+| `.bedrock(region:)` | [AWS SDK for Swift](https://github.com/awslabs/aws-sdk-swift) 的 `AWSBedrockRuntime` 调用 [Converse](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html)。区域和模型或推理配置 ID 由调用方指定 | [Bedrock API Key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys-use.html)，仅启用 Bearer 鉴权 |
+
+[LLMProvider.swift](LLM/Sources/CropTackLLM/LLMProvider.swift) 提供单轮文本生成。构造 `LLMRequest` 时传入模型 ID 和提示词，可附加系统指令及一张 PNG 或 JPEG 图片。默认输出上限为 2048 tokens。调用 `try await provider.generate(request, apiKey: key)` 才会发送内容，返回一次性文本结果。取消抛出 `CancellationError`，其他错误映射为 `LLMError`。Claude 的桥接层内部接收流式响应，未公开原始停止原因。返回的输出用量达到上限时，按可能截断处理。
+
+后续接入功能时，在调用目标中引入本地包的 `CropTackLLM` 产品。向用户说明发送范围和接收方。不要将密钥写入代码、资源或日志。
+
+`make test` 和 `make test-full` 均包含 [ProviderTests.swift](LLM/Tests/CropTackLLMTests/ProviderTests.swift)。测试检查 OpenAI 请求和响应、Claude 模型和提示词、AWS SDK 在模拟 HTTP 客户端上执行的 Converse 请求，以及输入校验和取消。测试无需真实密钥，不向模型发送请求。
 
 ## OCR 运行方式
 

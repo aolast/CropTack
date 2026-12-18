@@ -44,7 +44,7 @@ spctl --assess --type open --context context:primary-signature --verbose "$file"
 notes=$(mktemp)
 trap 'rm -f "$notes"' EXIT
 {
-    echo 'Apple Silicon · macOS 15.2+ · Developer ID · Apple notarized'
+    echo "Apple Silicon · macOS $(plutil -extract LSMinimumSystemVersion raw "$app/Contents/Info.plist")+ · Developer ID · Apple notarized"
     echo
     echo "下载 **$file**，打开镜像并拖入「应用程序」。首次截图时按提示允许屏幕录制。"
     echo

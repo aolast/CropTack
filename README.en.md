@@ -4,7 +4,7 @@
 
 [简体中文](README.md) · [User guide in Chinese](GUIDE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Pin screenshots above other windows, select text directly in the image, and press **⌘C** to copy it. CropTack is a native menu bar app for Apple Silicon Macs running macOS 15.2 or later. It supports English and Simplified Chinese.
+Pin screenshots above other windows, select text directly in the image, and press **⌘C** to copy it. CropTack is a native menu bar app for Apple Silicon Macs running macOS 27 or later. It supports English and Simplified Chinese.
 
 [**Download for Mac**](https://github.com/aolast/CropTack/releases/latest) · [Build from source](#run-from-source)
 
@@ -49,7 +49,7 @@ Use scrolling capture from the menu bar to stitch a manually selected region as 
 
 ## Run from source
 
-Install developer tools with Swift 6.2 or later and the macOS 26 SDK or later. From the project root, run the following commands.
+Install developer tools with Swift 6.4 or later and the macOS 27 SDK or later. From the project root, run the following commands.
 
 ```sh
 make local

@@ -19,7 +19,8 @@ CONTENTS = $(APP).partial/Contents
 BIN = $(APP)/Contents/MacOS/CropTack
 OCR = .build/ocr
 ORT = $(OCR)/onnxruntime-osx-arm64-1.22.0
-SWIFT = xcrun swiftc -swift-version 6 -target arm64-apple-macosx15.2 -module-cache-path .build/cache -O -whole-module-optimization
+MACOS_MIN := $(shell plutil -extract LSMinimumSystemVersion raw Info.plist)
+SWIFT = xcrun swiftc -swift-version 6 -target arm64-apple-macosx$(MACOS_MIN) -module-cache-path .build/cache -O -whole-module-optimization
 CHANNEL = -import-objc-header Native/OCRChannel.h -lz
 RUNTIME = -D OCR_DIRECT -import-objc-header Native/Runtime.h -lz .build/Runtime.o -L$(ORT)/lib -lonnxruntime -lc++
 MLX = .build/mlx/mlx
@@ -41,6 +42,14 @@ endif
 
 .PHONY: build test test-full test-barcodes test-ux run bench local profile check-localizations test-localizations
 build: $(BIN)
+# Keep the provider package separate until an application feature needs it.
+LLM_FLAGS = --package-path LLM --scratch-path "$(CURDIR)/.build/llm" -c release --force-resolved-versions
+.PHONY: llm test-llm
+llm:
+	xcrun swift build $(LLM_FLAGS) --product CropTackLLM
+test-llm:
+	xcrun swift run $(LLM_FLAGS) LLMChecks
+
 .PHONY: design check-design
 .build/design-guide: Sources/DesignTokens.swift Tools/DesignGuide.swift
 	mkdir -p .build
@@ -77,11 +86,11 @@ $(MLX)/lib/libmlx.dylib: Tools/mlx.sh
 $(OCR)/pp-mlx.bin: .build/PPMLX.inc
 	@test -s $@ && touch $@ || bash Tools/build-mlx.sh
 $(MLX_NATIVE): Native/MLX.mm Native/OCRChannel.h .build/PPMLX.inc $(MLX)/lib/libmlx.dylib Makefile
-	xcrun clang++ -std=c++20 -O3 -mmacosx-version-min=15.2 -fobjc-arc -I.build -I$(MLX)/include Native/MLX.mm -L$(MLX)/lib -lmlx -Wl,-rpath,@loader_path -Wl,-rpath,@executable_path/../Frameworks -framework Foundation -o $@
+	xcrun clang++ -std=c++20 -O3 -mmacosx-version-min=$(MACOS_MIN) -fobjc-arc -I.build -I$(MLX)/include Native/MLX.mm -L$(MLX)/lib -lmlx -Wl,-rpath,@loader_path -Wl,-rpath,@executable_path/../Frameworks -framework Foundation -o $@
 .build/Runtime.o: Native/Runtime.cpp Native/Runtime.h Native/OCRChannel.h $(OCR)/dict.txt
-	xcrun clang++ -std=c++17 -O3 -mmacosx-version-min=15.2 -I$(ORT)/include -c $< -o $@
+	xcrun clang++ -std=c++17 -O3 -mmacosx-version-min=$(MACOS_MIN) -I$(ORT)/include -c $< -o $@
 $(ORT_NATIVE): Native/ONNXWorker.cpp .build/Runtime.o Makefile
-	xcrun clang++ -std=c++17 -O3 -mmacosx-version-min=15.2 $< .build/Runtime.o -L$(ORT)/lib -lonnxruntime -framework Accelerate -Wl,-rpath,@executable_path/../Frameworks -Wl,-rpath,@executable_path/onnxruntime-osx-arm64-1.22.0/lib -o $@
+	xcrun clang++ -std=c++17 -O3 -mmacosx-version-min=$(MACOS_MIN) $< .build/Runtime.o -L$(ORT)/lib -lonnxruntime -framework Accelerate -Wl,-rpath,@executable_path/../Frameworks -Wl,-rpath,@executable_path/onnxruntime-osx-arm64-1.22.0/lib -o $@
 
 .PHONY: ocr-packs test-ocr-packs
 OCR_BUILD ?= 1
@@ -146,9 +155,9 @@ run: build
 .build/check: $(LIB_SOURCES) $(TABLES) $(TEST_SOURCES) $(WORKERS) Makefile Native/OCRChannel.h
 	cp -R Resources/*.lproj .build/
 	$(SWIFT) $(LIB_SOURCES) $(TEST_SOURCES) $(CHANNEL) -o .build/check
-test: check-design test-localizations .build/check
+test: check-design test-localizations .build/check test-llm
 	.build/check
-test-full: check-design test-localizations .build/check
+test-full: check-design test-localizations .build/check test-llm
 	.build/check full
 test-barcodes: .build/check
 	.build/check barcodes
@@ -166,7 +175,7 @@ bench: .build/check
 	.build/check mlx native vary
 
 .build/profile: $(LIB_SOURCES) $(TEST_SOURCES) $(MLX_ASSETS) Makefile Native/Runtime.cpp Native/Runtime.h Native/OCRChannel.h $(OCR)/dict.txt
-	xcrun clang++ -std=c++17 -O3 -mmacosx-version-min=15.2 -DOCR_PROFILE -I$(ORT)/include -c Native/Runtime.cpp -o .build/Profile.o
+	xcrun clang++ -std=c++17 -O3 -mmacosx-version-min=$(MACOS_MIN) -DOCR_PROFILE -I$(ORT)/include -c Native/Runtime.cpp -o .build/Profile.o
 	$(SWIFT) -D OCR_PROFILE $(LIB_SOURCES) $(TEST_SOURCES) $(subst Runtime.o,Profile.o,$(RUNTIME)) -Xlinker -rpath -Xlinker @executable_path/ocr/onnxruntime-osx-arm64-1.22.0/lib -o $@
 
 
@@ -200,7 +209,7 @@ BENCH_SRC = $(LIB_SOURCES) Tools/BackendBench/Trial.swift
 .build/bench-ort.dylib: $(BENCH_SRC) .build/Runtime.o Makefile
 	$(SWIFT) -emit-library $(BENCH_SRC) $(RUNTIME) -Xlinker -rpath -Xlinker @loader_path/ocr/onnxruntime-osx-arm64-1.22.0/lib -o $@
 .build/bench-mlx.dylib: $(BENCH_SRC) Tools/BackendBench/Bridge.cpp Native/Runtime.h Makefile
-	xcrun clang++ -std=c++17 -O3 -mmacosx-version-min=15.2 -INative -c Tools/BackendBench/Bridge.cpp -o .build/bench-bridge.o
+	xcrun clang++ -std=c++17 -O3 -mmacosx-version-min=$(MACOS_MIN) -INative -c Tools/BackendBench/Bridge.cpp -o .build/bench-bridge.o
 	$(SWIFT) -emit-library $(BENCH_SRC) -D OCR_DIRECT -lz -import-objc-header Native/Runtime.h .build/bench-bridge.o -o $@
 .PHONY: backend-bench
 backend-bench: .build/check .build/bench-ort.dylib .build/bench-mlx.dylib

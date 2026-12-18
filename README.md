@@ -6,7 +6,7 @@
 
 把截图钉在屏幕上，像选普通文字一样拖选图中文字，按 **⌘C** 复制。
 
-CropTack 是一款原生 macOS 菜单栏工具，支持 Apple Silicon 和 macOS 15.2 及以上版本。界面支持简体中文和英语。
+CropTack 是一款原生 macOS 菜单栏工具，支持 Apple Silicon 和 macOS 27 及以上版本。界面支持简体中文和英语。
 
 [**下载 Mac 版**](https://github.com/aolast/CropTack/releases/latest) · [从源码运行](#从源码运行)
 
@@ -51,7 +51,7 @@ CropTack 是一款原生 macOS 菜单栏工具，支持 Apple Silicon 和 macOS 
 
 ## 从源码运行
 
-安装包含 Swift 6.2 和 macOS 26 SDK 或更高版本的开发工具。在项目根目录执行以下命令。
+安装包含 Swift 6.4 和 macOS 27 SDK 或更高版本的开发工具。在项目根目录执行以下命令。
 
 ```sh
 make local
