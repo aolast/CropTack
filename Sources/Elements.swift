@@ -11,9 +11,20 @@ struct ElementBox: Equatable, Sendable {
 // Horizontal runs are indexed once on the same small gray image used for panes.
 // Only pair lines enclosing the cursor, then verify the other two sides locally.
 struct Contours: Sendable {
+    private static let longRun = 24
     private struct Run: Sendable {
-        let start, end, y: Int
+        let start, end, y, contrast: Int
+        var faint: Bool { abs(contrast) < 11 }
         var length: Int { end - start }
+
+        // A drop shadow often has several parallel runs of the same polarity.
+        func inGradient(_ gray: [UInt8], width: Int, height: Int) -> Bool {
+            guard faint, y > 1, y+1 < height else { return false }
+            let mid = y*width + (start+end)/2
+            let sign = contrast.signum()
+            return (Int(gray[mid-width])-Int(gray[mid-2*width]))*sign >= 2 &&
+                   (Int(gray[mid+width])-Int(gray[mid]))*sign >= 2
+        }
     }
     private let width, height: Int
     private let pixels: [UInt8]
@@ -27,22 +38,52 @@ struct Contours: Sendable {
         var lines = [Run]()
         if w >= 10 && h >= 10 {
             for y in 1..<h {
-                var start = 0, sign = 0
+                var start = 0, contrast = 0
                 for x in 0..<w {
                     let i = y*w+x
                     let delta = Int(gray[i])-Int(gray[i-w])
-                    let direction = delta > 10 ? 1 : delta < -10 ? -1 : 0
-                    if direction == sign { continue }
-                    if sign != 0 && x-start >= 6 {
-                        lines.append(Run(start: start, end: x, y: y))
+                    if delta == 0 && contrast == 0 { continue }
+                    // Index signed contrast bands separately. Require progressively
+                    // longer runs as the signal approaches downsampling noise.
+                    let strength: Int
+                    switch abs(delta) {
+                    case 11...: strength = 11
+                    case 3...10: strength = 3
+                    case 2: strength = 2
+                    default: strength = 0
+                    }
+                    let next = delta < 0 ? -strength : strength
+                    if next == contrast { continue }
+                    let minimum = abs(contrast) == 2 ? Self.longRun : abs(contrast) == 3 ? 12 : 6
+                    if contrast != 0 && x-start >= minimum {
+                        let run = Run(start: start, end: x, y: y, contrast: contrast)
+                        if !run.inGradient(gray, width: w, height: h) { lines.append(run) }
                     }
                     start = x
-                    sign = direction
+                    contrast = next
                 }
                 if lines.count > 8192 || Task.isCancelled { break }
             }
         }
         runs = lines
+    }
+
+    // A hairline can shrink to a difference of only a few gray levels.
+    // Require a continuous edge with matching polarity, close to the ends
+    // of the horizontal runs. A distant window edge is not a substitute.
+    private func faintSide(_ anchor: Int, _ direction: Int, _ top: Int, _ bottom: Int,
+                           sign: Int, threshold: Int) -> Int? {
+        let span = bottom-top
+        for distance in -2...min(10, span/2) {
+            let x = anchor + direction*distance
+            guard x > 0, x < width else { continue }
+            let inset = min(span/4, max(3, distance+2))
+            if (top+inset..<bottom-inset).allSatisfy({ row in
+                let i = row*width+x
+                return -direction*sign*(Int(pixels[i])-Int(pixels[i-1])) >= threshold
+            }) { return x }
+        }
+        return nil
     }
 
     // Sample along the middle of each side, away from curved corners.
@@ -107,20 +148,32 @@ struct Contours: Sendable {
         for a in above.suffix(32).reversed() {
             for b in below {
                 let h = b.y-a.y
-                let tolerance = max(3, min(a.length,b.length)/8)
+                let faint = a.faint || b.faint
+                // Wide rows often end near the edge of an unrelated window.
+                // Cap the endpoint mismatch even for very long runs.
+                let tolerance = min(faint ? 4 : 8, max(3, min(a.length,b.length)/8))
                 guard h >= 9, abs(a.start-b.start) <= tolerance, abs(a.end-b.end) <= tolerance else { continue }
-                let reach = min(40, h/2, max(6, a.length))
+                if faint && a.contrast.signum() == b.contrast.signum() { continue }
                 probes += 1
                 if probes > 48 { return result }
-                guard let left = side((a.start+b.start)/2,-1,a.y,b.y,reach),
-                      let right = side((a.end+b.end)/2,1,a.y,b.y,reach),
+                let l = (a.start+b.start)/2, r = (a.end+b.end)/2
+                func edge(_ anchor: Int, _ direction: Int) -> Int? {
+                    if faint {
+                        return faintSide(anchor, direction, a.y, b.y, sign: a.contrast.signum(),
+                                         threshold: r-l >= Self.longRun ? 2 : 3)
+                    }
+                    return side(anchor, direction, a.y, b.y, min(40, h/2, max(6, a.length)))
+                }
+                guard let left = edge(l, -1), let right = edge(r, 1),
                       right-left >= 9, x >= left, x < right,
                       h <= 8*(right-left), right-left <= 28*h else { continue }
                 let rect = CGRect(x: (CGFloat(left)/sx).rounded(), y: (bounds.height-CGFloat(b.y)/sy).rounded(),
                                   width: (CGFloat(right)/sx).rounded()-(CGFloat(left)/sx).rounded(),
                                   height: (bounds.height-CGFloat(a.y)/sy).rounded()-(bounds.height-CGFloat(b.y)/sy).rounded())
+                // A thin outline can contribute both its inner and outer edge.
+                let mergeDistance = faint ? max(3, ceil(2/min(sx,sy))) : 3
                 guard rect.contains(point), rect.width >= 14, rect.height >= 12,
-                      !result.contains(where: { $0.rect.approximately(rect) }) else { continue }
+                      !result.contains(where: { $0.rect.approximately(rect, tolerance: mergeDistance) }) else { continue }
                 let curve = pixels.withUnsafeBufferPointer { Self.corner($0,width,left,right,a.y,b.y) }/min(sx,sy)
                 result.append(ElementBox(rect: rect, radius: curve))
                 if result.count == 8 { return result }
@@ -142,6 +195,9 @@ extension ElementBox {
     // a large Retina window. Four independent straight edges must agree.
     func refined(in image: CGImage, bounds: CGRect) -> Self {
         let scale = CGFloat(image.width) / bounds.width
+        // Limit the search to one preview pixel plus rounding. A stronger
+        // stroke inside a button can otherwise displace its real border.
+        let uncertainty = max(1, max(bounds.width, bounds.height) / RegionMap.maxDimension) + 0.5
         let padding = max(4, bounds.width / 245)
         let patch = rect.insetBy(dx: -padding, dy: -padding).integral.intersection(bounds)
         let src = CGRect(x: patch.minX, y: bounds.height-patch.maxY, width: patch.width, height: patch.height)
@@ -158,7 +214,7 @@ extension ElementBox {
         func edge(_ expected: CGFloat, _ vertical: Bool) -> Int? {
             let axis = vertical ? 1 : w, cross = vertical ? w : 1
             let span = vertical ? h : w, length = vertical ? w : h
-            let d = Int(ceil(padding*s))
+            let d = Int(ceil(uncertainty*s))
             let center = Int((s*expected).rounded())
             var best = 0, offset: Int?
             for i in max(1,center-d)...min(length-1,center+d) {

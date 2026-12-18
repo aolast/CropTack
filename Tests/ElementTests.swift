@@ -57,8 +57,70 @@ func testSmartHover() async {
     print("Smart hover, click, manual drag and cancellation PASS")
 }
 
+// Match the half-point borders, row spacing and control height in Settings
+// at desktop scale. Check the gap too, where joining two rows looks plausible.
+@MainActor
+private func testFaintElements() {
+    let bounds = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+    let rows = [417, 501, 585].map { CGRect(x: 678, y: $0, width: 564, height: 76) }
+    let button = CGRect(x: 870, y: 700, width: 184, height: 24)
+    for scale in [1, 2] {
+        for dark in [false, true] {
+            let g = rgbaContext(1920 * scale, 1080 * scale)!
+            g.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
+            g.setFillColor(gray: dark ? 0.12 : 1, alpha: 1)
+            g.fill(bounds)
+            g.setStrokeColor(gray: dark ? 0.22 : 0.90, alpha: 1)
+            g.setLineWidth(0.5)
+            for row in rows {
+                g.addPath(CGPath(roundedRect: row.insetBy(dx: 0.25, dy: 0.25),
+                                 cornerWidth: 12, cornerHeight: 12, transform: nil))
+                g.strokePath()
+            }
+            // Two open dividers must not become a control.
+            for y in [417, 493] {
+                g.stroke(CGRect(x: 140, y: y, width: 280, height: 1))
+            }
+            g.setFillColor(gray: dark ? 0.19 : 0.92, alpha: 1)
+            g.fill(button)
+            // A stronger interior stroke used to pull the border in by 7 pt.
+            g.setFillColor(gray: dark ? 1 : 0, alpha: 1)
+            g.fill(button.insetBy(dx: 20, dy: 7))
+            let image = g.makeImage()!
+            let contours = Contours(RegionMap(image)!)
+            for row in rows {
+                let hits = contours.boxes(at: CGPoint(x: row.midX, y: row.midY), bounds: bounds)
+                check(hits.contains { $0.rect.approximately(row) }, "faint settings row at desktop scale")
+                check(hits.allSatisfy { $0.rect.height < row.height + 6 }, "no combined rows")
+            }
+            for p in [CGPoint(x: 960, y: 497), CGPoint(x: 280, y: 455)] {
+                check(contours.boxes(at: p, bounds: bounds).isEmpty, "ignore gaps and open dividers")
+            }
+            let coarse = ElementBox(rect: button.insetBy(dx: 1, dy: 1))
+            check(coarse.refined(in: image, bounds: bounds).rect.approximately(button, tolerance: 1),
+                  "refine the button border without snapping to its label")
+        }
+    }
+
+    // A smooth shadow under an icon must not produce a series of larger boxes.
+    let sample = CGRect(x: 0, y: 0, width: 200, height: 160)
+    let g = rgbaContext(200, 160)!
+    g.setFillColor(gray: 1, alpha: 1)
+    g.fill(sample)
+    g.setFillColor(gray: 0.2, alpha: 1)
+    g.fill(CGRect(x: 64, y: 60, width: 48, height: 48))
+    for i in 0..<20 {
+        g.setFillColor(gray: 0.6 + CGFloat(i)*0.02, alpha: 1)
+        g.fill(CGRect(x: 64, y: 59-i, width: 48, height: 1))
+    }
+    let icons = Contours(RegionMap(g.makeImage()!)!).boxes(at: CGPoint(x: 88, y: 84), bounds: sample)
+    check(icons.contains { $0.rect.height == 48 }, "icon above a gradient")
+    check(!icons.contains { (53...64).contains($0.rect.height) }, "ignore transitions inside the shadow")
+}
+
 @MainActor
 func testElements() async {
+    testFaintElements()
     testSimpleShapes()
     await testAvatars()
     testFloatingWindows()

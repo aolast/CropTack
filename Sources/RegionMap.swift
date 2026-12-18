@@ -4,11 +4,12 @@ import Foundation
 // Infer continuous dividers from the frozen image. No Accessibility access or
 // per-mouse-move queries to the foreground application are needed.
 struct RegionMap: Sendable {
+    static let maxDimension = 900.0
     let width: Int
     let height: Int
     let gray: [UInt8]
     init?(_ image: CGImage) {
-        let ratio = min(1, 900.0 / Double(max(image.width, image.height)))
+        let ratio = min(1, Self.maxDimension / Double(max(image.width, image.height)))
         width = max(1, Int(Double(image.width) * ratio))
         height = max(1, Int(Double(image.height) * ratio))
         guard
