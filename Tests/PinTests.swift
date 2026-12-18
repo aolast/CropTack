@@ -11,6 +11,7 @@ func testPinUX() {
         cell("茶",40,40),cell("2",160,40),cell("3",260,40)])
     let clean = layout.filteringIcons(true)
     check(layout.filteringIcons(false).fragments.count == 9 && clean.fragments.count == 8,"decorative glyph only")
+    testReviewData(clean)
     let expected = "Item\tCount\tPrice\nA\t\t12\n茶\t2\t3"
     check(TextTable(clean)?.tsv == expected,"TSV includes blank cells")
     check(TextTable(TextLayout(lines:[cell("short line",0,10),cell("longer line",0,40)])) == nil,"no table for prose")
@@ -44,6 +45,7 @@ func testPinUX() {
     }
     b.picture.resetReading()
     guard !quietTests else { return }
+    testReviewWindow(a,board:board)
     a.orderFrontRegardless(); b.orderFrontRegardless()
     let solo = SoloPins()
     solo.toggle(a,among:[a,b,hidden])

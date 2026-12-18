@@ -24,8 +24,10 @@ class Pin: KeyPanel {
     private(set) var lift: PinShadow?
     private var shadowScheduled = false
     private(set) var glow = !UserDefaults.standard.bool(forKey: "disableGlow")
-    private var table: TextTable?
-    private var checkedTable = false
+    var tables = [TextTable]()
+    private(set) var gridEditor: TableEditor?
+    private(set) var proof: ProofStrip?
+    var reviewing: Bool { gridEditor != nil || proof != nil }
     private var rawLayout: TextLayout?
     private var scale: CGFloat = 1
     private var feedback: PinFeedback?
@@ -112,7 +114,7 @@ class Pin: KeyPanel {
     }
 
     @objc private func viewportChanged() {
-        if !zooming { positionLens(); picture.refreshLinks() }
+        if !zooming { positionLens(); picture.refreshLinks(); positionReview() }
         guard !hasOpaqueImage, !zooming else { return }
         lift?.update(self)
     }
@@ -126,7 +128,7 @@ class Pin: KeyPanel {
     }
 
     override func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {
-        if place == .out { lens?.dismiss(); picture.hideLinks() }
+        if place == .out { endReview(); lens?.dismiss(); picture.hideLinks() }
         super.order(place,relativeTo:otherWin)
         syncLiveStream()
         syncShadow()
@@ -166,7 +168,6 @@ class Pin: KeyPanel {
             job = nil
             deferredCopy = nil
             rawLayout = nil
-            table = nil
             picture.resetReading()
             picture.finishReading(nil)
             // An unchanged edit session may have retained the original pixels for redo.
@@ -211,26 +212,59 @@ class Pin: KeyPanel {
     // MARK: - Text recognition and selection
 
     private func applyText() {
-        checkedTable = false
-        table = nil
         guard let layout = rawLayout?.filteringIcons(ignoreIcons) else { return }
         picture.resetReading()
         picture.finishReading(columnMode ? layout.columns() : layout)
     }
-    private func detectedTable() -> TextTable? {
-        guard let layout = picture.layoutText else { return nil }
-        if !checkedTable {
-            table = TextTable(layout)
-            checkedTable = true
-        }
-        return table
-    }
     @objc func copyTable() {
-        guard let table = detectedTable() else { PinFeedback.notify(L10n.tableMissing, kind: .info, near: self); return }
-        let text = table.tsv
-        board.clearContents()
-        board.setString(text, forType: .string)
-        board.setString(text, forType: NSPasteboard.PasteboardType("public.utf8-tab-separated-values-text"))
+        guard let table = tables.first else { PinFeedback.notify(L10n.tableMissing, kind: .info, near: self); return }
+        copyGrid(table.cells, format: .tsv)
+    }
+
+    func copyGrid(_ cells: [[String]], format: TableOutput) {
+        let text = format.render(cells)
+        copyText(text)
+        if format == .tsv {
+            board.setString(text, forType: .init("public.utf8-tab-separated-values-text"))
+        } else if format == .csv {
+            board.setString(text, forType: .init("public.comma-separated-values-text"))
+        }
+    }
+
+    private func prepareReview() {
+        picture.hideLinks()
+        lens?.dismiss()
+        deferredCopy = nil
+        endReview()
+    }
+
+    func endReview() {
+        gridEditor?.detach()
+        gridEditor = nil
+        proof?.detach()
+        proof = nil
+    }
+
+    @objc func reviewText() {
+        guard !watching, editing == nil, picture.layoutText?.lines.isEmpty == false else { return }
+        prepareReview()
+        if picture.selectedText.isEmpty { picture.selectText() }
+        proof = ProofStrip()
+        proof?.start(on:self)
+    }
+
+    @objc func reviewTable() { startGrid(tables.isEmpty ? nil : 0) }
+    @objc func pickTable() { startGrid(nil) }
+    func startGrid(_ index: Int?) {
+        guard !watching, editing == nil, picture.layoutText?.lines.isEmpty == false else { return }
+        prepareReview()
+        picture.clearSelection()
+        gridEditor = TableEditor(pin:self,index:index)
+    }
+
+    private func positionReview() {
+        gridEditor?.viewport()
+        proof?.show(on:self)
     }
 
     private var requiresManualReading: Bool { bitmap.height > 4000 }
@@ -255,8 +289,6 @@ class Pin: KeyPanel {
         job?.cancel()
         deferredCopy = nil
         rawLayout = nil
-        table = nil
-        checkedTable = false
         picture.resetReading()
         state = { L10n.reading }
         let imageBounds = CGRect(origin:.zero,size:picture.imageSize)
@@ -286,10 +318,13 @@ class Pin: KeyPanel {
                     layout = TextLayout(lines: layout.fragments.map { $0.translated(dx: area.minX, dy: area.minY) })
                 }
                 self?.rawLayout = layout
-                self?.checkedTable = false
                 layout = layout.filteringIcons(self?.ignoreIcons ?? true)
                 if self?.columnMode == true { layout = layout.columns() }
-                self?.picture.finishReading(layout)
+                // Large page layouts may have thousands of fragments. Do not
+                // run alignment searches on the main thread while dragging.
+                let grids = layout.fragments.count > 100 ? await TextTable.detectPage(layout) : TextTable.detect(layout)
+                guard !Task.isCancelled else { return }
+                self?.picture.finishReading(layout,tables:grids)
                 if let self, deferredCopy == board.changeCount, !picture.selectedText.isEmpty {
                     copyText(picture.selectedText)
                 }
@@ -316,13 +351,14 @@ class Pin: KeyPanel {
                 symbol: opacity ? "circle.lefthalf.filled" : "plus.magnifyingglass")
     }
 
-    private func showHUD(_ text: String, symbol: String) {
+    func showHUD(_ text: String, symbol: String) {
         guard isVisible else { return }
         if feedback == nil { feedback = PinFeedback() }
         feedback?.show(text, on: self, symbol: symbol)
     }
 
     override func close() {
+        endReview()
         picture.hideLinks()
         watching = false
         syncLiveStream()
@@ -340,6 +376,19 @@ class Pin: KeyPanel {
     }
 
     override func sendEvent(_ event: NSEvent) {
+        if reviewing {
+            switch event.type {
+            case .rightMouseDown:
+                if gridEditor != nil { return }
+                endReview()
+            case .leftMouseDown:
+                if proof != nil { endReview() }
+                if event.clickCount >= 2 { return }
+            case .keyDown:
+                if handleReviewKey(event) { return }
+            default: break
+            }
+        }
         switch event.type {
         case .scrollWheel:
             if editing?.tools.handlePenWheel(event) == true { return }
@@ -355,7 +404,7 @@ class Pin: KeyPanel {
             return
         case .flagsChanged where editing != nil:
             editing?.canvas.updateModifiers(event.modifierFlags)
-        case .flagsChanged where picture.hasLinks || (!locked && [58, 61].contains(event.keyCode)):
+        case .flagsChanged where picture.hasInteractiveText || (!locked && [58, 61].contains(event.keyCode)):
             invalidateCursorRects(for: picture)
             picture.refreshLinks()
         case .leftMouseDown where event.clickCount == 2 && editing == nil && lens?.active != true:
@@ -422,6 +471,14 @@ class Pin: KeyPanel {
         setZoom(next, anchor: point)
     }
 
+    private func handleReviewKey(_ event: NSEvent) -> Bool {
+        if event.keyCode == 53, proof != nil { endReview(); return true }
+        if gridEditor?.handle(event) == true { return true }
+        let key = event.charactersIgnoringModifiers?.lowercased()
+        if event.modifierFlags.contains(.command) && key == "w" { endReview(); return true }
+        return !event.modifierFlags.contains(.command) || !["+", "=", "-", "0"].contains(key ?? "")
+    }
+
     private func handleShortcut(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
         if let editing {
@@ -443,6 +500,8 @@ class Pin: KeyPanel {
             }
             return true
         }
+        if !watching, flags == [.command,.shift], event.keyCode == 17 { reviewTable(); return true }
+        if !watching, flags == [.command,.shift], event.keyCode == 14 { reviewText(); return true }
         if flags == [.command, .shift], event.keyCode == 8 { copyTable(); return true }
         guard flags == .command else { return false }
         switch event.charactersIgnoringModifiers {
@@ -464,6 +523,7 @@ class Pin: KeyPanel {
         if let input = editing?.canvas.input, firstResponder === input {
             return input.performKeyEquivalent(with: event)
         }
+        if reviewing && handleReviewKey(event) { return true }
         return lens?.handle(event) == true || handleShortcut(event) || super.performKeyEquivalent(with: event)
     }
 
@@ -504,11 +564,17 @@ class Pin: KeyPanel {
         } else {
             if selected { add(L10n.copySelection, #selector(copySelection), "c", icon: "text.cursor") }
             add(L10n.copyAll, #selector(copyAll), enabled: picture.layoutText?.lines.isEmpty == false, icon: "text.alignleft")
-            let grid = detectedTable()
+            let readable = picture.layoutText?.lines.isEmpty == false
+            add(selected ? L10n.textReviewSelection : L10n.textReview, #selector(reviewText), "e", enabled:readable,
+                icon:"text.cursor").keyEquivalentModifierMask = [.command,.shift]
+            let grid = tables.first
             let label = grid.map { L10n.tableLabel(String($0.cells.count), String($0.cells[0].count)) } ?? L10n.copyTable
             let copy = add(label, #selector(copyTable), "c", enabled: grid != nil, icon: "tablecells")
             copy.keyEquivalentModifierMask = [.command, .shift]
             copy.toolTip = grid == nil ? L10n.tableMissing : L10n.tableHint
+            add(L10n.reviewTable, #selector(reviewTable), "t", enabled:readable,
+                icon:"tablecells").keyEquivalentModifierMask = [.command,.shift]
+            add(L10n.pickGrid, #selector(pickTable), enabled:readable, icon:"viewfinder")
             menu.addItem(.separator())
             add(L10n.edit, #selector(edit), "e", icon: "pencil.tip")
             add(L10n.save, #selector(save), "s", icon: "square.and.arrow.down")
@@ -563,7 +629,7 @@ class Pin: KeyPanel {
         showCodes(automatic:false)
     }
     private func suggestCodes() {
-        guard lens == nil, !ignoresMouseEvents, !requiresManualReading,
+        guard !reviewing, lens == nil, !ignoresMouseEvents, !requiresManualReading,
               AutomaticScan.allows(CGSize(width: bitmap.width, height: bitmap.height)) else { return }
         showCodes(automatic:true)
     }
@@ -663,6 +729,7 @@ class Pin: KeyPanel {
         zooming = false
         positionLens()
         picture.refreshLinks()
+        positionReview()
         syncShadow()
         if previousScale != scale && lens?.active != true { showFeedback(scale) }
     }
@@ -670,6 +737,7 @@ class Pin: KeyPanel {
     // MARK: - Editing and export
 
     @objc func edit() {
+        endReview()
         if watching { toggleLive() }
         if editing != nil { applyEditing(); return }
         lens?.dismiss()
@@ -759,18 +827,18 @@ class Pin: KeyPanel {
         job?.cancel()
         deferredCopy = nil
         rawLayout = nil
-        checkedTable = false
-        table = nil
         let ratio = picture.imageSize.width / CGFloat(bitmap.width)
         still = image
         document = model
+        endReview()
+        tables = []
         picture = PinView(image: image, size: CGSize(width: CGFloat(image.width)*ratio, height: CGFloat(image.height)*ratio))
         installPicture()
     }
 
     @objc private func dismiss() { close() }
     @objc private func copyBitmap() { copyImage(bitmap, to: board) }
-    @objc private func copyAll() { if let layout = picture.layoutText { copyText(layout.all) } }
+    @objc private func copyAll() { if let text = picture.allText { copyText(text) } }
     @objc private func copySelection() {
         if picture.hasPendingDrag {
             deferredCopy = board.changeCount
@@ -779,7 +847,7 @@ class Pin: KeyPanel {
         let text = picture.selectedText
         if text.isEmpty { copyBitmap() } else { copyText(text) }
     }
-    private func copyText(_ text: String) {
+    func copyText(_ text: String) {
         board.clearContents()
         board.setString(text, forType: .string)
     }

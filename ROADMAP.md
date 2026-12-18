@@ -12,6 +12,7 @@
 | 元素识别 | 悬停、父子层级、图标、曲线、圆形头像、浮动面板、拖动和取消 | `Tests/ElementTests.swift`、`Tests/ShapeTests.swift` |
 | 贴图 | 选字、原生拖动事件交接、焦点阴影、滚轮缩放、透明度、独显、关闭与释放 | `Tests/PinTests.swift`、`Tests/Features.swift` |
 | 文字识别 | 四种引擎、跨框和反向拖选、图标过滤、按栏阅读、表格复制 | `Tests/PinTests.swift`、`Tests/MLX.swift`、`Tests/Features.swift` |
+| OCR 校对 | 多表检测、手动截取、空格位、单元格校对、拆分与合并、区域复制和文本格式 | `Tests/TableReviewTests.swift`、`Tests/PinTests.swift` |
 | 扫码 | 自动筛查、中文二维码、Code 128、跨段定位、多码与去重、标记复用、取消和复制 | `Tests/BarcodeTests.swift` |
 | 滚动长图 | 强制手动框选、双向拼接、固定页眉页脚、回滚、跳页、重复内容和分段上限 | `Tests/Features.swift`、`Tests/Experience.swift` |
 | 语言与更新 | 中英文、回退、签名、组件换版、模拟下载、损坏拒绝和完整应用回滚 | `Tests/Localization.swift`、`Tests/OCRPacks.swift`、`Tests/UpdateTests.swift` |

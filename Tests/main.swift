@@ -162,6 +162,12 @@ func test() async {
         await testInlineEditing()
         exit(0)
     }
+    if CommandLine.arguments.contains("review-ocr") {
+        testPinUX()
+        testPinDragZones()
+        do { try await testTableImage() } catch { print(error); exit(1) }
+        exit(0)
+    }
     if CommandLine.arguments.contains("pin-drag") { testPinDragZones(); exit(0) }
     if CommandLine.arguments.contains("live-pin") { await testLivePin(); exit(0) }
     if CommandLine.arguments.contains("pin-perf") {

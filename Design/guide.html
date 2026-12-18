@@ -697,6 +697,9 @@ header .wrap{gap:clamp(18px,3vw,46px)}
     "回车提交，Esc 放弃。": "Return applies, Esc cancels.",
     "示例范围为 {0}–{1}，请输入整数。": "Enter an integer from {0} to {1}.",
     "输入超出示例范围或格式有误，已恢复原值。": "Invalid or out of range. Restored the previous value.",
+    "校对文字与表格": "Review text and tables",
+    "悬停看行列数，⇧⌘T 打开网格。拖选后复制，单击校对一格，Tab 前进，Esc 取消输入。⇧⌘E 校对所选文字。": "Hover for dimensions and press ⇧⌘T for the grid. Drag to copy a range. Click to edit a cell, Tab to advance and Esc to cancel input. Press ⇧⌘E to review selected text.",
+    "核对空白格、局部复制和缩放定位。拖动分隔线后一次撤销。检查输入法、取消校对和原图导出。": "Check empty cells, range copying and alignment at different zoom levels. Undo a divider drag in one step. Verify composition, cancellation and image export.",
     "交互规范": "Interaction",
     "在点击前看懂结果，在操作中看见变化，出错后能退回上一步。": "Make the outcome clear before a click, show changes as they happen and give people a way back.",
     "什么时候需要文字？": "When do controls need text?",
@@ -1595,6 +1598,7 @@ function interaction(){
  </div>
  ${rows([[tr('同一符号，不同场景'),tr('链条放在宽高之间表示约束两者。移到设置面板，写「锁定比例」。↗ 离开地址后，配上「打开链接」。')],
  [tr('截图辅助线'),tr('拖动选区时，{0} pt 虚线跟随指针。镜内同色实线指向当前像素，框内留空。按 G 临时切换两者。',t.guideWidth)],
+ [tr('校对文字与表格'),tr('悬停看行列数，⇧⌘T 打开网格。拖选后复制，单击校对一格，Tab 前进，Esc 取消输入。⇧⌘E 校对所选文字。')],
  [tr('窄屏与辅助功能'),tr('先去掉重复装饰，保留单位、风险和恢复动作。图文按钮只有一个焦点，纯图标提供可访问名称和提示，切换项还要读出状态。')]])}
  ${section(tr('标注手势'))+rows([
  [tr('线段与箭头'),tr('按住 ⇧ 画线段、箭头或多边形时，十字光标跟随吸附端点。')],
@@ -1752,6 +1756,7 @@ function checksForLanguage(){return [
  [tr('画布与选中项'),tr('在截图和贴图中切换 ⇧、⌥，核对静止指针下的预览。检查多选移动、取消、撤销以及导出图片中没有辅助线。')],
  [tr('单位与撤销'),tr('核对原图 px、逻辑 pt 和百分点。用 2× 下的 243 px 验证单位往返。连续滚动后一次撤销，切换目标分开撤销。')],
  [tr('交互和键盘'),tr('验证悬停、按下、选中、禁用、错误恢复、焦点返回、Tab 顺序、回车和 Esc。')],
+ [tr('校对文字与表格'),tr('核对空白格、局部复制和缩放定位。拖动分隔线后一次撤销。检查输入法、取消校对和原图导出。')],
  [tr('语言与外观'),tr('检查中文、英文、长链接、多行错误、深浅色、自定义主题色与系统辅助功能。')],
  [tr('性能和回归'),tr('在同一样本下记录首次和连续操作的延迟、CPU 与内存。运行本地化、参数核对、单元与相关窗口测试。')],
  [tr('文档同步'),tr('更新设计参数、组件用法与验收示例。运行 make design，再用 make check-design 比对手册数据。')]

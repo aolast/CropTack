@@ -142,6 +142,13 @@ Use **source px** for annotations regardless of canvas zoom and **pt** for inter
 2. **Provide immediate feedback.** Update the value and preview in place. Preserve pointer position, canvas location and insertion point. Stop at limits without wrapping. Let already oversized marks move gradually back into range. Without a selection, preset the next stroke. Otherwise update applicable selected marks.
 3. **Group undo.** Combine a continuous adjustment of one property on one mark. Split on a new gesture, device, target, property or a gap over 0.4 seconds. A return to the starting value or a blocked step leaves no empty entry. Commit changes during text editing with that edit.
 
+### Reviewing OCR on a pin
+
+Links, text and tables share [InlinePanel](Sources/InlinePanel.swift) for anchoring, screen avoidance and editing shortcuts. Hovering a table reveals its dimensions outside the pin without taking focus. Allow the pointer to cross the gap. Ordinary text drags retain priority. Show a grid or input only on request. Use the link row height and radius, separate content from actions and label the copy scope.
+
+- Press ⇧⌘T or choose Review Table. Drag or use headers to select a range. Offer whole rows and columns in the actions menu when headers do not fit. Keep the image visible and show the recognized or corrected value in the field. Tab and Shift-Tab move horizontally. Return moves down. In grid adjustment, drag interior dividers only. One drag creates one undo step.
+- Press ⇧⌘E or use the context menu to review selected text, defaulting to all recognized text. Return copies and Shift-Return inserts a line break. Respect input method composition. Escape cancels the draft before leaving each mode. Keep grids and corrections out of the image and clear them on recognition.
+
 ### Focus, dismissal and recovery
 
 - Background checks keep focus where it is. Show the available version in the menu and General settings. Keep Check for Updates keyboard accessible when automatic checks are off. Cancel keeps the current version. If pins or tasks block a restart, explain how to retry.

@@ -35,7 +35,7 @@ private final class OpenLinkButton: NSButton {
 
 // Hover is passive. A click on the recognized link pins the editor so the
 // pointer can cross other links and the gap between the two windows.
-final class LinkStrip: NSPanel, NSTextFieldDelegate {
+final class LinkStrip: InlinePanel, NSTextFieldDelegate {
     private typealias Layout = DesignTokens.Link
     private static let addressFont = DesignTokens.Font.address
     private let icon = NSImageView()
@@ -48,18 +48,9 @@ final class LinkStrip: NSPanel, NSTextFieldDelegate {
     private(set) var selected = false
     override var canBecomeKey: Bool { selected }
 
-    init() {
-        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        isReleasedWhenClosed = false
-        animationBehavior = .none
+    override init() {
+        super.init()
         ignoresMouseEvents = true
-        hidesOnDeactivate = false
-        backgroundColor = .clear
-        isOpaque = false
-        hasShadow = true
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        let surface = FloatingSurface(radius: Layout.height / 2)
-        contentView = surface
         icon.image = FloatingSymbol.image("link", size: DesignTokens.Symbol.small)
         icon.contentTintColor = .secondaryLabelColor
         surface.addSubview(icon)
@@ -108,12 +99,7 @@ final class LinkStrip: NSPanel, NSTextFieldDelegate {
             makeKey()
             destination.selectText(nil)
             // A path or query may contain literal double hyphens and quotes.
-            if let editor = destination.currentEditor() as? NSTextView {
-                editor.isAutomaticDashSubstitutionEnabled = false
-                editor.isAutomaticQuoteSubstitutionEnabled = false
-                editor.isAutomaticTextReplacementEnabled = false
-                editor.isAutomaticSpellingCorrectionEnabled = false
-            }
+            if let editor = destination.currentEditor() as? NSTextView { configure(editor) }
         }
     }
 
@@ -139,19 +125,7 @@ final class LinkStrip: NSPanel, NSTextFieldDelegate {
         let extra: CGFloat = errorWidth > 0 ? Layout.errorRow : 0
         let rowHeight = Layout.height
         let height = rowHeight + extra
-        let x = min(space.maxX - width, max(space.minX, anchor.midX - width / 2))
-        let below = anchor.minY - height - DesignTokens.Surface.anchorGap
-        let above = anchor.maxY + DesignTokens.Surface.anchorGap
-        let y: CGFloat
-        if below >= space.minY { y = below }
-        else if above + height <= space.maxY { y = above }
-        else {
-            let linkY = pin.picture.convert(current, to: nil).midY
-            y = linkY < anchor.height / 2 ? space.maxY - height : space.minY
-        }
-        let target = CGRect(x: round(x), y: round(y), width: width, height: height)
-        guard frame != target else { return }
-        setFrame(target, display: false)
+        guard position(on: pin, targetRect: current, width: width, height: height) else { return }
         invalid.frame = CGRect(x: 14, y: 6, width: width - 28, height: 16)
         let axis = extra + rowHeight / 2
         let side = DesignTokens.Symbol.side
@@ -197,23 +171,6 @@ final class LinkStrip: NSPanel, NSTextFieldDelegate {
         guard selected, let pin = parent as? Pin, let url = address else { return }
         hide()
         pin.picture.openLink(url)
-    }
-
-    override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        // The menu-bar app has no standard Edit menu to route field shortcuts.
-        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        if let editor = destination.currentEditor() as? NSTextView, flags == .command || flags == [.command, .shift] {
-            switch event.charactersIgnoringModifiers?.lowercased() {
-            case "a": editor.selectAll(nil)
-            case "c": editor.copy(nil)
-            case "x": editor.cut(nil)
-            case "v": editor.pasteAsPlainText(nil)
-            case "z": if flags.contains(.shift) { editor.undoManager?.redo() } else { editor.undoManager?.undo() }
-            default: return super.performKeyEquivalent(with: event)
-            }
-            return true
-        }
-        return super.performKeyEquivalent(with: event)
     }
 
     override func cancelOperation(_ sender: Any?) {
