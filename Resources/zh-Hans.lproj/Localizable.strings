@@ -21,7 +21,11 @@
 "reading" = "正在识别文字…";
 "fallback" = "已回退至 Apple Vision";
 "noText" = "%@ · 未识别到文字";
-"selectText" = "%@ · 拖选文字后按 ⌘C";
+"selectText" = "%1$@ · 拖选文字 · %2$@ 拖动框选 · ⌘C 复制";
+"areaModifier" = "框选文字修饰键";
+"areaModifierHelp" = "按住此键拖动可框选一列文字。⌘ 单击仍可打开链接。";
+"areaCommand" = "Command（⌘）";
+"areaControl" = "Control（⌃）";
 "linkAddress" = "网址";
 "invalidLink" = "请输入有效的 HTTP 或 HTTPS 网址。";
 "readFailed" = "文字识别失败";

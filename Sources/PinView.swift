@@ -1,18 +1,41 @@
 import AppKit
 
+enum TextAreaModifier: String, CaseIterable {
+    case command, control
+
+    static let key = "textAreaModifier"
+    static var current: Self {
+        get { Self(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .command }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: key) }
+    }
+
+    var title: String { self == .command ? L10n.areaCommand : L10n.areaControl }
+    var symbol: String { self == .command ? "⌘" : "⌃" }
+    var flag: NSEvent.ModifierFlags { self == .command ? .command : .control }
+}
+
 final class PinView: NSView {
     // Keep the source coordinate space stable across fractional zoom cycles.
     let imageSize: CGSize
+    private struct AreaDrag {
+        let start: CGPoint
+        var end: CGPoint
+        let previous: (text: String, rects: [CGRect])
+        var released = false
+    }
+    private enum LinkAction { case edit, open, openOrBox }
     private enum Gesture {
         // Keep the original mouseDown only while the button is held.
         case pending(CGPoint, CGPoint, NSEvent?)
         case select(TextLayout.Position)
-        case link(TextLayout.Position, TextLink, CGPoint, direct: Bool)
+        case area(AreaDrag)
+        case link(TextLayout.Position, TextLink, CGPoint, LinkAction)
         case export(String?)
     }
     private(set) var selectedRects = [CGRect]()
     private var gesture: Gesture?
     private let highlight = CAShapeLayer()
+    private var marquee: CAShapeLayer?
     private let picture = CALayer()
     private var tableHint: TableHint?
     private var corrections = [[CGRect]:String]()
@@ -44,6 +67,7 @@ final class PinView: NSView {
     private var recognizing = true
     var hasPendingDrag: Bool {
         if case let .pending(a, b, _) = gesture { return a != b }
+        if case let .area(drag) = gesture { return recognizing && drag.start != drag.end }
         return false
     }
     var onNewGesture: (() -> Void)?
@@ -127,18 +151,23 @@ final class PinView: NSView {
 
     override func resetCursorRects() {
         let visible = visibleRect
-        let interior = textInterior
-        if (window as? Pin)?.locked == false {
+        let areaMode = canSelectArea(with: NSEvent.modifierFlags)
+        if areaMode {
+            addCursorRect(visible, cursor: .crosshair)
+        } else if (window as? Pin)?.locked == false {
             addCursorRect(visible, cursor: Self.moveCursor)
             if NSEvent.modifierFlags.contains(.option) { return }
             if recognizing {
-                addCursorRect(interior, cursor: .arrow)
+                addCursorRect(textInterior, cursor: .arrow)
                 return
             }
         }
-        for line in layoutText?.lines ?? [] {
-            let area = line.hitArea.intersection(interior)
-            if !area.isEmpty { addCursorRect(area, cursor: .iBeam) }
+        let interior = textInterior
+        if !areaMode {
+            for line in layoutText?.lines ?? [] {
+                let area = line.hitArea.intersection(interior)
+                if !area.isEmpty { addCursorRect(area, cursor: .iBeam) }
+            }
         }
         for link in layoutText?.links ?? [] {
             let area = link.rect.intersection(interior)
@@ -199,7 +228,8 @@ final class PinView: NSView {
             showLink(link,on:pin)
         } else {
             linkStrip?.hide()
-            if selectedText.isEmpty, let i = pin.tables.firstIndex(where: { $0.bounds.contains(point) }) {
+            if selectedText.isEmpty, !pin.tables.isEmpty, !canSelectArea(with: flags),
+               let i = pin.tables.firstIndex(where: { $0.bounds.contains(point) }) {
                 if tableHint == nil { tableHint = TableHint() }
                 tableHint?.preview(i,on:pin)
             } else if tableHint?.parent != nil { tableHint?.leave() }
@@ -212,6 +242,7 @@ final class PinView: NSView {
             pin.tables = []
         }
         recognizing = true
+        removeMarquee()
         gesture = nil
         layoutText = nil
         show("", [])
@@ -224,7 +255,10 @@ final class PinView: NSView {
         recognizing = false
         layoutText = layout
         // Text selection can finish after release. Never start a window move then.
-        if case let .pending(start, end, down) = gesture {
+        if case let .area(drag) = gesture {
+            selectArea(drag)
+            if drag.released { gesture = nil }
+        } else if case let .pending(start, end, down) = gesture {
             gesture = nil
             if let anchor = layout?.position(at: start) {
                 if down != nil { gesture = .select(anchor) }
@@ -244,8 +278,19 @@ final class PinView: NSView {
         pin.performDrag(with: down)
     }
 
-    private func isCommandClick(_ event: NSEvent) -> Bool {
+    private func canSelectArea(with flags: NSEvent.ModifierFlags) -> Bool {
+        let keys = flags.intersection([.command, .control, .option, .shift])
+        return (keys == .command || keys == .control) && keys == TextAreaModifier.current.flag &&
+            (recognizing || layoutText?.lines.isEmpty == false)
+    }
+
+    private func commandOnly(_ event: NSEvent) -> Bool {
         event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command
+    }
+
+    private func beginArea(at point: CGPoint) {
+        hideLinks()
+        gesture = .area(AreaDrag(start: point, end: point, previous: (selectedText, selectedRects)))
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -255,6 +300,15 @@ final class PinView: NSView {
         if window?.isKeyWindow != true { window?.makeKeyAndOrderFront(nil) }
         if window?.firstResponder !== self { window?.makeFirstResponder(self) }
         let point = convert(event.locationInWindow, from: nil)
+        let areaMode = canSelectArea(with: event.modifierFlags)
+        if commandOnly(event), let link = link(at: point), let anchor = layoutText?.position(at: point) {
+            gesture = .link(anchor, link, event.locationInWindow, areaMode ? .openOrBox : .open)
+            return
+        }
+        if areaMode {
+            beginArea(at: point)
+            return
+        }
         if event.modifierFlags.contains(.shift) {
             gesture = .export(nil)
             return
@@ -266,15 +320,13 @@ final class PinView: NSView {
             return
         }
         let anchor = layoutText?.position(at: point)
-        let link = link(at: point)
-        let direct = link != nil && isCommandClick(event)
-        if !direct, anchor != nil, selectedRects.contains(where: { $0.contains(point) }) {
+        if anchor != nil, selectedRects.contains(where: { $0.contains(point) }) {
             gesture = .export(selectedText)
             return
         }
-        if !direct && !selectedRects.isEmpty { show("", []) }
-        if let anchor, let link {
-            gesture = .link(anchor, link, event.locationInWindow, direct: direct)
+        if !selectedRects.isEmpty { show("", []) }
+        if let anchor, let link = link(at: point) {
+            gesture = .link(anchor, link, event.locationInWindow, .edit)
         } else if let anchor {
             gesture = .select(anchor)
         } else if recognizing {
@@ -289,6 +341,17 @@ final class PinView: NSView {
         switch gesture {
         case let .pending(start, _, down):
             gesture = .pending(start, convert(event.locationInWindow, from: nil), down)
+        case var .area(drag):
+            guard !drag.released else { return }
+            autoscroll(with: event)
+            drag.end = convert(event.locationInWindow, from: nil)
+            drag.released = event.type == .leftMouseUp
+            if drag.released { removeMarquee() } else { drawMarquee(drag) }
+            gesture = drag.released && !recognizing ? nil : .area(drag)
+            selectArea(drag)
+        case let .link(_, _, start, .openOrBox):
+            beginArea(at: convert(start, from: nil))
+            mouseDragged(with: event)
         case let .link(anchor, _, _, _), let .select(anchor):
             // Dragging back over the original link must not reactivate it.
             gesture = .select(anchor)
@@ -302,23 +365,31 @@ final class PinView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if case .area = gesture {
+            mouseDragged(with: event)
+            return
+        }
         if case let .pending(start, _, _) = gesture {
             gesture = .pending(start, convert(event.locationInWindow, from: nil), nil)
             return
         }
         if case .export = gesture { show("", []) }
-        if case let .link(anchor, link, start, direct) = gesture {
+        if case let .link(anchor, link, start, action) = gesture {
             let end = event.locationInWindow
             let point = convert(end, from: nil)
             gesture = nil
             if let pin = window as? Pin, hypot(end.x - start.x, end.y - start.y) < 3,
                textInterior.contains(point), link.rect.contains(point) {
-                if direct && isCommandClick(event) {
+                if action == .edit {
+                    showLink(link, on: pin, select: true)
+                } else if commandOnly(event) {
                     hideLinks()
                     openLink(link.url)
-                } else if !direct {
-                    showLink(link, on: pin, select: true)
                 }
+                return
+            } else if action == .openOrBox {
+                beginArea(at: convert(start, from: nil))
+                mouseDragged(with: event)
                 return
             } else {
                 extend(from: anchor, to: point)
@@ -333,6 +404,42 @@ final class PinView: NSView {
         guard let layoutText, let end = layoutText.position(at: point, clamp: true) else { return }
         let selection = layoutText.selection(from: anchor, to: end)
         show(selection.text, selection.rects)
+    }
+
+    private func selectArea(_ drag: AreaDrag) {
+        guard let layoutText else { return }
+        let selection = layoutText.rectangularSelection(from: drag.start, to: drag.end)
+        if selectedRects != selection.rects { show(selection.text, selection.rects) }
+    }
+
+    private func drawMarquee(_ drag: AreaDrag) {
+        if marquee == nil {
+            let outline = CAShapeLayer()
+            let unit = convert(CGSize(width: 1, height: 1), from: nil).width
+            outline.frame = bounds
+            outline.actions = ["path": NSNull()]
+            outline.strokeColor = AppColor.accent.color.cgColor
+            outline.fillColor = AppColor.accent.color.withAlphaComponent(DesignTokens.Color.hover).cgColor
+            outline.lineWidth = unit
+            outline.lineDashPattern = [NSNumber(value: 4 * unit), NSNumber(value: 3 * unit)]
+            layer?.addSublayer(outline)
+            marquee = outline
+        }
+        let box = CGRect(origin: drag.start, size: .zero).union(CGRect(origin: drag.end, size: .zero))
+        marquee?.path = CGPath(rect: box, transform: nil)
+    }
+
+    private func removeMarquee() {
+        marquee?.removeFromSuperlayer()
+        marquee = nil
+    }
+
+    func cancelAreaSelection() -> Bool {
+        guard case let .area(drag) = gesture else { return false }
+        gesture = nil
+        removeMarquee()
+        show(drag.previous.text, drag.previous.rects)
+        return true
     }
 
     func selectText() {

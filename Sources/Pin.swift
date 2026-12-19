@@ -334,7 +334,7 @@ class Pin: KeyPanel {
                     let empty = self?.picture.layoutText?.lines.isEmpty != false
                     let name = fallback ? L10n.fallback : engine.name
                     let source = visible ? L10n.visibleText(name) : name
-                    return empty ? L10n.noText(source) : L10n.selectText(source)
+                    return empty ? L10n.noText(source) : L10n.selectText(source, TextAreaModifier.current.symbol)
                 }
             } catch {
                 guard !Task.isCancelled else { return }
@@ -413,7 +413,8 @@ class Pin: KeyPanel {
             return
         case .flagsChanged where editing != nil:
             editing?.canvas.updateModifiers(event.modifierFlags)
-        case .flagsChanged where picture.hasInteractiveText || (!locked && [58, 61].contains(event.keyCode)):
+        case .flagsChanged where picture.hasInteractiveText || [54, 55, 59, 62].contains(event.keyCode) ||
+            !event.modifierFlags.isDisjoint(with: [.command, .control]) || (!locked && [58, 61].contains(event.keyCode)):
             invalidateCursorRects(for: picture)
             picture.refreshLinks()
         case .leftMouseDown where event.clickCount == 2 && editing == nil && lens?.active != true:
@@ -437,6 +438,7 @@ class Pin: KeyPanel {
             if editing?.canvas.handlePathKey(event) == true { return }
             if lens?.handle(event) == true { return }
             if event.keyCode == 53 {
+                if picture.cancelAreaSelection() { deferredCopy = nil; return }
                 if picture.cancelLinkSelection() { return }
                 if editing != nil { cancelEditing() } else { close() }
                 return

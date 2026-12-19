@@ -152,6 +152,8 @@ In Text Recognition settings, click Test OCR Speed or use Tab and Space. Show pr
 
 ### Reviewing OCR on a pin
 
+Drag to select a continuous range in reading order. In Settings → Pins, choose Command (default) or Control for rectangular text selection. Use the mouse or Tab, Space and arrow keys. Esc dismisses the menu without changing the key. The choice is saved and applies to the next drag on existing pins. Hold the chosen key and drag anywhere on the pin to show a dashed rectangle and highlight only the characters inside it on each line. Choose the mode at mouse-down, ahead of moving the pin or dragging selected text out. Command-click opens a link. Dragging back to the press point never opens it. Esc during the drag restores the previous selection. Drag again to replace it. Selection leaves image undo history untouched. ⌘C copies the highlights with line breaks. ⌘A selects all text. For tables, ⇧⌘T also offers column selection in the grid. Shift-drag still exports PNG.
+
 Links, text and tables share [InlinePanel](Sources/InlinePanel.swift) for anchoring, screen avoidance and editing shortcuts. Hovering a table reveals its dimensions outside the pin without taking focus. Allow the pointer to cross the gap. Ordinary text drags retain priority. Show a grid or input only on request. Use the link row height and radius, separate content from actions and label the copy scope.
 
 - Press ⇧⌘T or choose Review Table. Drag or use headers to select a range. Offer whole rows and columns in the actions menu when headers do not fit. Keep the image visible and show the recognized or corrected value in the field. Tab and Shift-Tab move horizontally. Return moves down. In grid adjustment, drag interior dividers only. One drag creates one undo step.

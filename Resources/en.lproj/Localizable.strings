@@ -21,7 +21,11 @@
 "reading" = "Recognizing text…";
 "fallback" = "Switched to Apple Vision";
 "noText" = "%@ · No text found";
-"selectText" = "%@ · Drag to select text, then press ⌘C";
+"selectText" = "%1$@ · Drag to select · %2$@-drag for a rectangle · ⌘C to copy";
+"areaModifier" = "Modifier for rectangular text selection";
+"areaModifierHelp" = "Hold this key and drag to select a column of text. Command-click still opens a link.";
+"areaCommand" = "Command (⌘)";
+"areaControl" = "Control (⌃)";
 "linkAddress" = "Web address";
 "invalidLink" = "Enter a valid HTTP or HTTPS web address.";
 "readFailed" = "Text recognition failed";

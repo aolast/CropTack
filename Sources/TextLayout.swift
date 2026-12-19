@@ -199,12 +199,39 @@ struct TextLayout: Sendable {
 
     func selection(from a: Position, to b: Position) -> (text: String, rects: [CGRect]) {
         let lower = min(a, b), upper = max(a, b)
-        var parts = [String](), rects = [CGRect]()
-        for i in lower.line...upper.line {
-            let line = lines[i]
+        return selection(in: lower.line...upper.line) { i, line in
             let start = i == lower.line ? lower.offset : 0
             let end = i == upper.line ? upper.offset : line.stops.count - 1
-            guard end > start else { continue }
+            return start..<end
+        }
+    }
+
+    func rectangularSelection(from a: CGPoint, to b: CGPoint) -> (text: String, rects: [CGRect]) {
+        guard a != b else { return ("", []) }
+        let left = min(a.x, b.x), right = max(a.x, b.x)
+        let bottom = min(a.y, b.y), top = max(a.y, b.y)
+        return selection(in: lines.indices) { _, line in
+            guard line.rect.maxY > bottom, line.rect.minY < top,
+                  line.rect.maxX > left, line.rect.minX <= right else { return nil }
+            // Include character centers on either edge, even on a reverse drag.
+            let start = line.offset(at: left.nextDown)
+            let end = line.offset(at: right)
+            if start < end { return start..<end }
+            // A straight vertical stroke can pass through a glyph off-center.
+            let x = (left + right) / 2
+            guard x >= line.rect.minX, x < line.rect.maxX,
+                  let i = line.stops.firstIndex(where: { $0 > x }) else { return nil }
+            return (i - 1)..<i
+        }
+    }
+
+    private func selection(in indices: some Sequence<Int>, offsets: (Int, TextLine) -> Range<Int>?)
+        -> (text: String, rects: [CGRect]) {
+        var parts = [String](), rects = [CGRect]()
+        for i in indices {
+            let line = lines[i]
+            guard let range = offsets(i, line), !range.isEmpty else { continue }
+            let start = range.lowerBound, end = range.upperBound
             parts.append(String(line.text.dropFirst(start).prefix(end - start)))
             rects.append(CGRect(x: line.stops[start], y: line.rect.minY,
                                 width: line.stops[end] - line.stops[start], height: line.rect.height))

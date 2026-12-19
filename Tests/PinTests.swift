@@ -10,6 +10,20 @@ func testPinUX() {
         cell("A",40,70),cell("12",260,70),
         cell("茶",40,40),cell("2",160,40),cell("3",260,40)])
     let clean = layout.filteringIcons(true)
+    let column = clean.rectangularSelection(from: CGPoint(x: 159, y: 120), to: CGPoint(x: 211, y: 35))
+    check(column.text == "Count\n2" && column.rects.map(\.width) == [50, 10],
+          "skip missing cells and neighboring columns")
+    let lines = TextLayout(lines: [cell("甲乙丙丁", 0, 60), cell("a👋🏻cd", 0, 40), cell("1234", 0, 20)])
+    let first = CGPoint(x: 15, y: 69), last = CGPoint(x: 25, y: 25)
+    let block = lines.rectangularSelection(from: last, to: first)
+    check(block.text == "乙丙\n👋🏻c\n23" && block.rects == [60,40,20].map { CGRect(x: 10,y: $0,width: 20,height: 16) },
+          "reverse rectangle includes both edges and keeps graphemes intact")
+    check(lines.rectangularSelection(from: first, to: last).text == block.text &&
+          lines.rectangularSelection(from: first, to: first).text.isEmpty &&
+          lines.rectangularSelection(from: CGPoint(x: 2,y: 58), to: CGPoint(x: 35,y: 59)).rects.isEmpty,
+          "rectangle direction, single click and blank gap")
+    check(lines.rectangularSelection(from: CGPoint(x: 12, y: 70), to: CGPoint(x: 12, y: 28)).text == "乙\n👋🏻\n2",
+          "straight vertical stroke selects the character under it")
     check(layout.filteringIcons(false).fragments.count == 9 && clean.fragments.count == 8,"decorative glyph only")
     testReviewData(clean)
     let expected = "Item\tCount\tPrice\nA\t\t12\n茶\t2\t3"
@@ -233,6 +247,11 @@ private final class DragProbePin: Pin {
 
 @MainActor
 func testPinDragZones() {
+    let prefs = UserDefaults.standard
+    let previous = prefs.object(forKey: TextAreaModifier.key)
+    defer { prefs.set(previous, forKey: TextAreaModifier.key) }
+    prefs.removeObject(forKey: TextAreaModifier.key)
+    check(TextAreaModifier.current == .command, "default to Command for area selection")
     let board = NSPasteboard.withUniqueName()
     let pin = DragProbePin(image: rgbaContext(480, 160)!.makeImage()!,
         frame: CGRect(x: 120, y: 160, width: 240, height: 80), board: board, postpone: true)
@@ -275,6 +294,40 @@ func testPinDragZones() {
     mouse(.leftMouseDown, 7,96)
     mouse(.leftMouseUp, 60,96)
     check(pin.picture.selectedText == "abc", "rim stays five screen points after zoom")
+    let moves = pin.starts.count
+    mouse(.leftMouseDown, 80, 118, flags: .command)
+    mouse(.leftMouseDragged, 120, 56, flags: .command)
+    check(pin.picture.selectedText == "ef\nef", "Command drag starts in a gap at 2x zoom")
+    mouse(.leftMouseUp, 120, 16)
+    check(pin.picture.selectedText == "ef\nef\nef" && pin.starts.count == moves,
+          "rectangle uses release position and keeps its mode when Command is lifted")
+    pin.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+        windowNumber: pin.windowNumber, context: nil, characters: "c", charactersIgnoringModifiers: "c",
+        isARepeat: false, keyCode: 8)!)
+    check(board.string(forType: .string) == "ef\nef\nef", "copy only highlighted column")
+    TextAreaModifier.current = .control
+    mouse(.leftMouseDown, 90, 96, flags: .control)
+    mouse(.leftMouseDragged, 110, 48)
+    check(pin.picture.selectedText == "ef\nef", "existing pin uses Control immediately")
+    pin.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+        windowNumber: pin.windowNumber, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
+        isARepeat: false, keyCode: 53)!)
+    mouse(.leftMouseUp, 110, 48)
+    check(pin.isVisible && pin.picture.selectedText == "ef\nef\nef", "Escape restores previous selection")
+    pin.picture.resetReading()
+    mouse(.leftMouseDown, 2, 140, flags: .control)
+    mouse(.leftMouseDragged, 18, 96)
+    mouse(.leftMouseUp, 18, 96)
+    check(pin.picture.hasPendingDrag, "remember area during recognition")
+    pin.picture.finishReading(layout)
+    check(pin.picture.selectedText == "a\na" && pin.starts.count == moves && !pin.picture.hasPendingDrag,
+          "complete a rectangle starting at the rim after release")
+    pin.picture.clearSelection()
+    mouse(.leftMouseDown, 80, 138, flags: .command)
+    mouse(.leftMouseUp, 120, 96, flags: .command)
+    check(pin.picture.selectedText == String(line.dropFirst(4)) + "\nabcdef", "inactive modifier selects continuously")
+    pin.picture.clearSelection()
+    TextAreaModifier.current = .command
     pin.setZoom(0.25)
     move(2,12)
     mouse(.leftMouseDown, 10,12)
@@ -427,6 +480,11 @@ func testPinDragZones() {
     check(strip() == nil, "no hint while selecting")
     mouse(.leftMouseUp, 150, 48)
     check(opened.isEmpty && pin.picture.selectedText == "example", "dragging inside a link selects text")
+    mouse(.leftMouseDown, 90, 48, flags: .command)
+    mouse(.leftMouseDragged, 120, 48, flags: .command)
+    mouse(.leftMouseUp, 120, 48, flags: .command)
+    check(pin.picture.selectedText == "xam" && strip() == nil && opened.isEmpty,
+          "rectangle takes priority over link handling and dragging selected text out")
     mouse(.leftMouseDown, 30, 48, flags: .command)
     mouse(.leftMouseDragged, 140, 48, flags: .command)
     mouse(.leftMouseUp, 30, 48, flags: .command)
@@ -444,6 +502,14 @@ func testPinDragZones() {
     mouse(.leftMouseDown, 370, 96, flags: .command)
     mouse(.leftMouseUp, 370, 96, flags: .command)
     check(opened == [address, address] && pin.picture.selectedText == address, "Command-click preserves selected text at zoom")
+    TextAreaModifier.current = .control
+    mouse(.leftMouseDown, 370, 96, flags: .command)
+    mouse(.leftMouseUp, 370, 96, flags: .command)
+    check(opened.popLast() == address && opened.count == 2, "Command-click also works in Control mode")
+    mouse(.leftMouseDown, 180, 96, flags: .control)
+    mouse(.leftMouseUp, 240, 96, flags: .control)
+    check(pin.picture.selectedText == "xam" && opened.count == 2, "Control drag across a selected link")
+    TextAreaModifier.current = .command
     pin.picture.resetReading()
     pin.picture.finishReading(layout)
     check(strip() == nil && !pin.acceptsMouseMovedEvents, "no background tracking without links")

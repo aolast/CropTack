@@ -245,16 +245,28 @@ final class Settings: NSWindow {
             }
         case .pins:
             let shadow = prefs.bool(forKey: "disableGlow") ? 0 : prefs.bool(forKey: "lightShadow") ? 1 : 2
-            row("square.on.square", L10n.pinGlow, L10n.pinGlowHint,
-                menu([L10n.choiceOff, L10n.shadowLight, L10n.shadowStandard], index: shadow, action: #selector(changeShadow)))
+            let shadows = menu([L10n.choiceOff, L10n.shadowLight, L10n.shadowStandard],
+                               index: shadow, action: #selector(changeShadow))
+            shadows.toolTip = L10n.pinGlowHint
+            shadows.setAccessibilityHelp(L10n.pinGlowHint)
+            row("square.on.square", L10n.pinGlow, "", shadows)
             let hud = prefs.bool(forKey: "disableHUD") ? 0 : prefs.bool(forKey: "longHUD") ? 2 : 1
             let times = [DesignTokens.Feedback.hudSeconds, DesignTokens.Feedback.longHUDSeconds]
-            row("plus.magnifyingglass", L10n.hud, L10n.wheelHint,
-                menu([L10n.choiceOff] + times.map { L10n.hudDuration($0.formatted()) }, index: hud, action: #selector(changeHUD)))
+            let durations = menu([L10n.choiceOff] + times.map { L10n.hudDuration($0.formatted()) },
+                                 index: hud, action: #selector(changeHUD))
+            durations.toolTip = L10n.wheelHint
+            durations.setAccessibilityHelp(L10n.wheelHint)
+            row("plus.magnifyingglass", L10n.hud, "", durations)
+            let modifiers = TextAreaModifier.allCases
+            let modifier = menu(modifiers.map(\.title), index: modifiers.firstIndex(of: .current)!,
+                                action: #selector(changeAreaModifier))
+            modifier.toolTip = L10n.areaModifierHelp
+            modifier.setAccessibilityHelp(L10n.areaModifierHelp)
+            row("rectangle.dashed", L10n.areaModifier, "", modifier)
             check("play.rectangle", L10n.liveHUD, "disableLiveHUD")
             check("clock.arrow.circlepath", L10n.remember, "remember")
-            hint(L10n.moveHint, height: 22)
-            hint(L10n.dragHint, height: 22)
+            hint(L10n.moveHint, height: 19)
+            hint(L10n.dragHint, height: 19)
         case .text:
             let previous = OCRSpeedTest.previous()
             let engines = NSPopUpButton()
@@ -406,6 +418,9 @@ final class Settings: NSWindow {
     @objc private func changeHUD(_ sender: NSPopUpButton) {
         prefs.set(sender.indexOfSelectedItem == 0, forKey: "disableHUD")
         prefs.set(sender.indexOfSelectedItem == 2, forKey: "longHUD")
+    }
+    @objc private func changeAreaModifier(_ sender: NSPopUpButton) {
+        TextAreaModifier.current = TextAreaModifier.allCases[sender.indexOfSelectedItem]
     }
     @objc private func toggle(_ sender: NSControl) {
         guard let key = sender.identifier?.rawValue else { return }

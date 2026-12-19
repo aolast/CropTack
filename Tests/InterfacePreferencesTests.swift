@@ -70,6 +70,25 @@ func inspectPreferencePages() async {
         for page in [0,2,3,5] {
             panel.show(page: page)
             await snapshot("prefs-\(lang.rawValue)-\(page)")
+            if page == 2 {
+                let old = UserDefaults.standard.object(forKey: TextAreaModifier.key)
+                defer { UserDefaults.standard.set(old, forKey: TextAreaModifier.key) }
+                func modifierMenu() -> NSPopUpButton {
+                    let rows = panel.contentView!.subviews.flatMap(\.subviews).compactMap { $0 as? NSBox }
+                    check(rows.count == 5 && rows.allSatisfy { $0.superview!.bounds.contains($0.frame) },
+                          "all pin settings fit")
+                    return rows.flatMap { $0.contentView!.subviews }.compactMap { $0 as? NSPopUpButton }
+                        .first { $0.accessibilityLabel() == L10n.areaModifier }!
+                }
+                for choice in [TextAreaModifier.control, .command] {
+                    let menu = modifierMenu()
+                    menu.selectItem(withTitle: choice.title)
+                    check(menu.sendAction(menu.action, to: menu.target), "change text selection modifier")
+                    panel.reload()
+                    check(TextAreaModifier.current == choice && modifierMenu().title == choice.title,
+                          "persist selection modifier after reloading pin settings")
+                }
+            }
             if page == 3 {
                 let previous = UserDefaults.standard.object(forKey: "ocrSpeedTest")
                 defer { UserDefaults.standard.set(previous, forKey: "ocrSpeedTest") }
