@@ -125,6 +125,14 @@ async function check(browser, locale, width) {
     await page.click(selector);
   }
   await page.click('#number');
+  await page.click('#swatch');
+  await page.waitForSelector('#colors:popover-open [aria-checked=true]:focus');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  assert.match(await page.locator('#swatch').getAttribute('aria-label'),/#ff9500$/);
+  await page.click('#swatch');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#colors',{state:'hidden'});
   await page.click('[data-badge=Outline]');
   await page.click('[data-format=Uppercase]');
   const frame = await page.locator('#selection').boundingBox();

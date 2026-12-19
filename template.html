@@ -9,8 +9,8 @@
   <link rel="icon" href="CropTack-dark.svg">
   <link rel="stylesheet" href="style.css?v=2">
   <script defer src="site.js?v=4"></script>
-  <link rel="stylesheet" href="desktop.css?v=6">
-  <script type="module" src="desktop.js?v=6"></script>
+  <link rel="stylesheet" href="desktop.css?v=7">
+  <script type="module" src="desktop.js?v=7"></script>
 </head>
 <body>
 <header>
@@ -94,6 +94,8 @@
             <button id="copy" title="{{copyResult}}" aria-label="{{copyResult}}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 8h12v13H8zM5 16H3V3h12v2"/></svg></button><button id="pin" title="{{pinResult}}" aria-label="{{pinResult}}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12l-2 3v5l4 4H4l4-4V6z M12 15v7" fill="currentColor"/></svg></button><button id="done" title="{{done}}" aria-label="{{done}}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12l5 6L20 5"/></svg></button>
           </div>
           <div id="palette" data-px="{{pixels}}" data-color="{{color}}" hidden>
+            <button id="swatch" popovertarget="colors" title="{{color}}" aria-label="{{color}}" hidden></button>
+            <div id="colors" role="group" aria-label="{{color}}"></div>
             <button data-mode="rectangle" title="{{rectangle}}" aria-label="{{rectangle}}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2Z"/></svg></button>
             <button data-mode="ellipseTool" title="{{ellipseTool}}" aria-label="{{ellipseTool}}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12a10 7 0 1 0 20 0 10 7 0 1 0-20 0"/></svg></button>
             <button data-mode="redact" title="{{redact}}" aria-label="{{redact}}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v14H3z" fill="currentColor"/></svg></button>

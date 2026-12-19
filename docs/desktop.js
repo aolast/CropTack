@@ -1,5 +1,5 @@
 import { $, density, clamp, drawDesktop, drawNote, place } from './workspace.js';
-import { invalidatePatterns, markup, region, setupTools, selectTool, resetMarks, beginMark, redraw, beginEdit, cancelEdit } from './markup.js?v=6';
+import { invalidatePatterns, markup, region, setupTools, selectTool, resetMarks, beginMark, redraw, beginEdit, cancelEdit } from './markup.js?v=7';
 
 const stage = $('.stage');
 const box = $('#selection');
@@ -646,7 +646,7 @@ function expand() {
 $('#expand').onclick = expand;
 
 $('#desktop').addEventListener('keydown',e => {
-  if (review.open) return;
+  if (review.open || ($('#colors').hasAttribute('popover') && $('#colors').matches(':popover-open'))) return;
   if (e.key==='Escape') {
     if (cancelColumn) return cancelColumn();
     if (!form.hidden) form.hidden = true;

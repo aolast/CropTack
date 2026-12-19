@@ -9,8 +9,8 @@
   <link rel="icon" href="CropTack-dark.svg">
   <link rel="stylesheet" href="style.css?v=2">
   <script defer src="site.js?v=4"></script>
-  <link rel="stylesheet" href="desktop.css?v=6">
-  <script type="module" src="desktop.js?v=6"></script>
+  <link rel="stylesheet" href="desktop.css?v=7">
+  <script type="module" src="desktop.js?v=7"></script>
 </head>
 <body>
 <header>
@@ -94,6 +94,8 @@
             <button id="copy" title="Copy" aria-label="Copy"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 8h12v13H8zM5 16H3V3h12v2"/></svg></button><button id="pin" title="Pin" aria-label="Pin"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12l-2 3v5l4 4H4l4-4V6z M12 15v7" fill="currentColor"/></svg></button><button id="done" title="Done" aria-label="Done"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12l5 6L20 5"/></svg></button>
           </div>
           <div id="palette" data-px="%@ px" data-color="Color" hidden>
+            <button id="swatch" popovertarget="colors" title="Color" aria-label="Color" hidden></button>
+            <div id="colors" role="group" aria-label="Color"></div>
             <button data-mode="rectangle" title="Rectangle" aria-label="Rectangle"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2Z"/></svg></button>
             <button data-mode="ellipseTool" title="Ellipse" aria-label="Ellipse"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12a10 7 0 1 0 20 0 10 7 0 1 0-20 0"/></svg></button>
             <button data-mode="redact" title="Solid redaction" aria-label="Solid redaction"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v14H3z" fill="currentColor"/></svg></button>
@@ -168,7 +170,7 @@
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 3 7 7m-1-1-5 5-.5 4.5-9-9L10 9l5-5M10 14l-7 7"/></svg>Pin and select text<span>Press ⌥A to capture and Return to pin. Drag to select text or hold ⌘ and drag around a column. Press ⌘C to copy. In Settings → Pins, you can switch the modifier to ⌃.</span>
         </button>
         <button data-clip="Media/02-edit.mp4" aria-pressed="false">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 21 5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg>Edit Pin<span>Press ⌘E to edit. With the pen selected, scroll to resize it or hold ⌘ and scroll for opacity. Hold Shift for a straight segment and release to keep drawing. Label steps with numbers or letters.</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 21 5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg>Edit Pin<span>Press ⌘E to edit. Click the swatch to choose a color on narrow toolbars or with numbered markers. Scroll to resize the pen, ⌘-scroll for opacity, and hold Shift for straight lines.</span>
         </button>
         <button data-clip="Media/03-zoom.mp4" aria-pressed="false">
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 7v6m-3-3h6"/></svg>Zoom and adjust opacity<span>Scroll over a pin to zoom. Hold Control while scrolling to see the window underneath.</span>
