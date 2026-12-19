@@ -4,13 +4,13 @@
 
 [简体中文](README.md) · [User guide in Chinese](GUIDE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Pin screenshots above other windows, select text directly in the image, and press **⌘C** to copy it. CropTack is a native menu bar app. The current source supports Apple Silicon Macs running macOS 15.2 or later. It supports English and Simplified Chinese.
+Pin screenshots above other windows, select text directly in the image, and press **⌘C** to copy it. CropTack is a native menu bar app for Apple Silicon Macs with macOS 15.2 or later. It supports English and Simplified Chinese.
 
 [**Download for Mac**](https://github.com/aolast/CropTack/releases/latest) · [Build from source](#run-from-source)
 
 Open the arm64 DMG, drag CropTack into Applications, then grant screen recording access when prompted. Apple Vision works out of the box.
 
-The 0.4.0 DMG requires macOS 27. On macOS 15.2 through 26, use an app built from the current source or download [0.3.1](https://github.com/aolast/CropTack/releases/tag/v0.3.1). If you use 0.3.0 or earlier, install a compatible release manually once. Then use Check for Updates in the menu bar to find GitHub releases. You can turn off automatic checks in Settings → General.
+If you use 0.3.0 or earlier, install a compatible release manually once. Then use Check for Updates in the menu bar to find GitHub releases. You can turn off automatic checks in Settings → General.
 
 ## Demos
 

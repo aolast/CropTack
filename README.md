@@ -6,13 +6,13 @@
 
 把截图钉在屏幕上，像选普通文字一样拖选图中文字，按 **⌘C** 复制。
 
-CropTack 是一款原生 macOS 菜单栏工具，当前源码支持运行 macOS 15.2 或更高版本的 Apple Silicon Mac。界面支持简体中文和英语。
+CropTack 是一款原生 macOS 菜单栏工具，支持运行 macOS 15.2 或更高版本的 Apple Silicon Mac。界面支持简体中文和英语。
 
 [**下载 Mac 版**](https://github.com/aolast/CropTack/releases/latest) · [从源码运行](#从源码运行)
 
 打开 arm64 版 DMG，将 CropTack 拖到「应用程序」。首次截图时按提示授予屏幕录制权限。默认使用系统自带的 Apple Vision，无需下载模型。
 
-0.4.0 安装包需要 macOS 27。使用 macOS 15.2 至 26 时，可运行由当前源码构建的版本，或下载 [0.3.1](https://github.com/aolast/CropTack/releases/tag/v0.3.1)。从 0.3.0 或更早版本升级，请先手动安装一次兼容的正式版。之后可从菜单栏「检查更新」获取 GitHub 正式版，也可在「设置 → 通用」关闭自动检查。
+从 0.3.0 或更早版本升级，请先手动安装一次兼容的正式版。之后可从菜单栏「检查更新」获取 GitHub 正式版，也可在「设置 → 通用」关闭自动检查。
 
 ## 功能演示
 
