@@ -54,10 +54,10 @@ Install developer tools with Swift 6.4 or later and the macOS 27 SDK or later. F
 
 ```sh
 make local
-open .build/local/CropTack.app
+open ".build/local/CropTack Dev $(cat .local/adhoc-instance-id).app"
 ```
 
-The first build downloads the AI review dependencies via SwiftPM and needs several GB of disk space. The preview uses ad hoc signing and Apple Vision. It requires no signing certificate or model download. Allow screen recording when prompted. macOS may ask again after a rebuild.
+The first build downloads the AI review dependencies via SwiftPM and needs several GB of disk space. The development app has its own six-digit instance number and uses ad hoc signing and Apple Vision. It requires no signing certificate or model download. Allow screen recording when prompted. macOS may ask again after a rebuild. With an Apple Development certificate, use `make run`. Development builds try ⌃⇧A and ⌃⇧S first. Check the menu bar for the active shortcuts.
 
 ## Privacy and licensing
 

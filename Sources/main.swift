@@ -2,6 +2,7 @@ import AppKit
 
 @MainActor
 final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "CropTack"
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let capture = Capture()
     private let access = ScreenAccess()
@@ -41,7 +42,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
            let url = Bundle.main.url(forResource: "CropTack-frame", withExtension: "svg"),
            let frame = NSImage(contentsOf: url) {
             frame.isTemplate = true
-            frame.accessibilityDescription = "CropTack"
+            frame.accessibilityDescription = appName
             button.image = frame
             let dot = StatusDot()
             dot.translatesAutoresizingMaskIntoConstraints = false
@@ -53,9 +54,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 dot.centerYAnchor.constraint(equalTo: button.centerYAnchor, constant: -5)
             ])
         } else {
-            status.button?.image = NSImage(systemSymbolName: "pin.square", accessibilityDescription: "CropTack")
+            status.button?.image = NSImage(systemSymbolName: "pin.square", accessibilityDescription: appName)
         }
-        let preferred = prefs.string(forKey: "shortcutPair").flatMap(ShortcutPair.init) ?? .standard
+        let preferred = prefs.string(forKey: "shortcutPair").flatMap(ShortcutPair.init)
         let custom = prefs.data(forKey: "customKeys").flatMap { try? JSONDecoder().decode([Binding].self, from: $0) }
         shortcuts.install(preferred: preferred, custom: custom)
         installer.changed = { [weak self] in
@@ -224,7 +225,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for item in shortcutMenu.items {
             item.state = !keys.isEmpty && (item.representedObject as? String) == shortcuts.active?.rawValue ? .on : .off
         }
-        status.button?.toolTip = keys.count == 2 ? L10n.keyTooltip(keys[0].display, keys[1].display) : L10n.shortcutTipMissing
+        status.button?.toolTip = keys.count == 2 ? L10n.keyTooltip(appName, keys[0].display, keys[1].display) : L10n.shortcutTipMissing(appName)
     }
 
     @objc private func changeShortcuts(_ sender: NSMenuItem) {

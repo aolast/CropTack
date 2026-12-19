@@ -81,7 +81,7 @@ final class Settings: NSWindow {
         root.addSubview(subtitleLabel)
         version.alignment = .right
         version.textColor = .secondaryLabelColor
-        version.frame = CGRect(x: 424, y: 436, width: 160, height: 20)
+        version.frame = CGRect(x: 350, y: 442, width: 234, height: 20)
         root.addSubview(version)
         pages.target = self
         pages.action = #selector(reload)
@@ -334,7 +334,10 @@ final class Settings: NSWindow {
     private func refreshHeader() {
         title = L10n.optionsTitle
         subtitleLabel.stringValue = L10n.settingsSubtitle
-        version.stringValue = L10n.versionLabel(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+        let info = Bundle.main.infoDictionary
+        let displayVersion = info?["CropTackDevelopmentVersion"] as? String ?? info?["CFBundleShortVersionString"] as? String ?? ""
+        version.stringValue = L10n.versionLabel(displayVersion)
+        version.toolTip = version.stringValue
         for page in Page.allCases {
             pages.setLabel(page.title, forSegment: page.rawValue)
         }

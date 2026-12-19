@@ -15,7 +15,7 @@
 ```sh
 make check-source test-localizations
 make local
-open .build/local/CropTack.app
+open ".build/local/CropTack Dev $(cat .local/adhoc-instance-id).app"
 ```
 
 - 让每个改动聚焦一个问题，并补充能覆盖原问题的回归测试。

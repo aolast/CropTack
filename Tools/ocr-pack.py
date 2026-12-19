@@ -13,7 +13,9 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-app_id = os.environ.get("APP_BUNDLE_ID") or plistlib.loads(Path("Info.plist").read_bytes())["CFBundleIdentifier"]
+app_id = os.environ.get("APP_BUNDLE_ID")
+if not app_id:
+    raise SystemExit("Build OCR components with make ocr-packs so they match the app identity.")
 out = Path(".build/packages")
 ocr = Path(".build/ocr")
 ort = ocr / "onnxruntime-osx-arm64-1.22.0"

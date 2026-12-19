@@ -24,7 +24,12 @@ enum LocalUpdate {
 
     // Pre-release installations retain their existing components and update directory.
     static func folder(for identifier: String?) -> URL {
-        let product = identifier?.hasSuffix(".Snapin") == true ? "Snapin" : "CropTack"
+        let product: String
+        if let identifier, identifier.hasPrefix("org.croptack.CropTack.Dev.") {
+            product = identifier
+        } else {
+            product = identifier?.hasSuffix(".Snapin") == true ? "Snapin" : "CropTack"
+        }
         return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(product, isDirectory: true)
             .appendingPathComponent("Updates", isDirectory: true)
@@ -81,7 +86,7 @@ final class Updates: NSObject {
         if checking { return L10n.checkingUpdate }
         if let report { return report() }
         if let available { return L10n.availableUpdate(available) }
-        return L10n.folderDetail
+        return L10n.folderDetail(Bundle.main.bundleURL.lastPathComponent)
     }
     private var schedule: Task<Void, Never>?
     var ready: () -> Bool = { false }
@@ -148,8 +153,8 @@ final class Updates: NSObject {
         #if canImport(Sparkle)
         if manual { remote.checkForUpdates(nil) }
         #else
-        let candidate = LocalUpdate.folder.appendingPathComponent("CropTack.app")
         let installed = Bundle.main.bundleURL
+        let candidate = LocalUpdate.folder.appendingPathComponent(installed.lastPathComponent)
         report = nil
         available = nil
         guard FileManager.default.fileExists(atPath: candidate.path) else {

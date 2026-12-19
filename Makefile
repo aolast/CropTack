@@ -1,7 +1,7 @@
-APP = .build/CropTack.app
 SPARKLE = .build/sparkle-2.11.0
-# Local development may retain a pre-release identity. Never carry it into distribution.
-PUBLIC_ID := $(shell plutil -extract CFBundleIdentifier raw Info.plist)
+# Release builds never consult per-worktree files or Git metadata.
+override PUBLIC_ID := $(shell plutil -extract CFBundleIdentifier raw Info.plist)
+override APP_NAME := CropTack
 ifeq ($(DISTRIBUTION),1)
 override APP_BUNDLE_ID := $(PUBLIC_ID)
 VERSION := $(shell plutil -extract CFBundleShortVersionString raw Info.plist)
@@ -11,12 +11,23 @@ ifndef ED_PUBLIC_KEY
 ED_PUBLIC_KEY := $(shell python3 Tools/appcast.py public-key)
 endif
 export OCR_BASE_URL FEED_URL ED_PUBLIC_KEY
-else
-APP_BUNDLE_ID ?= $(if $(wildcard .local/bundle-id),$(shell cat .local/bundle-id),$(PUBLIC_ID))
+else ifneq ($(filter build run dmg ocr-packs test-ocr-packs,$(or $(MAKECMDGOALS),build)),)
+override DEV_INFO := $(shell python3 Tools/dev-instance.py $(if $(filter -,$(SIGN_IDENTITY)),--adhoc))
+ifneq ($(words $(DEV_INFO)),2)
+$(error Cannot determine development identity)
+endif
+override APP_NAME := CropTack Dev $(firstword $(DEV_INFO))
+override APP_BUNDLE_ID := $(PUBLIC_ID).Dev.$(firstword $(DEV_INFO))
 endif
 export APP_BUNDLE_ID
-CONTENTS = $(APP).partial/Contents
-BIN = $(APP)/Contents/MacOS/CropTack
+APP_DIR ?= .build
+APP = $(APP_DIR)/$(APP_NAME).app
+# Escape spaces in make targets only. Shell recipes quote the path.
+empty :=
+space := $(empty) $(empty)
+APP_TARGET = $(subst $(space),\$(space),$(APP))
+CONTENTS = "$(APP).partial/Contents"
+BIN = $(APP_TARGET)/Contents/MacOS/CropTack
 OCR = .build/ocr
 ORT = $(OCR)/onnxruntime-osx-arm64-1.22.0
 MACOS_MIN := $(shell plutil -extract LSMinimumSystemVersion raw Info.plist)
@@ -76,7 +87,7 @@ test-localizations: .build/L10n.swift
 	.build/LanguageTests.app/Contents/MacOS/CropTack -AppleLanguages '(zh-Hans)' zh-Hans
 	.build/LanguageTests.app/Contents/MacOS/CropTack -AppleLanguages '(fr)' en
 local:
-	$(MAKE) build APP=.build/local/CropTack.app SIGN_IDENTITY=- APP_BUNDLE_ID=$(PUBLIC_ID)
+	$(MAKE) build APP_DIR=.build/local SIGN_IDENTITY=- DISTRIBUTION=0
 profile:
 	bash Tools/profile.sh
 	python3 Tools/summarize.py
@@ -102,10 +113,10 @@ ocr-packs: $(WORKERS)
 	python3 Tools/ocr-pack.py --build $(OCR_BUILD)
 
 test-ocr-packs: .build/check
-	$(MAKE) build APP=.build/pack-test/CropTack.app
+	$(MAKE) build APP_DIR=.build/pack-test
 	python3 Tools/ocr-pack.py --build 1 --output .build/pack-test/current
 	python3 Tools/ocr-pack.py --build 2 --output .build/pack-test/next
-	.build/check pack-test .build/pack-test/CropTack.app .build/pack-test/current .build/pack-test/next
+	.build/check pack-test ".build/pack-test/$(APP_NAME).app" .build/pack-test/current .build/pack-test/next
 
 .build/CropTack.icns: Tools/Icon.swift Sources/AppIcon.swift
 	mkdir -p .build/CropTack.iconset
@@ -116,11 +127,11 @@ $(SPARKLE)/.checked: Tools/sparkle.sh
 	bash Tools/sparkle.sh
 # Rebuild on channel changes in either direction, including a switch back to offline.
 .PHONY: force-configuration
-$(APP).config: force-configuration
-	@mkdir -p "$(@D)"
-	@printf '%s\n' "$$FEED_URL" "$$ED_PUBLIC_KEY" "$$OCR_BASE_URL" "$$SIGN_IDENTITY" "$$DISTRIBUTION" "$$APP_BUNDLE_ID" | shasum -a 256 > "$@.new"
+$(APP_TARGET).config: force-configuration
+	@mkdir -p "$$(dirname "$@")"
+	@printf '%s\n' "$$FEED_URL" "$$ED_PUBLIC_KEY" "$$OCR_BASE_URL" "$$SIGN_IDENTITY" "$$DISTRIBUTION" "$$APP_BUNDLE_ID" "$(word 2,$(DEV_INFO))" | shasum -a 256 > "$@.new"
 	@if ! cmp -s "$@.new" "$@"; then mv "$@.new" "$@"; else unlink "$@.new"; fi
-$(BIN): $(APP).config $(PROOF) Tools/llm-notices.py
+$(BIN): $(APP_TARGET).config $(PROOF) Tools/llm-notices.py
 $(BIN): .build/CropTack.icns Design/CropTack-menu.svg $(WEB) $(SOURCES) $(TABLES) Info.plist LICENSE Makefile Tools/localize.py Tools/sign.sh Tools/check-macos.sh Native/OCRChannel.h
 	@if test -e "$(APP).partial"; then mv "$(APP).partial" "$(APP).partial-$$(date +%s)"; fi
 	mkdir -p $(CONTENTS)/MacOS $(CONTENTS)/Resources $(CONTENTS)/Frameworks $(CONTENTS)/Helpers
@@ -130,6 +141,11 @@ $(BIN): .build/CropTack.icns Design/CropTack-menu.svg $(WEB) $(SOURCES) $(TABLES
 	cp Info.plist $(CONTENTS)/
 	@printf '%s' "$$APP_BUNDLE_ID" | grep -Eq '^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$$' || { echo "Invalid bundle identifier"; exit 1; }
 	@plutil -replace CFBundleIdentifier -string "$$APP_BUNDLE_ID" $(CONTENTS)/Info.plist
+ifneq ($(DISTRIBUTION),1)
+	plutil -replace CFBundleName -string "$(APP_NAME)" $(CONTENTS)/Info.plist
+	plutil -insert CFBundleDisplayName -string "$(APP_NAME)" $(CONTENTS)/Info.plist
+	plutil -insert CropTackDevelopmentVersion -string "$(word 2,$(DEV_INFO))" $(CONTENTS)/Info.plist
+endif
 	cp .build/CropTack.icns $(CONTENTS)/Resources/
 	cp LICENSE $(CONTENTS)/Resources/
 	sed '/<circle /d' Design/CropTack-menu.svg > $(CONTENTS)/Resources/CropTack-frame.svg
@@ -159,16 +175,19 @@ endif
 	@if test -e "$(APP)"; then mv "$(APP)" "$(APP).backup-$$(date +%Y%m%d%H%M%S)"; fi
 	mv "$(APP).partial" "$(APP)"
 run: build
-	open $(APP)
+	open "$(APP)"
 .build/check: $(PROOF) $(LIB_SOURCES) $(TABLES) $(TEST_SOURCES) $(WORKERS) Makefile Info.plist Native/OCRChannel.h
 	cp -R Resources/*.lproj .build/
 	$(SWIFT) $(LIB_SOURCES) $(TEST_SOURCES) $(CHANNEL) -o .build/check
 .PHONY: check-macos
 check-macos: $(PROOF) $(WORKERS)
 	bash Tools/check-macos.sh $(PROOF) $(MLX_NATIVE) $(ORT_NATIVE)
-test: check-design test-localizations .build/check test-llm check-macos
+.PHONY: test-dev-instance
+test-dev-instance:
+	python3 Tools/test-dev-instance.py
+test: test-dev-instance check-design test-localizations .build/check test-llm check-macos
 	.build/check
-test-full: check-design test-localizations .build/check test-llm check-macos
+test-full: test-dev-instance check-design test-localizations .build/check test-llm check-macos
 	.build/check full
 test-barcodes: .build/check
 	.build/check barcodes
@@ -211,7 +230,7 @@ experience: .build/check
 	.build/check pin-perf
 https-preview:
 	@test -n "$$FEED_URL" && test -n "$$ED_PUBLIC_KEY"
-	$(MAKE) build APP=.build/web/CropTack.app SIGN_IDENTITY=- APP_BUNDLE_ID=$(PUBLIC_ID)
+	$(MAKE) build APP_DIR=.build/web SIGN_IDENTITY=- DISTRIBUTION=0
 
 # Optional local benchmark. Python only participates in the legacy comparison, never in CropTack.app.
 BENCH_SRC = $(LIB_SOURCES) Tools/BackendBench/Trial.swift

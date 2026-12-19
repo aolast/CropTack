@@ -4,17 +4,17 @@
 
 首个发行版本为 **0.1.0**，构建号为 **38**，标签为 `v0.1.0`。版本和构建号均从 [Info.plist](Info.plist) 读取。后续更新同步修改版本记录，构建号持续递增。本机更新按构建号判断新旧。
 
-源码默认使用 `org.croptack.CropTack`。公开版使用 `Application Support/CropTack`，预发布版保留原有应用身份与 `Application Support/Snapin`。跨身份切换需手动安装，系统权限、偏好和可选组件独立。不要同时运行两个版本。
+公开版固定使用 `org.croptack.CropTack` 和 `Application Support/CropTack`。`DISTRIBUTION=1` 从 Info.plist 读取公开标识，不读取本机实例编号和 Git 修订信息。
 
-有旧开发安装的维护者可以在未跟踪的 `.local/bundle-id` 中保留原标识。开发签名的主应用和 OCR 包从同一配置取值。`make local`、`make https-preview` 和 `DISTRIBUTION=1` 使用公开标识。预发布版 OCR 协议和辅助程序文件名保留兼容性。
+开发版使用 `org.croptack.CropTack.Dev.<六位编号>`，主应用和 OCR 包使用同一实例标识。每个工作树分别保存 Apple Development 与临时签名的编号，详见[开发实例](DEVELOPMENT.md#开发实例)。旧的 `.local/bundle-id` 不再生效。首次使用新身份需要独立授权，偏好和已安装组件不从旧版本迁移。不要用开发版替换正式版。
 
 先运行 `make source`，再解压到空目录执行 `make local test-localizations`，确认无私有配置也能构建。发布源码前检查文件列表和敏感内容，确认许可证及第三方声明齐全。源码包只包含允许的文件，Git 提交前还需要单独审查暂存区。公开源码和发布带签名的 DMG 可独立进行。
 
 ## 本机安装
 
-`make dmg` 使用本机 Apple Development 身份，输出 `.build/packages/CropTack-<版本>-Local.dmg`。这是本机测试包。打开镜像后可把 CropTack 拖到「应用程序」。切换位置前先关闭旧进程，避免运行两个实例争用快捷键。当前工作区的应用路径为 `.build/CropTack.app`。
+`make dmg` 使用本机 Apple Development 身份，输出 `.build/packages/CropTack-<版本>-Local.dmg`。这是本机测试包。打开镜像后可把带编号的 CropTack Dev 拖到「应用程序」。切换位置前先关闭旧进程，避免运行两个实例争用快捷键。开发应用路径为 `.build/CropTack Dev <编号>.app`。
 
-默认开发构建不包含 Sparkle，不主动请求网络更新。设置 → 通用 → 打开本机更新目录，将同一签名身份、更高构建号的完整 `CropTack.app` 放在 `~/Library/Application Support/CropTack/Updates/`，无需放 DMG。启动 8 秒后和之后每 24 小时检查一次，支持手动检查与关闭自动检查。只有在没有截图、贴图、延时任务或弹窗，且用户确认后才安装。应用复制到当前安装目录旁边的私有临时目录，复核代码签名要求、嵌套代码、包标识和版本，再交换目录并重启。若打开失败则尝试交换回旧版。原安装目录必须可写。
+默认开发构建不包含 Sparkle，不主动请求网络更新。设置 → 通用 → 打开本机更新目录，将同一实例、同名、同一签名身份且构建号更高的完整 `CropTack Dev <编号>.app` 放在 `~/Library/Application Support/org.croptack.CropTack.Dev.<编号>/Updates/`，无需放 DMG。启动 8 秒后和之后每 24 小时检查一次，支持手动检查与关闭自动检查。只有在没有截图、贴图、延时任务或弹窗，且用户确认后才安装。应用复制到当前安装目录旁边的私有临时目录，复核代码签名要求、嵌套代码、包标识和版本，再交换目录并重启。若打开失败则尝试交换回旧版。原安装目录必须可写。
 
 ### 保持更新前后的签名身份一致
 
@@ -22,7 +22,7 @@
 
 - `security find-identity -v -p codesigning` 检查本机可用身份。默认 `make build` 使用唯一的 Apple Development 身份。多张证书时可用 `make build SIGN_IDENTITY=<证书指纹>`。保持同一团队和应用标识。更新前退出旧进程，`make run` 打开应用。
 - `make local` 仅用于临时测试，输出在 .build/local，不覆盖正式版本。它采用临时签名，修改二进制后身份会改变。不要交替启动两个版本。
-- 如果升级后系统开关已开启但仍拒绝，请先退出 CropTack，移除系统设置里 CropTack 的旧屏幕录制条目，或运行 `tccutil reset ScreenCapture org.croptack.CropTack`。该命令只重置 CropTack 的屏幕录制记录，不会授予新权限。打开签名后的应用并按系统提示授权。无需每次更新都重置。参考 [Apple 的签名要求说明](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements/) 和 [权限重置说明](https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos)。
+- 如果正式版升级后系统开关已开启但仍拒绝，请先退出 CropTack，移除系统设置里 CropTack 的旧屏幕录制条目，或运行 `tccutil reset ScreenCapture org.croptack.CropTack`。该命令只重置 CropTack 的屏幕录制记录，不会授予新权限。打开签名后的应用并按系统提示授权。无需每次更新都重置。参考 [Apple 的签名要求说明](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements/) 和 [权限重置说明](https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos)。
 
 ## 按需安装与更新 OCR
 
@@ -31,8 +31,8 @@
 GitHub 发行版使用下述在线组件源。开发或离线安装时可使用本机目录。
 
 1. 使用与主应用相同的签名证书运行 `make ocr-packs OCR_BUILD=1`。后续版本递增组件构建号。每个组件携带自己的模型、字典、辅助程序、依赖库和许可文件。默认构建的主应用不链接这些库。
-2. 从 `.build/packages/` 将 `CropTack-MLX.snapocr` 或 `CropTack-ONNX.snapocr` 放入 `~/Library/Application Support/CropTack/Updates/`。前者提供 MLX，后者提供 CPU。本机安装只需对应的一个压缩包，无需 JSON。
-3. 在「文字识别引擎」中选择待安装的引擎。已安装且正在使用的引擎可以点「更新当前 OCR 组件…」。程序将组件解压到私有临时目录，校验签名与协议并用合成图试运行，等当前识别完成后切换。安装位置为 `~/Library/Application Support/CropTack/OCR/v1/`。安装后可自行移走更新目录的压缩包。
+2. 从 `.build/packages/` 将 `CropTack-MLX.snapocr` 或 `CropTack-ONNX.snapocr` 放入 `~/Library/Application Support/org.croptack.CropTack.Dev.<编号>/Updates/`。前者提供 MLX，后者提供 CPU。本机安装只需对应的一个压缩包，无需 JSON。
+3. 在「文字识别引擎」中选择待安装的引擎。已安装且正在使用的引擎可以点「更新当前 OCR 组件…」。程序将组件解压到私有临时目录，校验签名与协议并用合成图试运行，等当前识别完成后切换。安装位置为 `~/Library/Application Support/org.croptack.CropTack.Dev.<编号>/OCR/v1/`。安装后可自行移走更新目录的压缩包。
 4. 有效组件拒绝同版和降级。损坏的组件可用同一版本修复。更换签名证书后，需要用新证书重新签发配套组件。临时签名构建仅用于 Vision 测试。用 `make test-ocr-packs` 验证隔离安装、免重启升级、损坏包拒绝、修复和模拟下载。
 
 ### HTTPS 组件源

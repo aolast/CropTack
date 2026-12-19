@@ -50,7 +50,7 @@ func inspectPreferencePages() async {
         AppLanguage.current = lang
         let panel = Settings(Updates())
         panel.appearance = NSAppearance(named: appearance)
-        panel.shortcutLabel = { L10n.keyTooltip("⌥A", "⌃⌥S") }
+        panel.shortcutLabel = { L10n.keyTooltip("CropTack", "⌥A", "⌃⌥S") }
         func snapshot(_ name: String) async {
             guard CommandLine.arguments.contains("inspect") else { return }
             panel.displayIfNeeded()

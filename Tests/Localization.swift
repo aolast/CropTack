@@ -15,7 +15,10 @@ struct LocalizationTests {
         precondition(L10n.defaultShortcutPair("⌥A", "⌃⌥S") ==
                      (chinese ? "默认（贴图 ⌥A，复制 ⌃⌥S）" : "Default (Pin ⌥A, Copy ⌃⌥S)"))
         precondition(L10n.quit.contains("CropTack") && L10n.optionsTitle.contains("CropTack"))
-        let tooltip = L10n.keyTooltip("Ctrl+A", "Ctrl+S")
+        let instance = "CropTack Dev 123456"
+        let tooltip = L10n.keyTooltip(instance, "Ctrl+A", "Ctrl+S")
+        precondition(tooltip.contains(instance) && L10n.shortcutTipMissing(instance).contains(instance))
+        precondition(L10n.folderDetail(instance + ".app").contains(instance + ".app"))
         precondition(tooltip.contains("Ctrl+A") && tooltip.contains("Ctrl+S"))
         let code = L10n.codeChoice("1", "3", L10n.qrCode, "100%")
         precondition(["1", "3", L10n.qrCode, "100%"].allSatisfy { code.contains($0) })

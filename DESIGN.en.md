@@ -160,6 +160,7 @@ Links, text and tables share [InlinePanel](Sources/InlinePanel.swift) for anchor
 
 ### Focus, dismissal and recovery
 
+- **Development instances.** Show the same instance name in the menu bar tooltip and Settings. Include the commit and working tree status in Settings. Reserve release shortcuts by default. If both alternate pairs are taken, capture from the menu or choose Global Shortcuts. Esc cancels editing.
 - **Screen recording access.** If access is unconfirmed at launch, on capture or during a manual check, “Request or Verify Access” hands control to macOS. Leave focus on the system prompt and stop the pending capture. If access is still denied on the next attempt, offer “Open System Settings” separately from retrying the request. Return selects the default action. Esc dismisses the app alert. Users can revoke access in System Settings.
 
 - Background checks keep focus where it is. Show the available version in the menu and General settings. Keep Check for Updates keyboard accessible when automatic checks are off. Cancel keeps the current version. If pins or tasks block a restart, explain how to retry.

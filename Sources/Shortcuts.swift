@@ -23,6 +23,13 @@ enum ShortcutPair: String, CaseIterable {
     }
     var bindings: [Binding] { CaptureShortcut.allCases.map(binding(for:)) }
 
+    // Both standard and controlOption use the release app's copy shortcut.
+    static func candidates(preferred: Self?, development: Bool) -> [Self] {
+        let defaults: [Self] = development ? [.controlShift, .controlOptionShift] : allCases
+        guard let preferred else { return defaults }
+        return [preferred] + defaults.filter { $0 != preferred }
+    }
+
     var label: String {
         switch self {
         case .standard: L10n.defaultShortcutPair(binding(for: .pin).display, binding(for: .copy).display)
@@ -56,7 +63,7 @@ final class Shortcuts {
 
     // AppKit's main event loop delivers these events. Keep an explicit receiver
     // instead of consulting the application delegate from an asynchronous task.
-    func install(preferred: ShortcutPair, custom: [Binding]? = nil) {
+    func install(preferred: ShortcutPair?, custom: [Binding]? = nil) {
         guard handler == nil else { return }
         var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         let status = InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
@@ -83,7 +90,8 @@ final class Shortcuts {
             return
         }
         if let custom, activate(custom) { return }
-        for pair in [preferred] + ShortcutPair.allCases.filter({ $0 != preferred }) {
+        let development = Bundle.main.object(forInfoDictionaryKey: "CropTackDevelopmentVersion") != nil
+        for pair in ShortcutPair.candidates(preferred: preferred, development: development) {
             if activate(pair) { return }
         }
     }
