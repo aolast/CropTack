@@ -13,4 +13,4 @@
 
 ## AI 校对依赖
 
-独立的 [CropTackLLM](LLM/Package.swift) Swift 包使用 Anthropic 的 [ClaudeForFoundationModels](https://github.com/anthropics/ClaudeForFoundationModels)、Amazon 的 [AWS SDK for Swift](https://github.com/awslabs/aws-sdk-swift) 和对应的 [Smithy Swift](https://github.com/smithy-lang/smithy-swift) 运行库，均采用 Apache-2.0 许可。直接依赖及传递依赖的版本和来源见 [Package.resolved](LLM/Package.resolved)。应用内的 CropTackProof 助手使用这些依赖。构建时将依赖的许可和声明汇总到应用内的 `Contents/Resources/LLM-NOTICES.txt`。
+独立的 [CropTackLLM](LLM/Package.swift) Swift 包使用 Anthropic 的 [ClaudeForFoundationModels](https://github.com/anthropics/ClaudeForFoundationModels)、Amazon 的 [AWS SDK for Swift](https://github.com/awslabs/aws-sdk-swift) 和对应的 [Smithy Swift](https://github.com/smithy-lang/smithy-swift) 运行库，均采用 Apache-2.0 许可。直接依赖及传递依赖的版本和来源见 [Package.resolved](LLM/Package.resolved)。应用内的 CropTackProof 助手使用 AWS 和 Smithy，CropTackClaude 助手使用 ClaudeForFoundationModels。构建时将依赖的许可和声明汇总到应用内的 `Contents/Resources/LLM-NOTICES.txt`。

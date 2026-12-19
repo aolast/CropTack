@@ -4,13 +4,13 @@
 
 [简体中文](README.md) · [User guide in Chinese](GUIDE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Pin screenshots above other windows, select text directly in the image, and press **⌘C** to copy it. CropTack is a native menu bar app for Apple Silicon Macs running macOS 27 or later. It supports English and Simplified Chinese.
+Pin screenshots above other windows, select text directly in the image, and press **⌘C** to copy it. CropTack is a native menu bar app. The current source supports Apple Silicon Macs running macOS 15.2 or later. It supports English and Simplified Chinese.
 
 [**Download for Mac**](https://github.com/aolast/CropTack/releases/latest) · [Build from source](#run-from-source)
 
 Open the arm64 DMG, drag CropTack into Applications, then grant screen recording access when prompted. Apple Vision works out of the box.
 
-For macOS 15.2 through 26, use [0.3.1](https://github.com/aolast/CropTack/releases/tag/v0.3.1). On macOS 27 or later, install the latest release manually once if you use 0.3.0 or earlier. Then use Check for Updates in the menu bar to find GitHub releases. You can turn off automatic checks in Settings → General.
+The 0.4.0 DMG requires macOS 27. On macOS 15.2 through 26, use an app built from the current source or download [0.3.1](https://github.com/aolast/CropTack/releases/tag/v0.3.1). If you use 0.3.0 or earlier, install a compatible release manually once. Then use Check for Updates in the menu bar to find GitHub releases. You can turn off automatic checks in Settings → General.
 
 ## Demos
 
@@ -61,7 +61,7 @@ The first build downloads the AI review dependencies via SwiftPM and needs sever
 
 ## Privacy and licensing
 
-Capture, OCR, table extraction and code recognition run locally. For optional AI review, press ⌘Return in text or table review. Preview the text, optionally include a cropped image and send to OpenAI, Anthropic Claude or Amazon Bedrock with your own API key. Review suggestions before copying.
+Capture, OCR, table extraction and code recognition run locally. For optional AI review, press ⌘Return in text or table review. Preview the text, optionally include a cropped image and send to OpenAI, Anthropic Claude or Amazon Bedrock with your own API key. Only Anthropic Claude requires macOS 27 or later. Review suggestions before copying.
 
 In releases with online installation, choose a PP-OCRv6 small engine from Text Recognition Engine and confirm the download. CropTack installs it automatically. Opening a link from a pin or a scan result sends it to your default browser.
 

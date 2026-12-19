@@ -1,3 +1,5 @@
+import ClaudeProvider
+@_spi(Testing) import StandardProviders
 import AWSBedrockRuntime
 import Foundation
 import SmithyHTTPAPI

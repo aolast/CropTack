@@ -56,12 +56,10 @@ final class ProofAssistant: ReadingStrip {
         self.apply = apply
         super.init()
         targetRect = owner.targetRect
-        provider.addItems(withTitles: ProofMessage.Service.allCases.map(\.title))
-        provider.selectItem(at:ProofMessage.Service.allCases.firstIndex(of:Self.last) ?? 0)
+        Self.configure(provider, last: Self.last, supportsClaude: ProofMessage.Service.supportsClaude)
         provider.setAccessibilityLabel(L10n.aiProvider)
         provider.target = self
         provider.action = #selector(loadAccount)
-        provider.sizeToFit()
         for (field,name,width) in [(model,L10n.aiModel,228),(region,L10n.aiRegion,198),(key,L10n.aiKey,260)] {
             field.setAccessibilityLabel(name)
             field.placeholderString = name
@@ -74,6 +72,17 @@ final class ProofAssistant: ReadingStrip {
         attach.sizeToFit()
         status.font = DesignTokens.Font.caption
         status.alignment = .center
+    }
+
+    static func configure(_ provider: NSPopUpButton, last: ProofMessage.Service, supportsClaude: Bool) {
+        provider.autoenablesItems = false
+        for service in ProofMessage.Service.allCases {
+            let enabled = service.helper(supportsClaude: supportsClaude) != nil
+            provider.addItem(withTitle: enabled ? service.title : L10n.aiClaudeRequires27)
+            provider.lastItem?.isEnabled = enabled
+            if enabled && service == last { provider.selectItem(at: provider.numberOfItems - 1) }
+        }
+        provider.sizeToFit()
     }
 
     func present(on pin: Pin) {
@@ -166,7 +175,7 @@ final class ProofAssistant: ReadingStrip {
     }
 
     @objc func send() {
-        guard job == nil, let pin = parent as? Pin, makeFirstResponder(nil) else { return }
+        guard job == nil, service.helper() != nil, let pin = parent as? Pin, makeFirstResponder(nil) else { return }
         status.textColor = DesignTokens.Color.error
         let account = Account(model:model.stringValue.trimmingCharacters(in:.whitespacesAndNewlines),
                               key:key.stringValue.trimmingCharacters(in:.whitespacesAndNewlines),

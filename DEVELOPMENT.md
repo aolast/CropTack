@@ -42,11 +42,11 @@
 
 ## LLM 接口
 
-[CropTackLLM](LLM/Package.swift) 是独立的 macOS 27 Swift 包。应用构建会将 [CropTackProof](LLM/Sources/CropTackProof/Worker.swift) 编译、签名并放入应用的 Contents/Helpers。仅在用户发送校对请求时启动该进程。运行 `make llm` 构建静态库，运行 `make test-llm` 单独验证。首次构建或测试此包时，SwiftPM 需要下载 [Package.resolved](LLM/Package.resolved) 锁定的依赖，AWS 仓库及构建缓存需要数 GB 磁盘空间。
+[CropTackLLM](LLM/Package.swift) 在 macOS 27 提供三种服务商的统一接口。主应用最低支持 macOS 15.2。SwiftPM 按包指定最低系统版本，因此 [Core](LLM/Core/Package.swift) 单独构建支持 macOS 15.2 的 CropTackProof，处理 OpenAI 和 Bedrock。只有 CropTackClaude 链接 Foundation Models，要求 macOS 27。两个助手共用[管道协议和校对指令](LLM/Core/Sources/ProofCore/Worker.swift)，分别签名，放入 `Contents/Helpers`。应用仅在用户确认发送时启动所选服务对应的助手。运行 `make llm` 构建静态库，运行 `make test-llm` 单独验证。首次构建或测试此包时，SwiftPM 需要下载 [Package.resolved](LLM/Package.resolved) 锁定的依赖，AWS 仓库及构建缓存需要数 GB 磁盘空间。
 
 | Provider | 实现 | 调用方提供的凭据 |
 | --- | --- | --- |
-| `.openAI` | [原生 URLSession](LLM/Sources/CropTackLLM/OpenAIResponses.swift) 直连 [Responses](https://developers.openai.com/api/docs/guides/text)，设置 `store: false` | OpenAI API Key |
+| `.openAI` | [原生 URLSession](LLM/Core/Sources/StandardProviders/OpenAIResponses.swift) 直连 [Responses](https://developers.openai.com/api/docs/guides/text)，设置 `store: false` | OpenAI API Key |
 | `.anthropic` | [ClaudeForFoundationModels](https://github.com/anthropics/ClaudeForFoundationModels) 和 Apple 的 `LanguageModelSession`。通过 SDK 的自定义请求头将 [Messages 版本](https://platform.claude.com/docs/en/api/versioning) 固定为 `2026-10-21`，直连 Anthropic | Anthropic API Key |
 | `.bedrock(region:)` | [AWS SDK for Swift](https://github.com/awslabs/aws-sdk-swift) 的 `AWSBedrockRuntime` 调用 [Converse](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html)。区域和模型或推理配置 ID 由调用方指定 | [Bedrock API Key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys-use.html)，仅启用 Bearer 鉴权 |
 

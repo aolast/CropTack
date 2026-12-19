@@ -706,8 +706,8 @@ header .wrap{gap:clamp(18px,3vw,46px)}
     "输入超出示例范围或格式有误，已恢复原值。": "Invalid or out of range. Restored the previous value.",
     "校对文字与表格": "Review text and tables",
     "AI 校对": "AI Review",
-    "文字浮条或表格操作中按 ⌘回车预览草稿或选区。附图默认关闭。发送后逐项核对，应用后再复制。": "Press ⌘Return in text or table review to preview the draft or selection. Images are off by default. Send, review each change, then apply and copy.",
-    "核对接收方和附图范围。Esc 停止，跳过一项，整批撤销。确认过期回复不改内容或剪贴板。": "Verify the recipient and image bounds. Stop with Esc, skip a change and undo a batch. Stale replies must leave the draft and clipboard intact.",
+    "文字或表格校对中按 ⌘回车预览。macOS 27 之前，Claude 置灰并注明版本要求。附图默认关闭。发送后逐项核对，应用后再复制。": "Press ⌘Return to preview text or cells. Before macOS 27, Claude is disabled and shows the OS requirement. Images are off by default. Send, review each change, then apply and copy.",
+    "旧系统仍可选 OpenAI 和 Bedrock。核对接收方和附图范围。Esc 停止，跳过一项，整批撤销。确认过期回复不改内容或剪贴板。": "Check that OpenAI and Bedrock remain available on older systems. Verify the recipient and image bounds. Stop with Esc, skip a change and undo a batch. Stale replies must leave the draft and clipboard intact.",
     "悬停看行列数，⇧⌘T 打开网格。拖选后复制，单击校对一格，Tab 前进，Esc 取消输入。⇧⌘E 校对所选文字。": "Hover for dimensions and press ⇧⌘T for the grid. Drag to copy a range. Click to edit a cell, Tab to advance and Esc to cancel input. Press ⇧⌘E to review selected text.",
     "核对空白格、局部复制和缩放定位。拖动分隔线后一次撤销。检查输入法、取消校对和原图导出。": "Check empty cells, range copying and alignment at different zoom levels. Undo a divider drag in one step. Verify composition, cancellation and image export.",
     "交互规范": "Interaction",
@@ -1618,7 +1618,7 @@ function interaction(){
  [tr('界面偏好'),tr('尺寸只记忆已应用的单位。外观设置可改标注对齐线宽和吸附距离。精简提示保留错误，关闭自动扫码后仍可按 ⌘B。贴图可选轻淡阴影，缩放与透明度提示可关闭或显示 0.8 秒、2 秒。')],
  [tr('截图辅助线'),tr('十字线、三分线和放大镜可分别选择。虚线默认 {0} pt，调整粗细时准星保持不变。G 临时切换所选组合。',t.guideWidth)],
  [tr('校对文字与表格'),tr('悬停看行列数，⇧⌘T 打开网格。拖选后复制，单击校对一格，Tab 前进，Esc 取消输入。⇧⌘E 校对所选文字。')],
- [tr('AI 校对'),tr('文字浮条或表格操作中按 ⌘回车预览草稿或选区。附图默认关闭。发送后逐项核对，应用后再复制。')],
+ [tr('AI 校对'),tr('文字或表格校对中按 ⌘回车预览。macOS 27 之前，Claude 置灰并注明版本要求。附图默认关闭。发送后逐项核对，应用后再复制。')],
  [tr('窄屏与辅助功能'),tr('先去掉重复装饰，保留单位、风险和恢复动作。图文按钮只有一个焦点，纯图标提供可访问名称和提示，切换项还要读出状态。')]])}
  ${section(tr('标注手势'))+rows([
  [tr('线段与箭头'),tr('按住 ⇧ 画线段、箭头或多边形时，十字光标跟随吸附端点。')],
@@ -1778,7 +1778,7 @@ function checksForLanguage(){return [
  [tr('单位与撤销'),tr('核对原图 px、逻辑 pt 和百分点。用 2× 下的 243 px 验证单位往返。连续滚动后一次撤销，切换目标分开撤销。')],
  [tr('交互和键盘'),tr('验证悬停、按下、选中、禁用、错误恢复、焦点返回、Tab 顺序、回车和 Esc。')],
  [tr('校对文字与表格'),tr('核对空白格、局部复制和缩放定位。拖动分隔线后一次撤销。检查输入法、取消校对和原图导出。')],
- [tr('AI 校对'),tr('核对接收方和附图范围。Esc 停止，跳过一项，整批撤销。确认过期回复不改内容或剪贴板。')],
+ [tr('AI 校对'),tr('旧系统仍可选 OpenAI 和 Bedrock。核对接收方和附图范围。Esc 停止，跳过一项，整批撤销。确认过期回复不改内容或剪贴板。')],
  [tr('语言与外观'),tr('检查中文、英文、长链接、多行错误、深浅色、自定义主题色与系统辅助功能。')],
  [tr('性能和回归'),tr('在同一样本下记录首次和连续操作的延迟、CPU 与内存。运行本地化、参数核对、单元与相关窗口测试。')],
  [tr('文档同步'),tr('更新设计参数、组件用法与验收示例。运行 make design，再用 make check-design 比对手册数据。')]

@@ -14,7 +14,7 @@ import tempfile
 
 ROOT_FILES = """
 .gitignore .swift-format AGENTS.md DESIGN.md DESIGN.en.md Design/guide.html Makefile Info.plist LICENSE README.md README.en.md
-LLM/Package.swift LLM/Package.resolved
+LLM/Package.swift LLM/Core/Package.swift LLM/Package.resolved
 CHANGELOG.md CONTRIBUTING.md DEVELOPMENT.md GUIDE.md PERFORMANCE.md PRIVACY.md SECURITY.md
 RELEASE.md ROADMAP.md THIRD_PARTY_NOTICES.md WINDOWS.md .github/workflows/release.yml
 """.split()
@@ -22,7 +22,9 @@ DEMOS = {Path("Media") / (clip + suffix)
          for clip in ("01-capture", "02-edit", "03-zoom", "04-table", "05-scan", "06-scroll")
          for suffix in (".gif", ".mp4")}
 PATTERNS = """
-LLM/Sources/CropTackLLM/*.swift LLM/Sources/CropTackProof/*.swift LLM/Tests/CropTackLLMTests/*.swift
+LLM/Sources/CropTackLLM/*.swift LLM/Sources/CropTackClaude/*.swift LLM/Sources/ClaudeProvider/*.swift
+LLM/Core/Sources/ProofCore/*.swift LLM/Core/Sources/StandardProviders/*.swift LLM/Core/Sources/CropTackProof/*.swift
+LLM/Tests/CropTackLLMTests/*.swift
 Design/*.svg Native/*.mm Native/*.h Native/*.cpp Sources/*.swift Tests/*.swift
 Tools/*.sh Tools/*.py Tools/*.cjs Tools/*.swift Tools/BackendBench/*.py Tools/BackendBench/*.swift
 Tools/BackendBench/*.cpp Tools/models.sha256 Tools/PaddleOCR-LICENSE.txt

@@ -1,5 +1,9 @@
 # CropTack 版本记录
 
+## 未发布
+
+- 恢复对搭载 Apple Silicon、运行 macOS 15.2 或更高版本的 Mac 的支持。文字和表格校对均可使用 OpenAI 和 Amazon Bedrock。只有 Anthropic Claude 校对需要 macOS 27 或更高版本。
+
 ## 0.4.0
 
 - 本版需要 Apple Silicon 和 macOS 27 或更高版本。使用 macOS 15.2 至 26 的用户可继续使用 [0.3.1](https://github.com/aolast/CropTack/releases/tag/v0.3.1)。

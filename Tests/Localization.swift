@@ -21,6 +21,7 @@ struct LocalizationTests {
         precondition(["1", "3", L10n.qrCode, "100%"].allSatisfy { code.contains($0) })
         precondition(L10n.recoverDetail("/Apps/100% CropTack.app").hasSuffix("/Apps/100% CropTack.app"))
         precondition(L10n.selectText("Vision").contains("⌘C"))
+        precondition(L10n.aiClaudeRequires27 == (chinese ? "Claude（需要 macOS 27）" : "Claude (requires macOS 27)"))
         precondition(L10n.linkAddress == (chinese ? "网址" : "Web address"))
         precondition(L10n.invalidLink == (chinese ? "请输入有效的 HTTP 或 HTTPS 网址。" : "Enter a valid HTTP or HTTPS web address."))
         let progress = L10n.ocrDownloading("42%", "58 MB")

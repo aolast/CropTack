@@ -2,6 +2,21 @@ import AppKit
 
 @MainActor
 func testProofreading() async {
+    typealias Service = ProofMessage.Service
+    for supportsClaude in [false, true] {
+        check(Service.openAI.helper(supportsClaude: supportsClaude) == "CropTackProof" &&
+              Service.bedrock.helper(supportsClaude: supportsClaude) == "CropTackProof",
+              "OpenAI and Bedrock use the baseline worker on every OS")
+        check(Service.anthropic.helper(supportsClaude: supportsClaude) == (supportsClaude ? "CropTackClaude" : nil),
+              "Claude requires the isolated macOS 27 worker")
+        let menu = NSPopUpButton()
+        ProofAssistant.configure(menu, last: .anthropic, supportsClaude: supportsClaude)
+        menu.menu?.update()
+        check(menu.itemArray.map(\.isEnabled) == [true, supportsClaude, true] &&
+              menu.indexOfSelectedItem == (supportsClaude ? 1 : 0) &&
+              menu.itemTitles[1] == (supportsClaude ? L10n.aiClaude : L10n.aiClaudeRequires27),
+              "unavailable Claude explains the OS requirement and cannot be restored as selected")
+    }
     let draft = ProofDraft(text:"001\nTe5t",boxes:[])
     let response = #"{"changes":[{"row":1,"column":0,"from":"Te5t","to":"Test"}]}"#
     check((try? draft.validate(response)).map { draft.replacing($0) } == "001\nTest", "only patch the selected line")
@@ -27,10 +42,12 @@ func testProofreading() async {
           buffer[32*pixels.bytesPerRow+4*50] == 255, "only selected rectangles survive in the 2x attachment")
     // Exercise the real worker, with an invalid empty credential rejected
     // before any provider request can be constructed.
-    do {
-        _ = try await ProofTransport.send(ProofMessage(service:.openAI,model:"test",region:"",key:"",prompt:"test",png:nil))
-        check(false,"empty API key rejected")
-    } catch ProofReply.Failure.credentials {} catch { check(false,"signed worker transport: \(error)") }
+    for service in Service.allCases where service.helper() != nil {
+        do {
+            _ = try await ProofTransport.send(ProofMessage(service:service,model:"test",region:"",key:"",prompt:"test",png:nil))
+            check(false,"empty API key rejected")
+        } catch ProofReply.Failure.credentials {} catch { check(false,"signed worker transport: \(service) \(error)") }
+    }
     print("Offline proofing protocol, response validation and masked crops PASS")
 }
 

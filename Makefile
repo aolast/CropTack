@@ -32,7 +32,7 @@ WORKERS = $(MLX_ASSETS) $(ORT_NATIVE)
 TEST_SOURCES = $(filter-out Tests/Localization.swift,$(wildcard Tests/*.swift))
 APP_SOURCES = $(wildcard Sources/*.swift)
 TABLES = $(wildcard Resources/*.lproj/*.strings)
-SOURCES = $(APP_SOURCES) .build/L10n.swift LLM/Sources/CropTackProof/ProofMessage.swift
+SOURCES = $(APP_SOURCES) .build/L10n.swift LLM/Core/Sources/ProofCore/ProofMessage.swift
 LIB_SOURCES = $(filter-out Sources/main.swift,$(SOURCES))
 
 ifneq ($(strip $(FEED_URL)),)
@@ -42,12 +42,12 @@ endif
 
 .PHONY: build test test-full test-barcodes test-ux run bench local profile check-localizations test-localizations
 build: $(BIN)
-# Keep provider SDKs outside the GUI process. Build the helper with the pinned Swift package.
+# Keep provider SDKs outside the GUI process. Build both helpers with the pinned Swift package.
 LLM_FLAGS = --package-path LLM --scratch-path "$(CURDIR)/.build/llm" -c release --force-resolved-versions
-PROOF = .build/CropTackProof
-$(PROOF): LLM/Package.swift LLM/Package.resolved $(wildcard LLM/Sources/*/*.swift) Makefile
-	xcrun swift build $(LLM_FLAGS) --product CropTackProof
-	cp .build/llm/release/CropTackProof $@
+PROOF = .build/CropTackProof .build/CropTackClaude
+$(PROOF): LLM/Package.swift LLM/Core/Package.swift LLM/Package.resolved $(wildcard LLM/Sources/*/*.swift LLM/Core/Sources/*/*.swift) Makefile
+	xcrun swift build $(LLM_FLAGS) --product $(@F)
+	cp .build/llm/release/$(@F) $@
 .PHONY: llm test-llm
 llm:
 	xcrun swift build $(LLM_FLAGS) --product CropTackLLM
@@ -89,9 +89,9 @@ $(MLX)/lib/libmlx.dylib: Tools/mlx.sh
 	bash Tools/build-mlx.sh
 $(OCR)/pp-mlx.bin: .build/PPMLX.inc
 	@test -s $@ && touch $@ || bash Tools/build-mlx.sh
-$(MLX_NATIVE): Native/MLX.mm Native/OCRChannel.h .build/PPMLX.inc $(MLX)/lib/libmlx.dylib Makefile
+$(MLX_NATIVE): Native/MLX.mm Info.plist Native/OCRChannel.h .build/PPMLX.inc $(MLX)/lib/libmlx.dylib Makefile
 	xcrun clang++ -std=c++20 -O3 -mmacosx-version-min=$(MACOS_MIN) -fobjc-arc -I.build -I$(MLX)/include Native/MLX.mm -L$(MLX)/lib -lmlx -Wl,-rpath,@loader_path -Wl,-rpath,@executable_path/../Frameworks -framework Foundation -o $@
-.build/Runtime.o: Native/Runtime.cpp Native/Runtime.h Native/OCRChannel.h $(OCR)/dict.txt
+.build/Runtime.o: Native/Runtime.cpp Native/Runtime.h Native/OCRChannel.h $(OCR)/dict.txt Info.plist Makefile
 	xcrun clang++ -std=c++17 -O3 -mmacosx-version-min=$(MACOS_MIN) -I$(ORT)/include -c $< -o $@
 $(ORT_NATIVE): Native/ONNXWorker.cpp .build/Runtime.o Makefile
 	xcrun clang++ -std=c++17 -O3 -mmacosx-version-min=$(MACOS_MIN) $< .build/Runtime.o -L$(ORT)/lib -lonnxruntime -framework Accelerate -Wl,-rpath,@executable_path/../Frameworks -Wl,-rpath,@executable_path/onnxruntime-osx-arm64-1.22.0/lib -o $@
@@ -121,7 +121,7 @@ $(APP).config: force-configuration
 	@printf '%s\n' "$$FEED_URL" "$$ED_PUBLIC_KEY" "$$OCR_BASE_URL" "$$SIGN_IDENTITY" "$$DISTRIBUTION" "$$APP_BUNDLE_ID" | shasum -a 256 > "$@.new"
 	@if ! cmp -s "$@.new" "$@"; then mv "$@.new" "$@"; else unlink "$@.new"; fi
 $(BIN): $(APP).config $(PROOF) Tools/llm-notices.py
-$(BIN): .build/CropTack.icns Design/CropTack-menu.svg $(WEB) $(SOURCES) $(TABLES) Info.plist LICENSE Makefile Tools/localize.py Tools/sign.sh Native/OCRChannel.h
+$(BIN): .build/CropTack.icns Design/CropTack-menu.svg $(WEB) $(SOURCES) $(TABLES) Info.plist LICENSE Makefile Tools/localize.py Tools/sign.sh Tools/check-macos.sh Native/OCRChannel.h
 	@if test -e "$(APP).partial"; then mv "$(APP).partial" "$(APP).partial-$$(date +%s)"; fi
 	mkdir -p $(CONTENTS)/MacOS $(CONTENTS)/Resources $(CONTENTS)/Frameworks $(CONTENTS)/Helpers
 	cp $(PROOF) $(CONTENTS)/Helpers/
@@ -154,17 +154,21 @@ ifneq ($(strip $(OCR_BASE_URL)),)
 	plutil -insert CropTackOCRBaseURL -string "$$OCR_BASE_URL" $(CONTENTS)/Info.plist
 endif
 	$(SWIFT) $(WEB_FLAGS) $(SOURCES) $(CHANNEL) -Xlinker -rpath -Xlinker @executable_path/../Frameworks -o $(CONTENTS)/MacOS/CropTack
+	bash Tools/check-macos.sh $(CONTENTS)/MacOS/CropTack $(CONTENTS)/Helpers/CropTackProof $(CONTENTS)/Helpers/CropTackClaude
 	bash Tools/sign.sh "$(APP).partial"
 	@if test -e "$(APP)"; then mv "$(APP)" "$(APP).backup-$$(date +%Y%m%d%H%M%S)"; fi
 	mv "$(APP).partial" "$(APP)"
 run: build
 	open $(APP)
-.build/check: $(PROOF) $(LIB_SOURCES) $(TABLES) $(TEST_SOURCES) $(WORKERS) Makefile Native/OCRChannel.h
+.build/check: $(PROOF) $(LIB_SOURCES) $(TABLES) $(TEST_SOURCES) $(WORKERS) Makefile Info.plist Native/OCRChannel.h
 	cp -R Resources/*.lproj .build/
 	$(SWIFT) $(LIB_SOURCES) $(TEST_SOURCES) $(CHANNEL) -o .build/check
-test: check-design test-localizations .build/check test-llm
+.PHONY: check-macos
+check-macos: $(PROOF) $(WORKERS)
+	bash Tools/check-macos.sh $(PROOF) $(MLX_NATIVE) $(ORT_NATIVE)
+test: check-design test-localizations .build/check test-llm check-macos
 	.build/check
-test-full: check-design test-localizations .build/check test-llm
+test-full: check-design test-localizations .build/check test-llm check-macos
 	.build/check full
 test-barcodes: .build/check
 	.build/check barcodes
@@ -181,7 +185,7 @@ bench: .build/check
 	.build/check mlx native dense
 	.build/check mlx native vary
 
-.build/profile: $(LIB_SOURCES) $(TEST_SOURCES) $(MLX_ASSETS) Makefile Native/Runtime.cpp Native/Runtime.h Native/OCRChannel.h $(OCR)/dict.txt
+.build/profile: $(LIB_SOURCES) $(TEST_SOURCES) $(MLX_ASSETS) Makefile Info.plist Native/Runtime.cpp Native/Runtime.h Native/OCRChannel.h $(OCR)/dict.txt
 	xcrun clang++ -std=c++17 -O3 -mmacosx-version-min=$(MACOS_MIN) -DOCR_PROFILE -I$(ORT)/include -c Native/Runtime.cpp -o .build/Profile.o
 	$(SWIFT) -D OCR_PROFILE $(LIB_SOURCES) $(TEST_SOURCES) $(subst Runtime.o,Profile.o,$(RUNTIME)) -Xlinker -rpath -Xlinker @executable_path/ocr/onnxruntime-osx-arm64-1.22.0/lib -o $@
 

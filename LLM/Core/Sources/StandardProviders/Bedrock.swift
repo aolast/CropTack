@@ -1,11 +1,12 @@
+import ProofCore
 import AWSBedrockRuntime
 import ClientRuntime
 import SmithyHTTPAPI
 import SmithyHTTPAuth
 import SmithyIdentity
 
-package enum Bedrock {
-    package static func generate(_ input: LLMRequest, apiKey: String, region: String,
+@_spi(Testing) public enum Bedrock {
+    public static func generate(_ input: LLMRequest, apiKey: String, region: String,
                          httpClient: (any HTTPClient)? = nil) async throws -> String {
         guard region.utf8.count <= 32, region.wholeMatch(of: /[a-z]{2}(-[a-z0-9]+)+-[0-9]+/) != nil else {
             throw LLMError.invalidRegion
@@ -44,7 +45,7 @@ package enum Bedrock {
         }
     }
 
-    package static func text(_ result: ConverseOutput) throws -> String {
+    public static func text(_ result: ConverseOutput) throws -> String {
         switch result.stopReason {
         case .endTurn, .stopSequence: break
         case .contentFiltered, .guardrailIntervened: throw LLMError.refused

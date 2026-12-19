@@ -37,7 +37,10 @@ if [[ -d "$frameworks/Sparkle.framework" ]]; then
     sign "$sparkle/Updater.app"
     sign "$frameworks/Sparkle.framework"
 fi
-if [[ -f "$app/Contents/Helpers/CropTackProof" ]]; then sign "$app/Contents/Helpers/CropTackProof"; fi
+if [[ -d "$app/Contents/Helpers" ]]; then
+    sign "$app/Contents/Helpers/CropTackProof"
+    sign "$app/Contents/Helpers/CropTackClaude"
+fi
 sign "$app"
 codesign --verify --deep --strict "$app"
 codesign -d -r- "$app"

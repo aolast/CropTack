@@ -1,3 +1,4 @@
+import ProofCore
 import ClaudeForFoundationModels
 import Foundation
 import FoundationModels
@@ -27,7 +28,11 @@ package enum ClaudeMessages {
         }
     }
 
-    static func generate(_ input: LLMRequest, apiKey: String) async throws -> String {
+    package static func generate(_ input: LLMRequest, apiKey: String) async throws -> String {
+        try await input.validated(apiKey: apiKey, generate: respond)
+    }
+
+    private static func respond(_ input: LLMRequest, apiKey: String) async throws -> String {
         let prompt = try prompt(input)
         let session = LanguageModelSession(model: model(input, apiKey: apiKey), instructions: input.instructions)
         let options = GenerationOptions(maximumResponseTokens: input.maxOutputTokens)

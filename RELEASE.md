@@ -43,7 +43,7 @@ GitHub 发行版使用下述在线组件源。开发或离线安装时可使用�
 
 ## GitHub Releases 分发
 
-仅提供 Apple Silicon 版，最低 macOS 27。打包脚本检查主程序只含 arm64。默认主程序使用系统 Vision，可选组件单独验证。现阶段不准备 Mac App Store 版本。
+仅提供 Apple Silicon 版，最低 macOS 15.2。打包脚本检查主程序只含 arm64。构建时检查主程序和 CropTackProof 的最低版本与 Info.plist 一致，只有 CropTackClaude 需要 macOS 27。默认主程序使用系统 Vision，可选组件单独验证。现阶段不准备 Mac App Store 版本。
 
 参考 [Apple 公证流程](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)。与本机签名分别构建。保持 Bundle ID 稳定，每次发布增加 Info.plist 中的 CFBundleVersion。
 

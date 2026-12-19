@@ -6,13 +6,13 @@
 
 把截图钉在屏幕上，像选普通文字一样拖选图中文字，按 **⌘C** 复制。
 
-CropTack 是一款原生 macOS 菜单栏工具，支持 Apple Silicon 和 macOS 27 及以上版本。界面支持简体中文和英语。
+CropTack 是一款原生 macOS 菜单栏工具，当前源码支持运行 macOS 15.2 或更高版本的 Apple Silicon Mac。界面支持简体中文和英语。
 
 [**下载 Mac 版**](https://github.com/aolast/CropTack/releases/latest) · [从源码运行](#从源码运行)
 
 打开 arm64 版 DMG，将 CropTack 拖到「应用程序」。首次截图时按提示授予屏幕录制权限。默认使用系统自带的 Apple Vision，无需下载模型。
 
-macOS 15.2 至 26 请使用 [0.3.1](https://github.com/aolast/CropTack/releases/tag/v0.3.1)。在 macOS 27 或更高版本上，使用 0.3.0 或更早版本时，请手动安装一次新版。之后可从菜单栏「检查更新」获取 GitHub 正式版，也可在「设置 → 通用」关闭自动检查。
+0.4.0 安装包需要 macOS 27。使用 macOS 15.2 至 26 时，可运行由当前源码构建的版本，或下载 [0.3.1](https://github.com/aolast/CropTack/releases/tag/v0.3.1)。从 0.3.0 或更早版本升级，请先手动安装一次兼容的正式版。之后可从菜单栏「检查更新」获取 GitHub 正式版，也可在「设置 → 通用」关闭自动检查。
 
 ## 功能演示
 
@@ -63,7 +63,7 @@ open .build/local/CropTack.app
 
 ## 本地识别与隐私
 
-截图、选字、表格和扫码在本机处理。在文字或表格校对中按 ⌘回车可以预览并选择发送给 OpenAI、Anthropic Claude 或 Amazon Bedrock 的内容。AI 校对需要自备密钥，默认只发送文字，可另选附上裁剪图。确认建议后再复制。
+截图、选字、表格和扫码在本机处理。在文字或表格校对中按 ⌘回车可以预览并选择发送给 OpenAI、Amazon Bedrock 或 Anthropic Claude 的内容。只有 Anthropic Claude 需要 macOS 27 或更高版本。AI 校对需要自备密钥，默认只发送文字，可另选附上裁剪图。确认建议后再复制。
 
 在支持在线安装的发行版中，从「文字识别引擎」选择 PP-OCRv6 small，确认后由 CropTack 自动下载并安装。详见[识别引擎](GUIDE.md#识别引擎)和[隐私说明](PRIVACY.md)。
 

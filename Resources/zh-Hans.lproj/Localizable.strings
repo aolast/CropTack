@@ -471,6 +471,7 @@
 "aiReview" = "AI 校对…";
 "aiOpenAI" = "OpenAI";
 "aiClaude" = "Anthropic Claude";
+"aiClaudeRequires27" = "Claude（需要 macOS 27）";
 "aiBedrock" = "Amazon Bedrock";
 "aiProvider" = "服务商";
 "aiModel" = "模型 ID";

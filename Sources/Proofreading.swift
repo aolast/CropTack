@@ -84,15 +84,30 @@ struct ProofDraft {
     }
 }
 
+extension ProofMessage.Service {
+    static var supportsClaude: Bool {
+        if #available(macOS 27, *) { return true }
+        return false
+    }
+
+    func helper(supportsClaude: Bool = Self.supportsClaude) -> String? {
+        switch self {
+        case .openAI, .bedrock: "CropTackProof"
+        case .anthropic: supportsClaude ? "CropTackClaude" : nil
+        }
+    }
+}
+
 // Launch only on explicit Send. Credentials, pixels, and text never appear
 // in arguments, environment variables, logs or a temporary file.
 enum ProofTransport {
     static func send(_ request: ProofMessage) async throws -> String {
+        guard let helper = request.service.helper() else { throw ProofReply.Failure.unavailable }
         let process = Process()
         let bundle = Bundle.main
-        let path = bundle.bundleURL.appendingPathComponent("Contents/Helpers/CropTackProof")
-        process.executableURL = bundle.bundleIdentifier == nil
-            ? bundle.executableURL?.deletingLastPathComponent().appendingPathComponent("CropTackProof") : path
+        let directory = bundle.bundleIdentifier == nil
+            ? bundle.executableURL?.deletingLastPathComponent() : bundle.bundleURL.appendingPathComponent("Contents/Helpers")
+        process.executableURL = directory?.appendingPathComponent(helper)
         let input = Pipe(), output = Pipe()
         process.standardInput = input
         process.standardOutput = output

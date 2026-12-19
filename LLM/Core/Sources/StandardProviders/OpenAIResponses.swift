@@ -1,6 +1,7 @@
+import ProofCore
 import Foundation
 
-package enum OpenAIResponses {
+@_spi(Testing) public enum OpenAIResponses {
     private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         func urlSession(_ session: URLSession, task: URLSessionTask,
                         willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
@@ -27,7 +28,7 @@ package enum OpenAIResponses {
         return try text(data, status: http.statusCode)
     }
 
-    package static func request(_ input: LLMRequest, apiKey: String) throws -> URLRequest {
+    public static func request(_ input: LLMRequest, apiKey: String) throws -> URLRequest {
         var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -60,7 +61,7 @@ package enum OpenAIResponses {
         let output: [Item]
     }
 
-    package static func text(_ data: Data, status: Int) throws -> String {
+    public static func text(_ data: Data, status: Int) throws -> String {
         guard status == 200 else { throw LLMError.http(status) }
         guard let response = try? JSONDecoder().decode(Response.self, from: data) else { throw LLMError.invalidResponse }
         if response.incomplete_details?.reason == "content_filter" { throw LLMError.refused }

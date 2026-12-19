@@ -1,8 +1,8 @@
 import Foundation
 
 // Shared by the signed helper and the app. This payload lives in a pipe only.
-struct ProofMessage: Codable, Sendable {
-    enum Service: String, Codable, CaseIterable, Sendable { case openAI, anthropic, bedrock }
+public struct ProofMessage: Codable, Sendable {
+    public enum Service: String, Codable, CaseIterable, Sendable { case openAI, anthropic, bedrock }
     let service: Service
     let model: String
     let region: String
