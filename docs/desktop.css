@@ -52,7 +52,10 @@
 }
 #selection:active { cursor: grabbing }
 #selection:focus-visible { outline-color: #25c6de }
-#words { overflow: hidden }
+#words, #column { overflow: hidden }
+#column { position: absolute; inset: 0; pointer-events: none }
+#column b { position: absolute; background: #2989ff59 }
+#column .marquee { background: transparent; border: 1px dashed #1676dd }
 #words span {
   user-select: text;
   -webkit-user-select: text;

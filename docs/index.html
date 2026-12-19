@@ -9,8 +9,8 @@
   <link rel="icon" href="CropTack-dark.svg">
   <link rel="stylesheet" href="style.css?v=2">
   <script defer src="site.js?v=4"></script>
-  <link rel="stylesheet" href="desktop.css?v=5">
-  <script type="module" src="desktop.js?v=5"></script>
+  <link rel="stylesheet" href="desktop.css?v=6">
+  <script type="module" src="desktop.js?v=6"></script>
 </head>
 <body>
 <header>
@@ -66,6 +66,7 @@
           <canvas id="snapshot"></canvas>
           <canvas id="ink"></canvas>
           <div id="words"></div>
+          <div id="column" aria-hidden="true"></div>
           <button id="size" title="Edit selection size (F)" data-size="%1$@ × %2$@ px"></button>
           <i data-corner="nw"></i><i data-corner="n"></i><i data-corner="ne"></i><i data-corner="w"></i><i data-corner="e"></i><i data-corner="sw"></i><i data-corner="s"></i><i data-corner="se"></i>
         </div>
@@ -151,7 +152,7 @@
       <p role="alert" hidden>Press ⌘C or Ctrl+C to copy the selected text.</p>
     </dialog>
     <div class="guidance">
-      <p role="status" data-copied="Image copied" data-pinned="Select text and press ⇧⌘E to review or ⌘C to copy. Right-click for more actions." data-error="Can’t copy here. Use Save PNG instead." data-drawing="Draw inside the selection · ⌘Z Undo · ⌘C Copy · Return Confirm" data-mobile="Tap the blue pin, then tap the booking number." data-touch="Tap text in the pin to review or copy it."
+      <p role="status" data-copied="Image copied" data-pinned="Drag to select text or ⌘-drag around a column. Esc cancels the drag. ⇧⌘E reviews, ⌘C copies." data-error="Can’t copy here. Use Save PNG instead." data-drawing="Draw inside the selection · ⌘Z Undo · ⌘C Copy · Return Confirm" data-mobile="Tap the blue pin, then tap the booking number." data-touch="Tap text in the pin to review or copy it."
          data-start="Drag over the sample desktop to capture an area." data-ready="Click the blue pin or press Return. Then select text in the pin." data-done="Text copied. Paste it in Notes." data-failed="Press ⌘C or Ctrl+C to copy the selected text." data-empty="No text here. Try capturing the booking number." data-paste="Paste with ⌘V or Ctrl+V." data-inserted="Text added to Notes.">Click the blue pin or press Return. Then select text in the pin.</p>
       <button id="again">New capture ⌥A</button>
       <button id="reset">Reset capture</button>
@@ -164,7 +165,7 @@
     <div class="gallery">
       <div class="choices">
         <button data-clip="Media/01-capture.mp4" aria-pressed="true">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 3 7 7m-1-1-5 5-.5 4.5-9-9L10 9l5-5M10 14l-7 7"/></svg>Pin and select text<span>Press ⌥A, select an area and hit Return. Drag over the words you need and press ⌘C.</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 3 7 7m-1-1-5 5-.5 4.5-9-9L10 9l5-5M10 14l-7 7"/></svg>Pin and select text<span>Press ⌥A to capture and Return to pin. Drag to select text or hold ⌘ and drag around a column. Press ⌘C to copy. In Settings → Pins, you can switch the modifier to ⌃.</span>
         </button>
         <button data-clip="Media/02-edit.mp4" aria-pressed="false">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 21 5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg>Edit Pin<span>Press ⌘E to edit. With the pen selected, scroll to resize it or hold ⌘ and scroll for opacity. Hold Shift for a straight segment and release to keep drawing. Label steps with numbers or letters.</span>
@@ -182,8 +183,8 @@
           <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M12 7v10m-4-4 4 4 4-4"/></svg>Capture a scrolling window<span>Choose scrolling capture in the menu bar. Select a region, then scroll up or down to stitch one long image.</span>
         </button>
       </div>
-      <p aria-hidden="true">Press ⌥A, select an area and hit Return. Drag over the words you need and press ⌘C.</p>
-      <video src="Media/01-capture.mp4" preload="metadata" controls playsinline muted loop aria-label="Press ⌥A, select an area and hit Return. Drag over the words you need and press ⌘C."></video>
+      <p aria-hidden="true">Press ⌥A to capture and Return to pin. Drag to select text or hold ⌘ and drag around a column. Press ⌘C to copy. In Settings → Pins, you can switch the modifier to ⌃.</p>
+      <video src="Media/01-capture.mp4" preload="metadata" controls playsinline muted loop aria-label="Press ⌥A to capture and Return to pin. Drag to select text or hold ⌘ and drag around a column. Press ⌘C to copy. In Settings → Pins, you can switch the modifier to ⌃."></video>
     </div>
   </section>
   <div class="reference">

@@ -410,7 +410,8 @@ function addText(point) {
 export function beginMark(point,event) {
   const {tool,color,width} = state;
   if (tool==='textTool') { addText(point); return; }
-  if (tool==='selectTool' || (tool==='pen' && event.metaKey)) {
+  const shape = brushShape();
+  if (tool==='selectTool' || (shape && shape!=='box' && event.metaKey)) {
     const target = state.marks.findLast(mark=>{
       const {x,y,w,h} = region(mark);
       return point.x>=x-10 && point.y>=y-10 && point.x<=x+w+10 && point.y<=y+h+10;
@@ -446,7 +447,6 @@ export function beginMark(point,event) {
   state.active = null;
   remember();
   const m = {tool,color,width,points:[point,point]};
-  const shape = brushShape();
   if (shape && shape!=='box') {
     m.brush = shape;
     m.width = clamp(Number($('#diameter').value),1,256);

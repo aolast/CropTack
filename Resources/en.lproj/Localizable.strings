@@ -15,7 +15,7 @@
 "copyError" = "Can’t copy here. Use Save PNG instead.";
 "demos" = "See CropTack in action";
 "capture" = "Pin and select text";
-"captureInfo" = "Press ⌥A, select an area and hit Return. Drag over the words you need and press ⌘C.";
+"captureInfo" = "Press ⌥A to capture and Return to pin. Drag to select text or hold ⌘ and drag around a column. Press ⌘C to copy. In Settings → Pins, you can switch the modifier to ⌃.";
 "editInfo" = "Press ⌘E to edit. With the pen selected, scroll to resize it or hold ⌘ and scroll for opacity. Hold Shift for a straight segment and release to keep drawing. Label steps with numbers or letters.";
 "zoom" = "Zoom and adjust opacity";
 "zoomInfo" = "Scroll over a pin to zoom. Hold Control while scrolling to see the window underneath.";
@@ -113,7 +113,7 @@
 "pixelHeight" = "Height in pixels";
 "applyDimensions" = "Apply size";
 "readyHint" = "Click the blue pin or press Return. Then select text in the pin.";
-"pinned" = "Select text and press ⇧⌘E to review or ⌘C to copy. Right-click for more actions.";
+"pinned" = "Drag to select text or ⌘-drag around a column. Esc cancels the drag. ⇧⌘E reviews, ⌘C copies.";
 "noteHint" = "Pin the booking, then copy its number here.";
 "pinTouch" = "Tap text in the pin to review or copy it.";
 "mobileReady" = "Tap the blue pin, then tap the booking number.";

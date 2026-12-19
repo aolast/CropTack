@@ -9,8 +9,8 @@
   <link rel="icon" href="CropTack-dark.svg">
   <link rel="stylesheet" href="style.css?v=2">
   <script defer src="site.js?v=4"></script>
-  <link rel="stylesheet" href="desktop.css?v=5">
-  <script type="module" src="desktop.js?v=5"></script>
+  <link rel="stylesheet" href="desktop.css?v=6">
+  <script type="module" src="desktop.js?v=6"></script>
 </head>
 <body>
 <header>
@@ -66,6 +66,7 @@
           <canvas id="snapshot"></canvas>
           <canvas id="ink"></canvas>
           <div id="words"></div>
+          <div id="column" aria-hidden="true"></div>
           <button id="size" title="编辑选区尺寸 (F)" data-size="%1$@ × %2$@ 像素"></button>
           <i data-corner="nw"></i><i data-corner="n"></i><i data-corner="ne"></i><i data-corner="w"></i><i data-corner="e"></i><i data-corner="sw"></i><i data-corner="s"></i><i data-corner="se"></i>
         </div>
@@ -151,7 +152,7 @@
       <p role="alert" hidden>请按 ⌘C 或 Ctrl+C 复制所选文字。</p>
     </dialog>
     <div class="guidance">
-      <p role="status" data-copied="图片已复制" data-pinned="拖选文字，按 ⇧⌘E 校对或 ⌘C 复制。右键查看更多操作。" data-error="浏览器未能复制图片，请使用「保存 PNG」。" data-drawing="在选区内标注 · ⌘Z 撤销 · ⌘C 复制 · 回车确认" data-mobile="轻点蓝色图钉，再点贴图里的订单号。" data-touch="轻点贴图中的文字，即可校对或复制。"
+      <p role="status" data-copied="图片已复制" data-pinned="拖选文字或按住 ⌘ 框选一列。Esc 取消框选，⇧⌘E 校对，⌘C 复制。" data-error="浏览器未能复制图片，请使用「保存 PNG」。" data-drawing="在选区内标注 · ⌘Z 撤销 · ⌘C 复制 · 回车确认" data-mobile="轻点蓝色图钉，再点贴图里的订单号。" data-touch="轻点贴图中的文字，即可校对或复制。"
          data-start="在模拟桌面上拖动，截取任意区域。" data-ready="点蓝色图钉或按回车贴图，再拖选图中文字。" data-done="文字已复制，试试粘贴到备忘录。" data-failed="请按 ⌘C 或 Ctrl+C 复制所选文字。" data-empty="选区里没有文字，试试框选订单号。" data-paste="按 ⌘V 或 Ctrl+V 粘贴。" data-inserted="文字已添加到备忘录。">点蓝色图钉或按回车贴图，再拖选图中文字。</p>
       <button id="again">重新框选 ⌥A</button>
       <button id="reset">重置选区</button>
@@ -164,7 +165,7 @@
     <div class="gallery">
       <div class="choices">
         <button data-clip="Media/01-capture.mp4" aria-pressed="true">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 3 7 7m-1-1-5 5-.5 4.5-9-9L10 9l5-5M10 14l-7 7"/></svg>贴图选字<span>按 ⌥A 框选，回车贴图。拖选需要的文字，按 ⌘C 复制。</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 3 7 7m-1-1-5 5-.5 4.5-9-9L10 9l5-5M10 14l-7 7"/></svg>贴图选字<span>按 ⌥A 截图，回车贴图。拖选文字，或按住 ⌘ 框选一列，按 ⌘C 复制。可在「设置 → 贴图」将框选键改为 ⌃。</span>
         </button>
         <button data-clip="Media/02-edit.mp4" aria-pressed="false">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 21 5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg>编辑贴图<span>按 ⌘E 编辑。选用画笔后，滚动调大小，按住 ⌘ 滚动调不透明度。按住 ⇧ 画直线，松开继续手绘。步骤可用数字或字母标注。</span>
@@ -182,8 +183,8 @@
           <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M12 7v10m-4-4 4 4 4-4"/></svg>滚动长截图<span>从菜单栏启动滚动截图，框选要拼接的区域，手动上下滚动即可拼成长图。</span>
         </button>
       </div>
-      <p aria-hidden="true">按 ⌥A 框选，回车贴图。拖选需要的文字，按 ⌘C 复制。</p>
-      <video src="Media/01-capture.mp4" preload="metadata" controls playsinline muted loop aria-label="按 ⌥A 框选，回车贴图。拖选需要的文字，按 ⌘C 复制。"></video>
+      <p aria-hidden="true">按 ⌥A 截图，回车贴图。拖选文字，或按住 ⌘ 框选一列，按 ⌘C 复制。可在「设置 → 贴图」将框选键改为 ⌃。</p>
+      <video src="Media/01-capture.mp4" preload="metadata" controls playsinline muted loop aria-label="按 ⌥A 截图，回车贴图。拖选文字，或按住 ⌘ 框选一列，按 ⌘C 复制。可在「设置 → 贴图」将框选键改为 ⌃。"></video>
     </div>
   </section>
   <div class="reference">
