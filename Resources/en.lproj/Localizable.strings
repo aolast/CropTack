@@ -133,8 +133,8 @@
 "liveInfo" = "Pin an area inside a single window, then right-click the pin and choose Watch Live. You can watch progress even when the window is covered. Choose Freeze Current Frame to select text or annotate. The live pin cannot control the source window.";
 "addresses" = "How do I open a link in a screenshot?";
 "addressesInfo" = "Hover over a web address in a pin to preview it. Click to correct the address, then click ↗ to open it. You can also Command-click to open it directly.";
-"ocr" = "How do I add a text recognition engine?";
-"ocrInfo" = "Apple Vision is built in. Choose MLX, CPU or experimental Core ML from the Text Recognition Engine menu and confirm the download. CropTack installs the component from GitHub without restarting.";
+"ocr" = "Which OCR engine works best on my Mac?";
+"ocrInfo" = "Apple Vision is built in. You can install MLX or CPU from the Text Recognition Engine menu without restarting. In Settings → Text Recognition, choose “Test OCR Speed” to compare installed engines. The test leaves your selection unchanged. If you used experimental Core ML, the update switches to CPU or, if the CPU component is missing, Apple Vision.";
 "appearance" = "Can I change the selection color?";
 "appearanceInfo" = "In Settings → Appearance, change the accent color, menu bar dot, alignment guides and snapping distance. In Capture → Customize Guides, preview the crosshair, rule of thirds and pixel magnifier. Press G during capture to toggle the guides.";
 "shapeTool" = "Shape";
