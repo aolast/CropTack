@@ -4,6 +4,7 @@ const canvas = $('#ink');
 const ctx = canvas.getContext('2d');
 const palette = $('#palette');
 const strip = $('.strip');
+const swatch = $('#swatch'), choices = $('#colors');
 const colors = ['#ff3b30','#ff9500','#ffcc00','#34c759','#007aff','#af52de','#ffffff','#000000'];
 const widths = [2,3,5,8,12];
 const tools = ['selectTool','rectangle','arrow','pen','textTool','number','mosaic','crop','picker'];
@@ -227,13 +228,19 @@ function paletteState() {
   $('#alphaControl').hidden = !pen;
   $('#opacity').title = $('#opacity').getAttribute('aria-label')+' · '+$('#opacity').value+'%';
   for (const b of palette.querySelectorAll('[data-width],output')) b.hidden = effect || pen || tool==='number';
-  for (const b of palette.querySelectorAll('[data-color],#custom')) b.hidden = effect;
+  const compact = !effect && (tool==='number' || $('.stage').clientWidth<540) && 'showPopover' in choices;
+  swatch.hidden = !compact;
+  choices.hidden = effect;
+  if (choices.hasAttribute('popover') && choices.matches(':popover-open')) choices.hidePopover();
+  choices.toggleAttribute('popover',compact);
   const color = pen ? penColor : state.color;
   for (const b of palette.querySelectorAll('[role=radio]')) {
     b.setAttribute('aria-checked',String(b.dataset.color===color || Number(b.dataset.width)===state.width));
   }
   $('output').textContent = palette.dataset.px.replace('%@',state.width);
   $('#custom').value = color;
+  swatch.style.background = color;
+  swatch.setAttribute('aria-label',palette.dataset.color+' '+color);
 }
 function change(key,value) {
   if (state.tool==='pen' && key==='color') {
@@ -252,14 +259,31 @@ for (const color of colors) {
   b.style.background = b.dataset.color = b.title = color;
   b.setAttribute('role','radio');
   b.onclick = () => change('color',color);
-  palette.append(b);
+  choices.append(b);
 }
+choices.ontoggle = event => {
+  if (event.newState!=='open') return;
+  const rect = swatch.getBoundingClientRect();
+  choices.style.left = clamp(rect.left,6,innerWidth-choices.offsetWidth-6)+'px';
+  choices.style.top = (rect.bottom+choices.offsetHeight+10<innerHeight
+    ? rect.bottom+6 : rect.top-choices.offsetHeight-6)+'px';
+  (choices.querySelector('[aria-checked=true]') || choices.firstElementChild).focus({preventScroll:true});
+};
+choices.onkeydown = e => {
+  if (!choices.hasAttribute('popover') || !choices.matches(':popover-open')) return;
+  const items = [...choices.children];
+  const step = {ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];
+  if (step) {
+    e.preventDefault();
+    items[(items.indexOf(e.target)+step+items.length)%items.length].focus();
+  }
+};
 const custom = document.createElement('input');
 custom.type = 'color';
 custom.id = 'custom';
 custom.title = palette.dataset.color;
 custom.onchange = () => change('color',custom.value);
-palette.append(custom);
+choices.append(custom);
 for (const width of widths) {
   const b = document.createElement('button');
   b.setAttribute('role','radio');
@@ -410,7 +434,8 @@ function addText(point) {
 export function beginMark(point,event) {
   const {tool,color,width} = state;
   if (tool==='textTool') { addText(point); return; }
-  if (tool==='selectTool' || (tool==='pen' && event.metaKey)) {
+  const shape = brushShape();
+  if (tool==='selectTool' || (shape && shape!=='box' && event.metaKey)) {
     const target = state.marks.findLast(mark=>{
       const {x,y,w,h} = region(mark);
       return point.x>=x-10 && point.y>=y-10 && point.x<=x+w+10 && point.y<=y+h+10;
@@ -446,7 +471,6 @@ export function beginMark(point,event) {
   state.active = null;
   remember();
   const m = {tool,color,width,points:[point,point]};
-  const shape = brushShape();
   if (shape && shape!=='box') {
     m.brush = shape;
     m.width = clamp(Number($('#diameter').value),1,256);

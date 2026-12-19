@@ -9,8 +9,8 @@
   <link rel="icon" href="CropTack-dark.svg">
   <link rel="stylesheet" href="style.css?v=2">
   <script defer src="site.js?v=4"></script>
-  <link rel="stylesheet" href="desktop.css?v=5">
-  <script type="module" src="desktop.js?v=5"></script>
+  <link rel="stylesheet" href="desktop.css?v=7">
+  <script type="module" src="desktop.js?v=7"></script>
 </head>
 <body>
 <header>
@@ -36,7 +36,7 @@
     <h1>Pin screenshots. <span>Copy text.</span></h1>
     <p>Pin a screenshot above your windows and select text right in the image. All on your Mac.</p>
     <div class="actions">
-      <a id="download" class="primary" href="https://github.com/aolast/CropTack/releases/download/v0.4.1/CropTack-0.4.1-arm64.dmg" download><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.3 1c.2 1.2-.5 2.7-1.3 3.6-.9 1-2.1 1.7-3.4 1.6-.2-1.3.5-2.7 1.3-3.5C14.7 1.8 16.1 1.1 17.3 1ZM20.9 8.3c-3.6 2.1-3.1 7.1.6 8.5-.6 1.9-2.8 6.3-5 6.3-1.4 0-2.2-.9-3.9-.9-1.7 0-2.7.9-4 .9-2.3 0-5.9-5.6-5.9-10.4 0-3.9 2.5-6.4 5.8-6.4 1.6 0 3.1 1.1 4.1 1.1 1 0 2.8-1.2 4.5-1.2 1.5 0 2.9.6 3.8 2.1Z"/></svg>Download for Mac</a>
+      <a id="download" class="primary" href="https://github.com/aolast/CropTack/releases/download/v0.4.3/CropTack-0.4.3-arm64.dmg" download><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.3 1c.2 1.2-.5 2.7-1.3 3.6-.9 1-2.1 1.7-3.4 1.6-.2-1.3.5-2.7 1.3-3.5C14.7 1.8 16.1 1.1 17.3 1ZM20.9 8.3c-3.6 2.1-3.1 7.1.6 8.5-.6 1.9-2.8 6.3-5 6.3-1.4 0-2.2-.9-3.9-.9-1.7 0-2.7.9-4 .9-2.3 0-5.9-5.6-5.9-10.4 0-3.9 2.5-6.4 5.8-6.4 1.6 0 3.1 1.1 4.1 1.1 1 0 2.8-1.2 4.5-1.2 1.5 0 2.9.6 3.8 2.1Z"/></svg>Download for Mac</a>
       <a href="#desktop" id="try"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5M12 8v8m-4-4h8"/></svg>Try it here</a>
     </div>
     <small>Apple Silicon  ·  macOS 15.2 or later</small>
@@ -66,6 +66,7 @@
           <canvas id="snapshot"></canvas>
           <canvas id="ink"></canvas>
           <div id="words"></div>
+          <div id="column" aria-hidden="true"></div>
           <button id="size" title="Edit selection size (F)" data-size="%1$@ × %2$@ px"></button>
           <i data-corner="nw"></i><i data-corner="n"></i><i data-corner="ne"></i><i data-corner="w"></i><i data-corner="e"></i><i data-corner="sw"></i><i data-corner="s"></i><i data-corner="se"></i>
         </div>
@@ -93,6 +94,8 @@
             <button id="copy" title="Copy" aria-label="Copy"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 8h12v13H8zM5 16H3V3h12v2"/></svg></button><button id="pin" title="Pin" aria-label="Pin"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12l-2 3v5l4 4H4l4-4V6z M12 15v7" fill="currentColor"/></svg></button><button id="done" title="Done" aria-label="Done"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12l5 6L20 5"/></svg></button>
           </div>
           <div id="palette" data-px="%@ px" data-color="Color" hidden>
+            <button id="swatch" popovertarget="colors" title="Color" aria-label="Color" hidden></button>
+            <div id="colors" role="group" aria-label="Color"></div>
             <button data-mode="rectangle" title="Rectangle" aria-label="Rectangle"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2Z"/></svg></button>
             <button data-mode="ellipseTool" title="Ellipse" aria-label="Ellipse"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12a10 7 0 1 0 20 0 10 7 0 1 0-20 0"/></svg></button>
             <button data-mode="redact" title="Solid redaction" aria-label="Solid redaction"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v14H3z" fill="currentColor"/></svg></button>
@@ -151,7 +154,7 @@
       <p role="alert" hidden>Press ⌘C or Ctrl+C to copy the selected text.</p>
     </dialog>
     <div class="guidance">
-      <p role="status" data-copied="Image copied" data-pinned="Select text and press ⇧⌘E to review or ⌘C to copy. Right-click for more actions." data-error="Can’t copy here. Use Save PNG instead." data-drawing="Draw inside the selection · ⌘Z Undo · ⌘C Copy · Return Confirm" data-mobile="Tap the blue pin, then tap the booking number." data-touch="Tap text in the pin to review or copy it."
+      <p role="status" data-copied="Image copied" data-pinned="Drag to select text or ⌘-drag around a column. Esc cancels the drag. ⇧⌘E reviews, ⌘C copies." data-error="Can’t copy here. Use Save PNG instead." data-drawing="Draw inside the selection · ⌘Z Undo · ⌘C Copy · Return Confirm" data-mobile="Tap the blue pin, then tap the booking number." data-touch="Tap text in the pin to review or copy it."
          data-start="Drag over the sample desktop to capture an area." data-ready="Click the blue pin or press Return. Then select text in the pin." data-done="Text copied. Paste it in Notes." data-failed="Press ⌘C or Ctrl+C to copy the selected text." data-empty="No text here. Try capturing the booking number." data-paste="Paste with ⌘V or Ctrl+V." data-inserted="Text added to Notes.">Click the blue pin or press Return. Then select text in the pin.</p>
       <button id="again">New capture ⌥A</button>
       <button id="reset">Reset capture</button>
@@ -164,10 +167,10 @@
     <div class="gallery">
       <div class="choices">
         <button data-clip="Media/01-capture.mp4" aria-pressed="true">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 3 7 7m-1-1-5 5-.5 4.5-9-9L10 9l5-5M10 14l-7 7"/></svg>Pin and select text<span>Press ⌥A, select an area and hit Return. Drag over the words you need and press ⌘C.</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 3 7 7m-1-1-5 5-.5 4.5-9-9L10 9l5-5M10 14l-7 7"/></svg>Pin and select text<span>Press ⌥A to capture and Return to pin. Drag to select text or hold ⌘ and drag around a column. Press ⌘C to copy. In Settings → Pins, you can switch the modifier to ⌃.</span>
         </button>
         <button data-clip="Media/02-edit.mp4" aria-pressed="false">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 21 5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg>Edit Pin<span>Press ⌘E to edit. With the pen selected, scroll to resize it or hold ⌘ and scroll for opacity. Hold Shift for a straight segment and release to keep drawing. Label steps with numbers or letters.</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 21 5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg>Edit Pin<span>Press ⌘E to edit. Click the swatch to choose a color on narrow toolbars or with numbered markers. Scroll to resize the pen, ⌘-scroll for opacity, and hold Shift for straight lines.</span>
         </button>
         <button data-clip="Media/03-zoom.mp4" aria-pressed="false">
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 7v6m-3-3h6"/></svg>Zoom and adjust opacity<span>Scroll over a pin to zoom. Hold Control while scrolling to see the window underneath.</span>
@@ -182,8 +185,8 @@
           <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M12 7v10m-4-4 4 4 4-4"/></svg>Capture a scrolling window<span>Choose scrolling capture in the menu bar. Select a region, then scroll up or down to stitch one long image.</span>
         </button>
       </div>
-      <p aria-hidden="true">Press ⌥A, select an area and hit Return. Drag over the words you need and press ⌘C.</p>
-      <video src="Media/01-capture.mp4" preload="metadata" controls playsinline muted loop aria-label="Press ⌥A, select an area and hit Return. Drag over the words you need and press ⌘C."></video>
+      <p aria-hidden="true">Press ⌥A to capture and Return to pin. Drag to select text or hold ⌘ and drag around a column. Press ⌘C to copy. In Settings → Pins, you can switch the modifier to ⌃.</p>
+      <video src="Media/01-capture.mp4" preload="metadata" controls playsinline muted loop aria-label="Press ⌥A to capture and Return to pin. Drag to select text or hold ⌘ and drag around a column. Press ⌘C to copy. In Settings → Pins, you can switch the modifier to ⌃."></video>
     </div>
   </section>
   <div class="reference">
@@ -203,12 +206,12 @@
     </section>
     <section id="faq">
       <h2>FAQ</h2>
-      <details><summary>How do I get started?</summary><p>Click “Download for Mac”, open the DMG, and drag CropTack into Applications. Open it, allow Screen Recording when prompted, then press ⌥A to select an area and Return to pin it.</p></details>
+      <details><summary>How do I get started?</summary><p>Open the DMG and drag CropTack into Applications. Launch it, click “Request or Verify Access”, then use the macOS prompt to open System Settings and allow screen recording. If the prompt doesn’t appear or you dismissed it, press ⌥A again and choose “Open System Settings”. Once access is granted, press ⌥A to select an area and Return to pin it.</p></details>
       <details><summary>How do I update CropTack?</summary><p>Choose Check for Updates in the CropTack menu. If you use 0.3.0 or earlier, install the new version manually once. You can turn off automatic checks in Settings → General.</p></details>
       <details><summary>Can a pin follow a window as it changes?</summary><p>Pin an area inside a single window, then right-click the pin and choose Watch Live. You can watch progress even when the window is covered. Choose Freeze Current Frame to select text or annotate. The live pin cannot control the source window.</p></details>
       <details><summary>How do I open a link in a screenshot?</summary><p>Hover over a web address in a pin to preview it. Click to correct the address, then click ↗ to open it. You can also Command-click to open it directly.</p></details>
       <details><summary>Can I correct recognized text before copying?</summary><p>Yes. Select text in a pin and press ⇧⌘E to edit it. Press Return to copy or Esc to cancel. For a table, press ⇧⌘T to edit cells, adjust rows and columns, or copy a range as TSV, CSV, Markdown, plain text or JSON. The image stays unchanged.</p></details>
-      <details><summary>How do I add a text recognition engine?</summary><p>Apple Vision is built in. Choose MLX, CPU or experimental Core ML from the Text Recognition Engine menu and confirm the download. CropTack installs the component from GitHub without restarting.</p></details>
+      <details><summary>Which OCR engine works best on my Mac?</summary><p>Apple Vision is built in. You can install MLX or CPU from the Text Recognition Engine menu without restarting. In Settings → Text Recognition, choose “Test OCR Speed” to compare installed engines. The test leaves your selection unchanged. If you used experimental Core ML, the update switches to CPU or, if the CPU component is missing, Apple Vision.</p></details>
       <details><summary>Can I change the selection color?</summary><p>In Settings → Appearance, change the accent color, menu bar dot, alignment guides and snapping distance. In Capture → Customize Guides, preview the crosshair, rule of thirds and pixel magnifier. Press G during capture to toggle the guides.</p></details>
       <details><summary>Will it run on my Mac?</summary><p>CropTack supports Apple Silicon Macs with macOS 15.2 or later and is available in English and Simplified Chinese. For AI review, you can use OpenAI or Amazon Bedrock. Anthropic Claude requires macOS 27 or later.</p></details>
       <details><summary>Do screenshots leave my Mac?</summary><p>Capture, live view, text recognition, table extraction and scanning run on your Mac. Checking for updates and downloading optional engines connect to GitHub. Opening a link sends its address to your browser. For optional AI review, press ⌘Return to preview what will be sent to your chosen provider. Only the text is included by default. You can add a cropped image before sending.</p></details>

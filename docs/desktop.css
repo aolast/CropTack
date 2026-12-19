@@ -52,7 +52,10 @@
 }
 #selection:active { cursor: grabbing }
 #selection:focus-visible { outline-color: #25c6de }
-#words { overflow: hidden }
+#words, #column { overflow: hidden }
+#column { position: absolute; inset: 0; pointer-events: none }
+#column b { position: absolute; background: #2989ff59 }
+#column .marquee { background: transparent; border: 1px dashed #1676dd }
 #words span {
   user-select: text;
   -webkit-user-select: text;
@@ -193,6 +196,10 @@ body:has(.expanded) { overflow: hidden }
 #toolbar.above:has(#palette:not([hidden])) { padding: 36px 3px 3px }
 .above #palette { top: 4px }
 #palette button, #palette input { border: 1px solid #ffffff70; height: 18px; width: 18px; border-radius: 50%; flex: none; padding: 0 }
+#palette #swatch { width: 22px; height: 22px; border: 2px solid #fff; order: -1 }
+#colors:not([popover]), #colors[popover]:is(:popover-open) { display: flex; align-items: center; gap: 7px }
+#colors[popover] { position: fixed; inset: auto; margin: 0; padding: 9px; background: #29292ef5; border: 1px solid #ffffff40; border-radius: 18px; box-shadow: 0 4px 15px #0003 }
+#colors button:focus-visible { outline: 2px solid #80caff; outline-offset: 2px }
 #palette input { height: 23px; width: 23px; cursor: pointer; margin-right: 6px; overflow: hidden; border: 0 }
 #palette button[aria-checked=true] { border: 2px solid white }
 #palette button[data-width]:before { content: ""; border-radius: 50%; width: var(--dot); height: var(--dot); background: white }

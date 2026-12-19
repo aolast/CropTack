@@ -15,8 +15,8 @@
 "copyError" = "Can’t copy here. Use Save PNG instead.";
 "demos" = "See CropTack in action";
 "capture" = "Pin and select text";
-"captureInfo" = "Press ⌥A, select an area and hit Return. Drag over the words you need and press ⌘C.";
-"editInfo" = "Press ⌘E to edit. With the pen selected, scroll to resize it or hold ⌘ and scroll for opacity. Hold Shift for a straight segment and release to keep drawing. Label steps with numbers or letters.";
+"captureInfo" = "Press ⌥A to capture and Return to pin. Drag to select text or hold ⌘ and drag around a column. Press ⌘C to copy. In Settings → Pins, you can switch the modifier to ⌃.";
+"editInfo" = "Press ⌘E to edit. Click the swatch to choose a color on narrow toolbars or with numbered markers. Scroll to resize the pen, ⌘-scroll for opacity, and hold Shift for straight lines.";
 "zoom" = "Zoom and adjust opacity";
 "zoomInfo" = "Scroll over a pin to zoom. Hold Control while scrolling to see the window underneath.";
 "table" = "Copy a table";
@@ -33,7 +33,7 @@
 "scanKey" = "Scan codes";
 "closeKey" = "Close pin";
 "start" = "How do I get started?";
-"startInfo" = "Click “Download for Mac”, open the DMG, and drag CropTack into Applications. Open it, allow Screen Recording when prompted, then press ⌥A to select an area and Return to pin it.";
+"startInfo" = "Open the DMG and drag CropTack into Applications. Launch it, click “Request or Verify Access”, then use the macOS prompt to open System Settings and allow screen recording. If the prompt doesn’t appear or you dismissed it, press ⌥A again and choose “Open System Settings”. Once access is granted, press ⌥A to select an area and Return to pin it.";
 "hardware" = "Will it run on my Mac?";
 "hardwareInfo" = "CropTack supports Apple Silicon Macs with macOS 15.2 or later and is available in English and Simplified Chinese. For AI review, you can use OpenAI or Amazon Bedrock. Anthropic Claude requires macOS 27 or later.";
 "local" = "Do screenshots leave my Mac?";
@@ -113,7 +113,7 @@
 "pixelHeight" = "Height in pixels";
 "applyDimensions" = "Apply size";
 "readyHint" = "Click the blue pin or press Return. Then select text in the pin.";
-"pinned" = "Select text and press ⇧⌘E to review or ⌘C to copy. Right-click for more actions.";
+"pinned" = "Drag to select text or ⌘-drag around a column. Esc cancels the drag. ⇧⌘E reviews, ⌘C copies.";
 "noteHint" = "Pin the booking, then copy its number here.";
 "pinTouch" = "Tap text in the pin to review or copy it.";
 "mobileReady" = "Tap the blue pin, then tap the booking number.";
@@ -133,8 +133,8 @@
 "liveInfo" = "Pin an area inside a single window, then right-click the pin and choose Watch Live. You can watch progress even when the window is covered. Choose Freeze Current Frame to select text or annotate. The live pin cannot control the source window.";
 "addresses" = "How do I open a link in a screenshot?";
 "addressesInfo" = "Hover over a web address in a pin to preview it. Click to correct the address, then click ↗ to open it. You can also Command-click to open it directly.";
-"ocr" = "How do I add a text recognition engine?";
-"ocrInfo" = "Apple Vision is built in. Choose MLX, CPU or experimental Core ML from the Text Recognition Engine menu and confirm the download. CropTack installs the component from GitHub without restarting.";
+"ocr" = "Which OCR engine works best on my Mac?";
+"ocrInfo" = "Apple Vision is built in. You can install MLX or CPU from the Text Recognition Engine menu without restarting. In Settings → Text Recognition, choose “Test OCR Speed” to compare installed engines. The test leaves your selection unchanged. If you used experimental Core ML, the update switches to CPU or, if the CPU component is missing, Apple Vision.";
 "appearance" = "Can I change the selection color?";
 "appearanceInfo" = "In Settings → Appearance, change the accent color, menu bar dot, alignment guides and snapping distance. In Capture → Customize Guides, preview the crosshair, rule of thirds and pixel magnifier. Press G during capture to toggle the guides.";
 "shapeTool" = "Shape";

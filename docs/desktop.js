@@ -1,10 +1,13 @@
 import { $, density, clamp, drawDesktop, drawNote, place } from './workspace.js';
-import { invalidatePatterns, markup, region, setupTools, selectTool, resetMarks, beginMark, redraw, beginEdit, cancelEdit } from './markup.js?v=5';
+import { invalidatePatterns, markup, region, setupTools, selectTool, resetMarks, beginMark, redraw, beginEdit, cancelEdit } from './markup.js?v=7';
 
 const stage = $('.stage');
 const box = $('#selection');
 const toolbar = $('#toolbar');
 const words = $('#words');
+const column = $('#column');
+let columnText = '', cancelColumn;
+const glyphs = [];
 const note = $('#note');
 const ink = $('#ink');
 const photo = $('#snapshot');
@@ -73,6 +76,8 @@ setupTools(showToolbar);
 // Keep the native selection and copy behavior aligned with the screenshot.
 function textLayer(lines) {
   const {x,y,w,h} = source;
+  clearColumn();
+  glyphs.length = 0;
   words.replaceChildren();
   for (const line of lines) {
     if (line.y < y || line.y >= y+h) continue;
@@ -91,6 +96,7 @@ function textLayer(lines) {
         r.y < line.y+line.size/2-y && r.y+r.h > line.y-line.size/2-y;
     });
     if (hidden) continue;
+    glyphs.push({line,first,last});
     const span = document.createElement('span');
     span.textContent = line.value.slice(first,last+1);
     const height = line.size+6;
@@ -137,6 +143,8 @@ function capture(rect,final=true) {
 
 
 function clearFrame() {
+  cancelColumn?.();
+  clearColumn();
   review.close();
   stage.onpointermove = stage.onlostpointercapture = null;
   box.hidden = toolbar.hidden = menu.hidden = form.hidden = guides.hidden = hud.hidden = true;
@@ -173,6 +181,7 @@ function pin() {
 }
 function edit() {
   if (!pinned || editing) return;
+  clearColumn();
   editing = true;
   stage.classList.add('editing');
   $('.strip').dataset.reset = 'true';
@@ -330,6 +339,10 @@ function applyCrop() {
 
 stage.addEventListener('pointerdown',event => {
   if (!event.isPrimary || event.button!==0 || event.target.closest('button,textarea,input,form,#toolbar,.dock,#context')) return;
+  if (pinned && !editing && box.contains(event.target)) {
+    if (event.metaKey || event.ctrlKey) return selectColumn(event);
+    clearColumn();
+  }
   if (!event.altKey && event.target.closest('#words span')) return;
   const inside = box.contains(event.target);
   if (pinned && !inside) return;
@@ -393,7 +406,67 @@ stage.addEventListener('pointerdown',event => {
     else showToolbar();
   };
 });
+function clearColumn() {
+  columnText = '';
+  column.replaceChildren();
+}
+
+// Use the original image coordinates so the same glyphs are selected at any zoom.
+function selectColumn(event) {
+  event.preventDefault();
+  const id = event.pointerId;
+  const origin = local(point(event));
+  const selection = getSelection();
+  const previous = selection.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
+  const oldText = columnText, oldMarks = [...column.children];
+  selection.removeAllRanges();
+  clearColumn();
+  box.focus({preventScroll:true});
+  stage.setPointerCapture(id);
+  const outline = document.createElement('b');
+  outline.className = 'marquee';
+  stage.onpointermove = e => {
+    if (e.pointerId!==id) return;
+    const r = area(origin,local(point(e)));
+    const rows = new Map();
+    clearColumn();
+    for (const {line,first,last} of glyphs) {
+      const y = line.y-source.y;
+      if (y<r.y || y>r.y+r.h) continue;
+      const x = line.x-source.x, edges = line.edges;
+      let start = -1, end;
+      for (let i=first; i<=last; i++) {
+        const center = x+(edges[i]+edges[i+1])/2;
+        if (center<r.x || center>r.x+r.w) continue;
+        if (start<0) start = i;
+        end = i+1;
+      }
+      if (start<0) continue;
+      const mark = document.createElement('b');
+      place(mark,{x:x+edges[start],y:y-line.size/2,w:edges[end]-edges[start],h:line.size});
+      column.append(mark);
+      const text = line.value.slice(start,end);
+      rows.set(y,rows.has(y) ? rows.get(y)+' '+text : text);
+    }
+    columnText = [...rows.values()].join('\n');
+    place(outline,r);
+    column.append(outline);
+  };
+  function finish(cancel) {
+    stage.onpointermove = stage.onlostpointercapture = stage.onpointercancel = cancelColumn = null;
+    outline.remove();
+    if (stage.hasPointerCapture(id)) stage.releasePointerCapture(id);
+    if (cancel) {
+      columnText = oldText;
+      column.replaceChildren(...oldMarks);
+      if (previous) selection.addRange(previous);
+    }
+  }
+  stage.onlostpointercapture = () => finish(false);
+  stage.onpointercancel = cancelColumn = () => finish(true);
+}
 function selectedText() {
+  if (columnText) return columnText;
   const sel = getSelection();
   if (!sel.isCollapsed && words.contains(sel.anchorNode) && words.contains(sel.focusNode))
     return sel.toString().trim();
@@ -402,7 +475,7 @@ function selectedText() {
 // On touch screens, a tap selects the line. A drag selects part of it.
 words.onpointerdown = event => {
   const span = event.target.closest('span');
-  if (event.altKey || !span || event.pointerType === 'mouse') return;
+  if (event.altKey || event.metaKey || event.ctrlKey || !span || event.pointerType === 'mouse') return;
   event.preventDefault();
   span.setPointerCapture(event.pointerId);
   const sel = getSelection();
@@ -573,8 +646,9 @@ function expand() {
 $('#expand').onclick = expand;
 
 $('#desktop').addEventListener('keydown',e => {
-  if (review.open) return;
+  if (review.open || ($('#colors').hasAttribute('popover') && $('#colors').matches(':popover-open'))) return;
   if (e.key==='Escape') {
+    if (cancelColumn) return cancelColumn();
     if (!form.hidden) form.hidden = true;
     else if (!menu.hidden) menu.hidden = true;
     else if (editing) close();
@@ -599,7 +673,7 @@ $('#desktop').addEventListener('keydown',e => {
       return reviewText();
     }
     const shortcuts = {
-      KeyA:()=>{ if (pinned && !editing) getSelection().selectAllChildren(words); },
+      KeyA:()=>{ if (pinned && !editing) { clearColumn(); getSelection().selectAllChildren(words); } },
       KeyB:scan, KeyS:()=>$('#save').click(),
       KeyC:()=>{ if (selectedText()) copyText(selectedText()); else $('#copy').click(); },
       KeyE:()=>{ if (editing) pin(); else if (pinned) edit(); else { selectTool('arrow'); showToolbar(); } },
