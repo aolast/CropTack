@@ -58,6 +58,8 @@ final class Settings: NSWindow {
     private let pages = NSSegmentedControl(labels: Page.allCases.map(\.title), trackingMode: .selectOne, target: nil, action: nil)
     private let body = NSView()
     private var y: CGFloat = 0
+    private var speedPage: OCRSpeedView?
+    var speedTestChanged: () -> Void = {}
     private let prefs = UserDefaults.standard
     init(_ updates: Updates, installer: OCRInstaller = OCRInstaller()) {
         self.installer = installer
@@ -212,7 +214,15 @@ final class Settings: NSWindow {
         y -= 34
     }
 
+    override func close() {
+        speedPage?.cancel()
+        speedPage = nil
+        super.close()
+    }
+
     @objc func reload() {
+        speedPage?.cancel()
+        speedPage = nil
         body.subviews.forEach { $0.removeFromSuperview() }
         y = body.bounds.height
         switch Page(rawValue: pages.selectedSegment) ?? .capture {
@@ -246,10 +256,12 @@ final class Settings: NSWindow {
             hint(L10n.moveHint, height: 22)
             hint(L10n.dragHint, height: 22)
         case .text:
+            let previous = OCRSpeedTest.previous()
             let engines = NSPopUpButton()
             for engine in Engine.allCases {
                 engines.addItem(withTitle: engine.choiceTitle)
                 engines.lastItem?.representedObject = engine.rawValue
+                if engine == previous?.recommended { engines.lastItem?.subtitle = L10n.ocrRecommended }
             }
             engines.selectItem(withTitle: Engine.preferred.name)
             engines.isEnabled = installer.installing == nil
@@ -262,14 +274,20 @@ final class Settings: NSWindow {
             }
             check("text.badge.minus", L10n.ignoreIcons, "includeIcons", L10n.iconHint)
             check("bolt", L10n.ocrPreload, "prewarm", L10n.preloadHint)
+            let speed = (previous == nil ? L10n.ocrRunTest : L10n.ocrViewTest, #selector(showSpeedTest))
             if installer.retry != nil {
                 var actions = [(L10n.retry,#selector(retryEngine))]
                 if OCRDownload.configured == nil { actions.append((L10n.folder,#selector(folder))) }
+                actions.append(speed)
                 buttons(actions)
+            } else if installer.installing != nil {
+                hint(L10n.tableHint)
+            } else {
+                var actions = [speed]
+                if Engine.preferred.pack != nil { actions.append((L10n.ocrUpdate, #selector(updateEngine))) }
+                buttons(actions)
+                hint(L10n.tableHint, height: 32)
             }
-            else if installer.installing != nil { hint(L10n.tableHint) }
-            else if Engine.preferred.pack != nil { buttons([(L10n.ocrUpdate,#selector(updateEngine))]) }
-            else { hint(L10n.tableHint) }
         case .appearance:
             row("paintpalette", L10n.themeColor, L10n.themeColorHint, AppearancePicker(.accent, label: L10n.themeColor))
             row("circle.fill", L10n.iconDotColor, L10n.iconDotHint, AppearancePicker(.dot, label: L10n.iconDotColor), tint: .dot)
@@ -353,6 +371,17 @@ final class Settings: NSWindow {
     @objc private func checkVersion() { updates.check(install: updates.available != nil) }
     @objc private func folder() { updates.reveal() }
     @objc private func loginSettings() { SMAppService.openSystemSettingsLoginItems() }
+    @objc func showSpeedTest() {
+        guard installer.installing == nil, speedPage == nil else { return }
+        body.subviews.forEach { $0.removeFromSuperview() }
+        let page = OCRSpeedView(frame: body.bounds)
+        page.back = { [weak self] in self?.reload() }
+        page.changed = speedTestChanged
+        speedPage = page
+        body.addSubview(page)
+        page.open()
+    }
+
     @objc private func retryEngine() {
         if let engine = installer.retry { installer.install(engine) }
     }

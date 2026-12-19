@@ -1,16 +1,16 @@
 import Foundation
 import ImageIO
 
-// Both processes execute the production crop, padding, decoding and layout code.
+// Both processes execute the production crop, decoding and layout code.
 // The only substituted symbols for MLX are the three functions from Runtime.h.
 private final class Trial {
     let image: CGImage
     let model: Paddle
 
-    init?(path: String, fixed: Bool) {
+    init?(path: String) {
         guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
-              let model = try? Paddle(directory: URL(fileURLWithPath: ".build/ocr"), engine: fixed ? .coreml : .paddle)
+              let model = try? Paddle(directory: URL(fileURLWithPath: ".build/ocr"), engine: .paddle)
         else { return nil }
         self.image = image
         self.model = model
@@ -18,8 +18,8 @@ private final class Trial {
 }
 
 @_cdecl("trialOpen")
-public func trialOpen(_ path: UnsafePointer<CChar>, _ fixed: Int32) -> UnsafeMutableRawPointer? {
-    guard let trial = Trial(path: String(cString: path), fixed: fixed != 0) else { return nil }
+public func trialOpen(_ path: UnsafePointer<CChar>) -> UnsafeMutableRawPointer? {
+    guard let trial = Trial(path: String(cString: path)) else { return nil }
     return Unmanaged.passRetained(trial).toOpaque()
 }
 

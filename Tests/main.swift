@@ -316,6 +316,7 @@ func test() async {
         print("Unknown test command. Run without arguments for quiet tests or use full for window tests.")
         exit(2)
     }
+    check(Engine.allCases == [.vision, .paddle, .mlx], "available OCR engines")
     await testProofreading()
     testAppearance()
     if !quietTests { await testProofingPanel() }
@@ -342,6 +343,7 @@ func test() async {
     let hasVision: Bool
     do {
         hasVision = try supportsVisionText(image)
+        try await testOCRSpeed(hasVision: hasVision)
         try await testTableImage(hasVision: hasVision)
     } catch { print(error); exit(1) }
     if CommandLine.arguments.contains("ux") { exit(0) }

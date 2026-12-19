@@ -11,7 +11,7 @@ final class OCRWorker {
     private var used = 0
     var pid: pid_t { worker.processIdentifier }
 
-    init(directory: URL, engine: Engine, cache: String) throws {
+    init(directory: URL, engine: Engine) throws {
         guard let pack = engine.pack else { throw Paddle.Failure.model }
         let packaged = directory.lastPathComponent == "Resources"
         let helpers = packaged ? directory.deletingLastPathComponent().appendingPathComponent("MacOS") :
@@ -22,7 +22,8 @@ final class OCRWorker {
                                 (packaged ? directory : helpers).appendingPathComponent("mlx.metallib").path]
         } else {
             worker.executableURL = (packaged ? helpers : directory).appendingPathComponent(pack.executable)
-            worker.arguments = [directory.path,engine.rawValue,cache]
+            // Protocol v1 workers expect a third argument even in CPU mode.
+            worker.arguments = [directory.path, engine.rawValue, ""]
         }
         worker.qualityOfService = .userInitiated
         let fd = snapMemory("/snapin-" + String(UUID().uuidString.prefix(20)))

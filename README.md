@@ -65,7 +65,7 @@ open .build/local/CropTack.app
 
 截图、选字、表格和扫码在本机处理。在文字或表格校对中按 ⌘回车可以预览并选择发送给 OpenAI、Amazon Bedrock 或 Anthropic Claude 的内容。只有 Anthropic Claude 需要 macOS 27 或更高版本。AI 校对需要自备密钥，默认只发送文字，可另选附上裁剪图。确认建议后再复制。
 
-在支持在线安装的发行版中，从「文字识别引擎」选择 PP-OCRv6 small，确认后由 CropTack 自动下载并安装。详见[识别引擎](GUIDE.md#识别引擎)和[隐私说明](PRIVACY.md)。
+在支持在线安装的发行版中，从「文字识别引擎」选择 PP-OCRv6 small，确认后由 CropTack 自动下载并安装。在「设置 → 文字识别」点击「测试并推荐识别引擎」，可用内置样图比较已安装的引擎。推荐不会改变当前选择。详见[识别引擎](GUIDE.md#识别引擎)和[隐私说明](PRIVACY.md)。
 
 ## 项目文档
 

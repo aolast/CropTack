@@ -3,21 +3,30 @@ import Vision
 import CoreVideo
 
 enum Engine: String, CaseIterable {
-    case vision, paddle, coreml, mlx
+    case vision, paddle, mlx
     var name: String {
         switch self {
         case .vision: L10n.vision
         case .paddle: L10n.paddle
-        case .coreml: L10n.coreML
         case .mlx: L10n.mlx
         }
     }
-    static var preferred: Engine {
-        get {
-            let requested = Engine(rawValue:UserDefaults.standard.string(forKey:"ocrEngine") ?? "") ?? .vision
-            if let pack = requested.pack, OCRStore.standard.installed(pack) == nil { return .vision }
-            return requested
+
+    static func preferred(in defaults: UserDefaults, store: OCRStore) -> Engine {
+        let saved = defaults.string(forKey: "ocrEngine") ?? ""
+        if saved == "coreml" {
+            // Reuse the existing ONNX installation without downloading another pack.
+            let replacement: Engine = store.installed(.onnx) == nil ? .vision : .paddle
+            defaults.set(replacement.rawValue, forKey: "ocrEngine")
+            return replacement
         }
+        let requested = Engine(rawValue: saved) ?? .vision
+        if let pack = requested.pack, store.installed(pack) == nil { return .vision }
+        return requested
+    }
+
+    static var preferred: Engine {
+        get { preferred(in: .standard, store: .standard) }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "ocrEngine") }
     }
 }
@@ -110,7 +119,7 @@ actor Reader {
     func strips(_ image: CGImage, size: CGSize, engine: Engine, dense: Bool) async throws -> TextLayout {
         stripsInProgress += 1
         defer { stripsInProgress -= 1 }
-        // Paddle already resizes to its fixed canvas; avoid an extra round trip
+        // Paddle already limits the longest side; avoid an extra round trip
         // through a 2x buffer that the detector would immediately downsample.
         let height = dense ? 640 : (engine == .vision ? 1536 : 1280)
         let scale = size.height / CGFloat(image.height)

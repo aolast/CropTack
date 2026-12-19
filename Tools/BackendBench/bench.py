@@ -45,7 +45,7 @@ def measure(mode, path):
     start = time.perf_counter()
     adapter = "mlx" if mode.startswith("mlx") else "ort"
     lib = c.CDLL(f".build/bench-{adapter}.dylib")
-    lib.trialOpen.argtypes, lib.trialOpen.restype = [c.c_char_p, c.c_int], P
+    lib.trialOpen.argtypes, lib.trialOpen.restype = [c.c_char_p], P
     lib.trialRun.argtypes, lib.trialRun.restype = [P], P
     lib.trialClose.argtypes, lib.trialClose.restype = [P], None
     lib.trialPeakFootprint.argtypes, lib.trialPeakFootprint.restype = [], c.c_uint64
@@ -53,7 +53,7 @@ def measure(mode, path):
     free.argtypes, free.restype = [P], None
     if adapter == "mlx":
         mx = setup_mlx(lib, "16" in mode)
-    handle = lib.trialOpen(os.fsencode(path), int("dynamic" not in mode))
+    handle = lib.trialOpen(os.fsencode(path))
     if not handle:
         raise RuntimeError("Model or image initialization failed")
 
@@ -97,8 +97,8 @@ if __name__ == "__main__":
     if sys.argv[1] == "--worker":
         print(json.dumps(measure(*sys.argv[2:])))
     else:
-        modes = os.getenv("MODES", "coreml mlx32 mlx16 mlx32-dynamic mlx16-dynamic cpu-dynamic").split()
-        allowed = {"coreml", "mlx32", "mlx16", "mlx32-dynamic", "mlx16-dynamic", "cpu-dynamic"}
+        modes = os.getenv("MODES", "mlx32-dynamic mlx16-dynamic cpu-dynamic").split()
+        allowed = {"mlx32-dynamic", "mlx16-dynamic", "cpu-dynamic"}
         if not modes or not set(modes) <= allowed: raise ValueError(modes)
         mismatched = False
         for path in sys.argv[1:]:

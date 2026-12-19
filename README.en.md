@@ -63,6 +63,6 @@ The first build downloads the AI review dependencies via SwiftPM and needs sever
 
 Capture, OCR, table extraction and code recognition run locally. For optional AI review, press ⌘Return in text or table review. Preview the text, optionally include a cropped image and send to OpenAI, Anthropic Claude or Amazon Bedrock with your own API key. Only Anthropic Claude requires macOS 27 or later. Review suggestions before copying.
 
-In releases with online installation, choose a PP-OCRv6 small engine from Text Recognition Engine and confirm the download. CropTack installs it automatically. Opening a link from a pin or a scan result sends it to your default browser.
+In releases with online installation, choose a PP-OCRv6 small engine from Text Recognition Engine and confirm the download. CropTack installs it automatically. In Settings → Text Recognition, choose Test OCR Speed to compare installed engines on a built-in sample. The recommendation leaves your selection unchanged. Opening a link from a pin or a scan result sends it to your default browser.
 
 CropTack is licensed under [Apache-2.0](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for optional dependencies.

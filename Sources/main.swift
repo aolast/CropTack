@@ -162,6 +162,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             panel.applyBindings = { [weak self] keys in self?.applyKeys(keys) }
             panel.shortcutLabel = { [weak self] in self?.status.button?.toolTip ?? L10n.shortcuts }
             panel.access = { [weak self] in self?.checkAccess() }
+            panel.speedTestChanged = { [weak self] in self?.rebuildEngines() }
             panel.engineChanged = { [weak self] in self?.changeEngine($0) }
             panel.changed = { [weak self] key in
                 guard let self else { return }
@@ -256,9 +257,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         engines.removeAllItems()
         engines.autoenablesItems = false
         let preferred = Engine.preferred
+        let recommended = OCRSpeedTest.previous()?.recommended
         for engine in Engine.allCases {
             let item = add(engine.choiceTitle,#selector(setEngine(_:)),to:engines)
             item.representedObject = engine.rawValue
+            if engine == recommended { item.subtitle = L10n.ocrRecommended }
             item.state = preferred == engine ? .on : .off
             item.isEnabled = installer.installing == nil
         }

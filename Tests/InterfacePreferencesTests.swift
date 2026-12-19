@@ -67,9 +67,33 @@ func inspectPreferencePages() async {
             out.draw(rep.cgImage!, in: rect)
             try? PNG.data(out.makeImage()!).write(to: URL(fileURLWithPath: ".build/" + name + ".png"))
         }
-        for page in [0,2,5] {
+        for page in [0,2,3,5] {
             panel.show(page: page)
             await snapshot("prefs-\(lang.rawValue)-\(page)")
+            if page == 3 {
+                let previous = UserDefaults.standard.object(forKey: "ocrSpeedTest")
+                defer { UserDefaults.standard.set(previous, forKey: "ocrSpeedTest") }
+                UserDefaults.standard.removeObject(forKey: "ocrSpeedTest")
+                panel.showSpeedTest()
+                panel.reload()
+                check(OCRSpeedTest.previous() == nil, "leaving the speed test cancels it")
+                panel.showSpeedTest()
+                for _ in 0..<200 where OCRSpeedTest.previous() == nil {
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+                check(OCRSpeedTest.previous() != nil, "manual speed test finishes")
+                await snapshot("prefs-\(lang.rawValue)-speed")
+                let speed = panel.contentView?.subviews.flatMap(\.subviews).compactMap { $0 as? OCRSpeedView }.first
+                check(speed != nil, "speed results stay in settings")
+                speed?.display(OCRSpeedTest(configuration: .init(cpu: 1, mlx: 1), timings: [
+                    "vision": .init(first: 120, repeated: 30), "paddle": .init(first: 155, repeated: 90),
+                    "mlx": .init(first: 80, repeated: 15)
+                ]))
+                await snapshot("prefs-\(lang.rawValue)-recommend")
+                let back = speed?.subviews.compactMap { $0 as? NSButton }.first { $0.keyEquivalent == "\u{1b}" }
+                back?.performClick(nil)
+                check(speed?.superview == nil, "Esc button returns to recognition settings")
+            }
             if page == 0 {
                 panel.showGuideSettings()
                 await snapshot("prefs-\(lang.rawValue)-guides")

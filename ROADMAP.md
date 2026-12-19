@@ -11,7 +11,7 @@
 | 标注与滚轮 | 直线笔迹、约束绘制、图层选择、复制、多选移动与对齐、重排、方向键移动、数值微调、惯性过滤、撤销合并与贴图缩放隔离 | `Tests/EditorGestures.swift`、`Tests/MarkTests.swift`、`Tests/ParameterWheelTests.swift` |
 | 元素识别 | 悬停、父子层级、图标、曲线、圆形头像、浮动面板、拖动和取消 | `Tests/ElementTests.swift`、`Tests/ShapeTests.swift` |
 | 贴图 | 选字、原生拖动事件交接、焦点阴影、滚轮缩放、透明度、独显、关闭与释放 | `Tests/PinTests.swift`、`Tests/Features.swift` |
-| 文字识别 | 四种引擎、跨框和反向拖选、图标过滤、按栏阅读、表格复制 | `Tests/PinTests.swift`、`Tests/MLX.swift`、`Tests/Features.swift` |
+| 文字识别 | 三种引擎、跨框和反向拖选、图标过滤、按栏阅读、表格复制 | `Tests/PinTests.swift`、`Tests/MLX.swift`、`Tests/Features.swift` |
 | OCR 校对 | 多表检测、手动截取、空格位、单元格校对、拆分与合并、区域复制和文本格式 | `Tests/TableReviewTests.swift`、`Tests/PinTests.swift` |
 | 扫码 | 自动筛查、中文二维码、Code 128、跨段定位、多码与去重、标记复用、取消和复制 | `Tests/BarcodeTests.swift` |
 | 滚动长图 | 强制手动框选、双向拼接、固定页眉页脚、回滚、跳页、重复内容和分段上限 | `Tests/Features.swift`、`Tests/Experience.swift` |

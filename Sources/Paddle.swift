@@ -13,19 +13,15 @@ final class Paddle {
     private let dictionary: [String]
 
     let engine: Engine
-    private var fixedCanvas: Bool { engine == .coreml }
-    private static let canvas = 960
-
     init(directory: URL, engine: Engine) throws {
         self.engine = engine
         let file = try String(contentsOf: directory.appendingPathComponent("dict.txt"), encoding: .utf8)
         dictionary = [""] + file.components(separatedBy: "\n")
         guard dictionary.count == 18710 else { throw Failure.model }
-        let cache = engine == .coreml ? Self.modelCache(directory: directory) : ""
         #if OCR_DIRECT
         // Only the historical profiling and Python comparison targets link ORT.
         if engine != .mlx {
-            guard let handle = ocrOpen(directory.path, engine == .coreml ? Int32(Self.canvas) : 0, cache)
+            guard let handle = ocrOpen(directory.path)
             else { throw Failure.model }
             model = handle
             worker = nil
@@ -33,25 +29,7 @@ final class Paddle {
         }
         model = nil
         #endif
-        worker = try OCRWorker(directory:directory,engine:engine,cache:cache)
-    }
-
-    // ORT does not invalidate Core ML conversions when model contents change.
-    // Include the two pinned SHA-256 prefixes, runtime, OS and canvas size.
-    private static func modelCache(directory: URL) -> String {
-        let fm = FileManager.default
-        let root = directory.lastPathComponent != "Resources" ? directory :
-            fm.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent(Bundle.main.bundleIdentifier ?? "CropTack")
-        guard let root else { return "" }
-        let os = ProcessInfo.processInfo.operatingSystemVersion
-        let key = "coreml-d73e0058-5435fd74-ort1.22.0-\(canvas)-\(os.majorVersion).\(os.minorVersion)"
-        let info = directory.deletingLastPathComponent().appendingPathComponent("Info.plist")
-        let build = (NSDictionary(contentsOf:info)?["CFBundleVersion"] as? String).flatMap(Int.init) ?? 0
-        let cache = root.appendingPathComponent(key + "-b" + String(build))
-        do {
-            try fm.createDirectory(at: cache, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            return cache.path
-        } catch { return "" }
+        worker = try OCRWorker(directory: directory, engine: engine)
     }
 
     #if OCR_DIRECT
@@ -84,13 +62,7 @@ final class Paddle {
         #if OCR_PROFILE
         var decodeTime = 0.0
         #endif
-        // Core ML sees a fixed canvas. Strip padding in model space before mapping to the pin.
-        let visible = CGRect(x: 0, y: 0, width: 1, height: 1)
-        let fragments = regions(map, width: cols, height: rows).compactMap { box -> CGRect? in
-            let clipped = box.applying(CGAffineTransform(scaleX: CGFloat(cols) / CGFloat(w),
-                                                          y: CGFloat(rows) / CGFloat(h))).intersection(visible)
-            return clipped.isEmpty ? nil : clipped
-        }
+        let fragments = regions(map, width: cols, height: rows)
         let boxes = Self.readingOrder(fragments, imageSize: CGSize(width: image.width, height: image.height))
         func inputWidth(_ box: CGRect) -> Int {
             let ratio = (box.width * CGFloat(image.width)) / (box.height * CGFloat(image.height))
@@ -144,8 +116,7 @@ final class Paddle {
             #if OCR_PROFILE
             let decoding = ProcessInfo.processInfo.systemUptime
             #endif
-            let validSteps = fixedCanvas ? steps * width / Self.canvas : steps
-            lines[index] = decode(steps: validSteps, rect: rect(index)) { t in
+            lines[index] = decode(steps: steps, rect: rect(index)) { t in
                 var score: Float = 0
                 var best: vDSP_Length = 0
                 vDSP_maxvi(scores.advanced(by: t * classes), 1, &score, &best, vDSP_Length(classes))
@@ -173,10 +144,7 @@ final class Paddle {
               let pixels = ctx.data?.assumingMemoryBound(to: UInt8.self) else { throw Failure.image }
         ctx.interpolationQuality = .medium
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        let stride = fixedCanvas ? Self.canvas : width
-        let paddedHeight = fixedCanvas && detection ? Self.canvas : height
-        guard width <= stride, height <= paddedHeight else { throw Failure.image }
-        let n = stride * paddedHeight
+        let n = width * height
         var input = [Float](repeating: 0, count: n * 3)
         let mean: [Float] = detection ? [0.485, 0.456, 0.406] : [0.5, 0.5, 0.5]
         let std: [Float] = detection ? [0.229, 0.224, 0.225] : [0.5, 0.5, 0.5]
@@ -185,13 +153,13 @@ final class Paddle {
                 let factor = 1 / (255 * std[c]), bias = mean[c] / std[c]
                 for y in 0..<height {
                     let src = pixels.advanced(by: 4 * y * width + 2 - c)
-                    let offset = c * n + y * stride
+                    let offset = c * n + y * width
                     for x in 0..<width { input[offset+x] = Float(src[4*x]) * factor - bias }
                 }
             }
         }
         var rows: Int64 = 0, cols: Int64 = 0
-        guard let model, let output = ocrRun(model, detection ? 1 : 0, &input, Int32(stride), Int32(paddedHeight), &rows, &cols),
+        guard let model, let output = ocrRun(model, detection ? 1 : 0, &input, Int32(width), Int32(height), &rows, &cols),
               rows > 0, cols > 0 else { throw Failure.prediction }
         return (output, Int(rows), Int(cols))
     }

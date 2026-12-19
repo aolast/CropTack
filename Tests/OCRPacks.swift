@@ -62,6 +62,15 @@ func testOCRPacks(_ sample: CGImage, size: CGSize, install: Bool) async throws {
         let invalid = URL(string:cdn.replacingOccurrences(of:match,with:replacement))!
         check(!OCRDownload.allowsRedirect(from:origin,to:invalid), "reject unrelated asset")
     }
+    let suite = "OCRPackTests." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    func checkMigration(to expected: Engine) {
+        defaults.set("coreml", forKey: "ocrEngine")
+        check(Engine.preferred(in: defaults, store: store) == expected, "migrate retired OCR engine")
+        check(defaults.string(forKey: "ocrEngine") == expected.rawValue, "persist replacement")
+    }
+    checkMigration(to: .vision)
     let hasVision = try supportsVisionText(sample)
     if hasVision { try await recognize(.vision) }
     check(await reader.workerPID == nil,"Vision starts without a worker")
@@ -74,7 +83,9 @@ func testOCRPacks(_ sample: CGImage, size: CGSize, install: Bool) async throws {
         try await reader.install(archive,for:pack.engine,expectedBuild:manifest.build)
         try await recognize(pack.engine)
         check(await reader.workerPID != nil, "real subprocess ran")
-        if pack == .onnx { try await recognize(.coreml) }
+        if pack == .onnx { checkMigration(to: .paddle) }
+        defaults.set(pack.engine.rawValue, forKey: "ocrEngine")
+        check(Engine.preferred(in: defaults, store: store) == pack.engine, "preserve installed engine")
         let before = await reader.workerPID
         do { try await reader.install(archive,for:pack.engine); check(false,"reject replay") }
         catch OCRStore.Failure.notNewer {}
@@ -122,6 +133,11 @@ func testOCRPacks(_ sample: CGImage, size: CGSize, install: Bool) async throws {
         check(await reader.verifiedBuild(pack) != nil,"repair a damaged component")
         if hasVision { try await recognize(.vision) }
     }
+    let speed = try await OCRSpeedTest.run(configuration: .init(store: store), reader: reader) { _,_ in }
+    check(speed.timings["mlx"] != nil && speed.timings["paddle"] != nil, "signed OCR speed test")
+    speed.save(in: defaults)
+    check(OCRSpeedTest.previous(in: defaults, store: store)?.recommended != nil, "recommend installed engine")
+    print("Signed speed test PASS", speed.timings)
     if hasVision { print("Vision without OCR components PASS") }
     print("Signed packs, hot reload, failed install, version and tamper checks PASS")
 }

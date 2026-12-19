@@ -16,7 +16,7 @@ struct Model {
     Ort::Session det{nullptr}, rec{nullptr};
     Ort::Value output{nullptr};
 
-    Model(const std::string& dir, int fixedSize, const char *cachePath) {
+    explicit Model(const std::string& dir) {
         Ort::SessionOptions opts;
         opts.SetIntraOpNumThreads(2);
         opts.SetInterOpNumThreads(1);
@@ -27,39 +27,6 @@ struct Model {
             auto options = opts.Clone();
 #ifdef OCR_PROFILE
             auto start = now();
-            const char *mode = std::getenv("OCR_COREML");
-            const bool fixedDense = std::getenv("OCR_FIXED_DENSE") != nullptr;
-            const char *units = std::getenv("OCR_UNITS");
-            const bool useCoreML = fixedSize || (mode && (std::string(mode) == "both" || std::string(mode) == name));
-#else
-            const bool fixedDense = false;
-            const char *units = nullptr;
-            const bool useCoreML = fixedSize != 0;
-#endif
-            if (fixedSize || fixedDense) {
-                // Symbolic names belong to the pinned Paddle v6 small ONNX exports.
-                auto fix = [&](const char *dim, int64_t size) {
-                    Ort::ThrowOnError(Ort::GetApi().AddFreeDimensionOverrideByName(options, dim, size));
-                };
-                fix("DynamicDimension.0", 1);
-                const bool detection = std::string(name) == "det";
-                const int width = fixedDense ? 960 : fixedSize;
-                fix("DynamicDimension.1", detection && fixedDense ? 480 : width);
-                if (detection) fix("DynamicDimension.2", width);
-            }
-            if (useCoreML) {
-                std::unordered_map<std::string, std::string> config{
-                    {"ModelFormat", "MLProgram"}, {"MLComputeUnits", units ? units : "ALL"}};
-                if (cachePath && *cachePath) config["ModelCacheDirectory"] = cachePath;
-#ifdef OCR_PROFILE
-                if (std::getenv("OCR_PLAN")) {
-                    options.SetLogSeverityLevel(1);
-                    config["ProfileComputePlan"] = "1";
-                }
-#endif
-                options.AppendExecutionProvider("CoreML", config);
-            }
-#ifdef OCR_PROFILE
             if (std::getenv("OCR_TRACE")) options.EnableProfiling((dir + "/" + name + ".onnx-profile").c_str());
 #endif
             Ort::Session session(env, (dir + "/" + name + ".onnx").c_str(), options);
@@ -73,8 +40,8 @@ struct Model {
     }
 };
 
-void *ocrOpen(const char *directory, int fixedSize, const char *cachePath) {
-    try { return new Model(directory, fixedSize, cachePath); }
+void *ocrOpen(const char *directory) {
+    try { return new Model(directory); }
     catch (const std::exception& error) { fprintf(stderr, "%s\n", error.what()); return nullptr; }
 }
 void ocrClose(void *model) { delete static_cast<Model*>(model); }

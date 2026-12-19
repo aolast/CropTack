@@ -146,6 +146,10 @@ Use **source px** for annotations regardless of canvas zoom and **pt** for inter
 2. **Provide immediate feedback.** Update the value and preview in place. Preserve pointer position, canvas location and insertion point. Stop at limits without wrapping. Let already oversized marks move gradually back into range. Without a selection, preset the next stroke. Otherwise update applicable selected marks.
 3. **Group undo.** Combine a continuous adjustment of one property on one mark. Split on a new gesture, device, target, property or a gap over 0.4 seconds. A return to the starting value or a blocked step leaves no empty entry. Commit changes during text editing with that edit.
 
+### Testing OCR speed on this Mac
+
+In Text Recognition settings, click Test OCR Speed or use Tab and Space. Show progress, first and repeated times, missing components and failures within the settings window. Recommend an engine only when at least two read the sample correctly. Use a subtitle in the menu and pop-up for the recommendation. Keep the checkmark on the selected engine. Esc, switching pages or closing settings cancels the test and preserves the last result. Offer Back and Test Again. Users can always reselect their previous engine.
+
 ### Reviewing OCR on a pin
 
 Links, text and tables share [InlinePanel](Sources/InlinePanel.swift) for anchoring, screen avoidance and editing shortcuts. Hovering a table reveals its dimensions outside the pin without taking focus. Allow the pointer to cross the gap. Ordinary text drags retain priority. Show a grid or input only on request. Use the link row height and radius, separate content from actions and label the copy scope.

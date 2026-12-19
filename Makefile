@@ -179,8 +179,6 @@ bench: .build/check
 	.build/check paddle
 	.build/check vision dense
 	.build/check paddle dense
-	.build/check coreml
-	.build/check coreml dense
 	.build/check mlx native
 	.build/check mlx native dense
 	.build/check mlx native vary

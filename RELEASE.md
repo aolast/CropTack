@@ -31,7 +31,7 @@
 GitHub 发行版使用下述在线组件源。开发或离线安装时可使用本机目录。
 
 1. 使用与主应用相同的签名证书运行 `make ocr-packs OCR_BUILD=1`。后续版本递增组件构建号。每个组件携带自己的模型、字典、辅助程序、依赖库和许可文件。默认构建的主应用不链接这些库。
-2. 从 `.build/packages/` 将 `CropTack-MLX.snapocr` 或 `CropTack-ONNX.snapocr` 放入 `~/Library/Application Support/CropTack/Updates/`。前者提供 MLX，后者同时提供 CPU 和 Core ML。本机安装只需对应的一个压缩包，无需 JSON。
+2. 从 `.build/packages/` 将 `CropTack-MLX.snapocr` 或 `CropTack-ONNX.snapocr` 放入 `~/Library/Application Support/CropTack/Updates/`。前者提供 MLX，后者提供 CPU。本机安装只需对应的一个压缩包，无需 JSON。
 3. 在「文字识别引擎」中选择待安装的引擎。已安装且正在使用的引擎可以点「更新当前 OCR 组件…」。程序将组件解压到私有临时目录，校验签名与协议并用合成图试运行，等当前识别完成后切换。安装位置为 `~/Library/Application Support/CropTack/OCR/v1/`。安装后可自行移走更新目录的压缩包。
 4. 有效组件拒绝同版和降级。损坏的组件可用同一版本修复。更换签名证书后，需要用新证书重新签发配套组件。临时签名构建仅用于 Vision 测试。用 `make test-ocr-packs` 验证隔离安装、免重启升级、损坏包拒绝、修复和模拟下载。
 

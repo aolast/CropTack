@@ -58,7 +58,9 @@
 
 ## OCR 运行方式
 
-PP-OCRv6 使用官方 [检测模型](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx) 和 [识别模型](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx)。CPU 和 Core ML 通过 ONNX Runtime 推理，CPU 线程池限制为两线程并关闭空转。MLX 使用同一套权重的混合精度版本和动态尺寸输入。Core ML 版本使用固定画布，在系统缓存目录下保存转换后的模型，不写入截图。检测输入最长边限制在 960 像素，识别单行最长 960 像素。默认按需加载，CPU 和 Core ML 空闲约 30 秒后卸载，MLX 约 12 秒。切换引擎时卸载旧模型。运行失败会尝试回退到 Vision。所有引擎共用串行后台任务。退出截图会话后释放屏幕快照。
+PP-OCRv6 使用官方 [检测模型](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx) 和 [识别模型](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx)。CPU 通过 ONNX Runtime 推理，线程池限制为两线程并关闭空转。MLX 使用同一套权重的混合精度版本和动态尺寸输入。检测输入最长边限制在 960 像素，识别单行最长 960 像素。默认按需加载，CPU 空闲约 30 秒后卸载，MLX 约 12 秒。切换引擎时卸载旧模型。运行失败会尝试回退到 Vision。所有引擎共用串行后台任务。退出截图会话后释放屏幕快照。
+
+[手动测速](Sources/OCRSpeedTest.swift)在设置页生成 960 × 280 的中英双行图。每个已安装引擎先释放工作进程，再在同一 Reader 串行执行四次，结束即卸载。首次包含组件校验和加载，系统缓存可复用。忽略空白后逐次核对文字，直接调用识别接口，避免 Vision 回退掩盖其他引擎失败。至少两项通过才比较首次耗时与三倍后续中位数之和。结果随系统版本、应用构建号和组件构建号变化失效。
 
 ## 界面设计
 
@@ -105,7 +107,7 @@ PP-OCRv6 使用官方 [检测模型](https://huggingface.co/PaddlePaddle/PP-OCRv
 | `.build/check toolbar-perf` | 合成截图中创建并提交工具栏 21 次 |
 | `.build/check scroll-perf` | 同一组 21 帧合成聊天内容的拼接耗时，加 `preview` 测试展开预览 |
 | `.build/check size-perf` | 同一张 2× 合成图上打开尺寸输入 21 次，依次输出显示提交耗时、进程 CPU 时间和峰值常驻内存 |
-| `make test` | 静默回归，含中英文资源、四种 OCR 引擎、扫码识别、选区、标注、长图拼接和 PNG 导出 |
+| `make test` | 静默回归，含中英文资源、三种 OCR 引擎、扫码识别、选区、标注、长图拼接和 PNG 导出 |
 | `make test-full` | 完整回归，含可见窗口、键盘焦点、快捷键和实际窗口采集 |
 | `make test-ocr-packs` | 在隔离目录构建两版签名组件，验证安装、热更新、错误恢复和模拟 HTTPS 响应 |
 | `make experience` | 合成聊天、网页和 PDF 场景，以及多张贴图的资源占用 |

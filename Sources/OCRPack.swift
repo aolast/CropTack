@@ -25,7 +25,7 @@ extension Engine {
         switch self {
         case .vision: nil
         case .mlx: .mlx
-        case .paddle, .coreml: .onnx
+        case .paddle: .onnx
         }
     }
 }
