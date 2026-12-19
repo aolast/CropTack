@@ -70,6 +70,7 @@ private func testBrushPixels() {
 @MainActor
 func testMarkLayers() async {
     testBrushPixels()
+    testDraftRedraw()
     testEditorGestures()
     testLineStyles()
     let preference = UserDefaults.standard.object(forKey: "preferBlur")
@@ -532,4 +533,47 @@ func testMarkLayers() async {
     pin.edit()
     check(pin.editing!.canvas.model.state.marks.last?.tool == .arrow, "pin retains reordered editable layers")
     print("Annotation layers, grips, endpoints, styles, ordering and pin re-edit PASS")
+}
+
+// Replay a drag into a persistent bitmap, limiting each redraw to the same
+// bounds as the canvas. Compare with a fresh render after each reversal.
+@MainActor
+private func testDraftRedraw() {
+    let source = rgbaContext(640, 320)!
+    source.setFillColor(gray: 1, alpha: 1)
+    source.fill(CGRect(x: 0, y: 0, width: 640, height: 320))
+    source.setFillColor(gray: 0, alpha: 1)
+    for x in stride(from: 12, to: 640, by: 16) {
+        source.fill(CGRect(x: x, y: 0, width: 8, height: 320))
+    }
+    let start = CGPoint(x: 400, y: 160)
+    for effect in Tool.effects {
+        var model = Markup(source.makeImage()!)
+        let area = [CGPoint(x: 20, y: 50), CGPoint(x: 160, y: 270)]
+        model.change { $0.marks.append(Mark(tool: effect, points: area, width: 10)) }
+        for tool in [Tool.arrow, .shape] {
+            let buffer = rgbaContext(640, 320)!
+            var previous = Mark(tool: tool, points: [start], width: 8)
+            model.draw(in: buffer)
+            let style = LineStyle(route: .curve, start: .ring, end: .filled)
+            for end in [CGPoint(x: 580, y: 240), CGPoint(x: 64, y: 100), CGPoint(x: 410, y: 160)] {
+                var mark = previous
+                mark.points = tool.isLine ? style.vertices(from: start, to: end, in: model.state.crop) : [start, end]
+                if tool.isLine { mark.lineStyle = style }
+                let filter = model.state.marks[0].rect.integral
+                let dirty = mark.redrawBounds(from: previous, unit: 2, effects: [filter]).integral
+                if previous.points.count == 1 {
+                    check(!dirty.intersects(filter), "skip distant filters")
+                } else { check(dirty.contains(filter), "redraw the entire intersecting filter") }
+                buffer.saveGState()
+                buffer.clip(to: dirty)
+                model.draw(in: buffer, draft: mark)
+                buffer.restoreGState()
+                let reference = rgbaContext(640, 320)!
+                model.draw(in: reference, draft: mark)
+                check(pixelsEqual(buffer.makeImage()!, reference.makeImage()!), "partial redraw matches full draft")
+                previous = mark
+            }
+        }
+    }
 }

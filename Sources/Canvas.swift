@@ -89,6 +89,7 @@ final class Canvas: NSView {
         didSet { if drag?.grip == .move { alignmentStyle = AlignmentPreferences() } }
     }
     private var drawingBox = false
+    private var draftEffects = [CGRect]()
     private var pointer: CGPoint?
     private var copying = false
     // Keep subsequent freehand movement relative to the last snapped tip.
@@ -309,6 +310,7 @@ final class Canvas: NSView {
         pickedLayer = false
         nudgeGroup = nil
         drawingBox = false
+        draftEffects = []
         drag = nil
         pointer = nil
         copying = false
@@ -604,6 +606,10 @@ final class Canvas: NSView {
             start = p
             pointer = p
             previewModifiers = event.modifierFlags
+            // Measure saved strokes just once per drag, including long brush paths.
+            if tool.isLine || canDrawBox {
+                draftEffects = model.state.marks.compactMap { $0.tool.isEffect ? $0.rect.integral : nil }
+            }
             draft = mark
         }
     }
@@ -796,8 +802,7 @@ final class Canvas: NSView {
                     (copy ? NSCursor.dragCopy : drag.grip.cursor(dragging: true)).set()
                 }
                 draft = mark
-                let pad = max(10*unit, max(old.width,mark.width) * (mark.hasEndpoints ? 6 : 1))
-                setNeedsDisplay(old.rect.union(mark.rect).insetBy(dx: -pad, dy: -pad))
+                setNeedsDisplay(mark.redrawBounds(from: old, unit: unit))
             }
             return
         }
@@ -818,8 +823,7 @@ final class Canvas: NSView {
             let dx = min(crop.maxX-area.maxX, max(crop.minX-area.minX, p.x-move.pointer.x))
             let dy = min(crop.maxY-area.maxY, max(crop.minY-area.minY, p.y-move.pointer.y))
             self.start = CGPoint(x: move.origin.x+dx, y: move.origin.y+dy)
-            draft?.points = move.points.map { CGPoint(x: $0.x+dx, y: $0.y+dy) }
-            needsDisplay = true
+            previewGeometry(move.points.map { CGPoint(x: $0.x+dx, y: $0.y+dy) })
             return
         }
         if drawingBrush {
@@ -862,15 +866,22 @@ final class Canvas: NSView {
                 dx = dx < 0 ? -d : d
                 dy = dy < 0 ? -d : d
             }
-            draft?.points = [centered ? CGPoint(x: start.x-dx, y: start.y-dy) : start,
-                             CGPoint(x: start.x+dx, y: start.y+dy)]
+            previewGeometry([centered ? CGPoint(x: start.x-dx, y: start.y-dy) : start,
+                             CGPoint(x: start.x+dx, y: start.y+dy)])
         } else if tool.isLine {
             if snap { p = MarkDrag.snapped(p, from: start) }
             updateDrawingCursor(at: snap ? p : nil)
-            draft?.points = lineStyle.vertices(from: start, to: p, in: model.state.crop)
+            previewGeometry(lineStyle.vertices(from: start, to: p, in: model.state.crop))
         }
-        needsDisplay = true
     }
+
+    private func previewGeometry(_ points: [CGPoint]) {
+        let old = draftEffects.isEmpty ? nil : draft
+        draft?.points = points
+        guard let old, let draft else { needsDisplay = true; return }
+        setNeedsDisplay(draft.redrawBounds(from: old, unit: pointSize, effects: draftEffects))
+    }
+
     private func previewStroke(at point: CGPoint, previous: CGPoint, snap: Bool) {
         guard let last = draft?.points.last, let count = draft?.points.count else { return }
         if snap {
@@ -1082,8 +1093,7 @@ final class Canvas: NSView {
         let old = model.state.marks[index]
         if let group { model.adjust(mark, at: index, group: group) }
         else { model.change { $0.marks[index] = mark } }
-        let pad = max(10*pointSize, max(old.width,mark.width) * (mark.hasEndpoints ? 6 : 1))
-        setNeedsDisplay(old.rect.union(mark.rect).insetBy(dx: -pad, dy: -pad))
+        setNeedsDisplay(mark.redrawBounds(from: old, unit: pointSize))
         if old.rect != mark.rect { window?.invalidateCursorRects(for: self) }
         // Holding an arrow changes no style, selection or canvas geometry.
         if !positionOnly || history != (model.canUndo, model.canRedo) { changed?() }

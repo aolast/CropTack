@@ -248,6 +248,8 @@ func test() async {
         exit(0)
     }
     if CommandLine.arguments.contains("toolbar-ui") { await testToolbar(); await testInlineEditing(); exit(0) }
+    if CommandLine.arguments.contains("copy-perf") { await measureClipboard(); exit(0) }
+    if CommandLine.arguments.contains("draft-perf") { measureDraft(image); exit(0) }
     if CommandLine.arguments.contains("text-perf") { measureMark(text: true); exit(0) }
     if CommandLine.arguments.contains("mark-perf") { measureMark(text: false); exit(0) }
     if CommandLine.arguments.contains("size-ui") { await testCaptureUX(); exit(0) }

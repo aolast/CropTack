@@ -149,6 +149,7 @@ private func testWindow(_ image: CGImage, size: CGSize) async {
 
 @MainActor
 func testFeatures(_ image: CGImage, size: CGSize, engine: Engine) async {
+    testClipboardImages()
     testReadingOrder()
     testFragmentSelection()
     await testStitch()

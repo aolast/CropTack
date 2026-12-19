@@ -5,7 +5,25 @@ import ImageIO
 @MainActor
 func copyImage(_ image: CGImage, to board: NSPasteboard = .general) {
     board.clearContents()
+    // Bridge at the pasteboard call so we don't copy a second full TIFF.
+    if let bytes = clipboardTIFF(image), board.setData(bytes as Data, forType: .tiff) { return }
     board.writeObjects([NSImage(cgImage: image, size: .zero)])
+}
+
+// Growing the TIFF destination incrementally can keep a full image's worth
+// of allocations alive after each copy. Bound the reservation to the same
+// pixel budget as scrolling captures. Leave other formats to AppKit.
+func clipboardTIFF(_ image: CGImage) -> NSMutableData? {
+    guard image.bitsPerComponent == 8, image.bitsPerPixel == 32,
+          image.colorSpace?.name == CGColorSpace.sRGB,
+          image.height > 0, image.width <= 20_000_000 / image.height,
+          let bytes = NSMutableData(capacity: image.width * image.height * 4 + 65536),
+          let target = CGImageDestinationCreateWithData(bytes, UTType.tiff.identifier as CFString, 1, nil)
+    else { return nil }
+    let options = [kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFCompression: 1]]
+    CGImageDestinationAddImage(target, image, options as CFDictionary)
+    guard CGImageDestinationFinalize(target) else { return nil }
+    return bytes
 }
 
 enum PNG {

@@ -422,3 +422,63 @@ func measureMark(text: Bool) {
     getrusage(RUSAGE_SELF, &usage)
     print("peak RSS MiB", usage.ru_maxrss/1048576)
 }
+
+// Same drag and same image in both modes. Force full invalidation for the control.
+@MainActor
+func measureDraft(_ tile: CGImage) {
+    let full = CommandLine.arguments.contains("full-redraw")
+    let effects = CommandLine.arguments.contains("effects")
+    let g = rgbaContext(3840, 2160)!
+    for y in stride(from: 0, to: g.height, by: tile.height) {
+        for x in stride(from: 0, to: g.width, by: tile.width) {
+            g.draw(tile, in: CGRect(x: x, y: y, width: tile.width, height: tile.height))
+        }
+    }
+    var model = Markup(g.makeImage()!)
+    if effects {
+        model.change { state in
+            for i in 0..<6 {
+                let y = 240 + i * 260
+                state.marks.append(Mark(tool: .blur, points: [CGPoint(x: 120, y: y), CGPoint(x: 1220, y: y+144)], width: 18))
+            }
+        }
+    }
+    let panel = KeyPanel(CGRect(x: 50, y: 60, width: 1280, height: 720))
+    defer { panel.close() }
+    let canvas = Canvas(model)
+    panel.contentView = canvas
+    canvas.bounds = model.state.output
+    canvas.wantsLayer = true
+    canvas.tool = .arrow
+    canvas.stroke = 8
+    panel.orderFrontRegardless()
+    func event(_ type: NSEvent.EventType, _ x: Int, _ y: Int) -> NSEvent {
+        let p = canvas.convert(CGPoint(x: x, y: y), to: nil)
+        return NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: 0,
+            windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+    }
+    panel.displayIfNeeded()
+    CATransaction.flush()
+    canvas.mouseDown(with: event(.leftMouseDown, 1900, 1200))
+    var wall = [Double](), cpu = [Double]()
+    for i in 0...20 {
+        autoreleasepool {
+            let start = CACurrentMediaTime(), ticks = clock()
+            canvas.mouseDragged(with: event(.leftMouseDragged, 2400+i*8, 900+i*6))
+            if full { canvas.needsDisplay = true }
+            panel.displayIfNeeded()
+            CATransaction.flush()
+            wall.append((CACurrentMediaTime()-start)*1000)
+            cpu.append(Double(clock()-ticks)*1000/Double(CLOCKS_PER_SEC))
+        }
+    }
+    canvas.mouseUp(with: event(.leftMouseUp, 2560, 1020))
+    check(canvas.model.state.marks.last?.tool == .arrow, "new arrow committed after preview")
+    var usage = rusage()
+    getrusage(RUSAGE_SELF, &usage)
+    print("effects", effects, "force full", full, "scale", panel.backingScaleFactor, "peak RSS MiB", usage.ru_maxrss/1048576)
+    for (name, values) in [("wall", wall), ("CPU", cpu)] {
+        let warm = values.dropFirst().sorted()
+        print(name, String(format: "first / p50 / p95 ms %.2f %.2f %.2f", values[0], warm[9], warm[18]))
+    }
+}

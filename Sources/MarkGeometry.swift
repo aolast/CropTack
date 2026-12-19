@@ -5,6 +5,20 @@ extension Mark {
     var isPolygon: Bool { tool == .shape && shape.kind == .polygon }
     var usesContour: Bool { tool == .shape && shape.kind.usesContour }
 
+    // Cover both sets of arrowheads and controls when reversing or resizing.
+    func redrawBounds(from old: Mark, unit: CGFloat, effects: [CGRect] = []) -> CGRect {
+        let pad = max(10 * unit, max(old.width, width) * (hasEndpoints ? 6 : 1))
+        var dirty = old.rect.union(rect).insetBy(dx: -pad, dy: -pad)
+        // Core Image can round a cropped blur differently. Include each touched
+        // filter in full, even if growing the rectangle reaches another one.
+        var previous: CGRect
+        repeat {
+            previous = dirty
+            for area in effects where dirty.intersects(area) { dirty = dirty.union(area) }
+        } while dirty != previous
+        return dirty
+    }
+
     // Reject taps and straight drags without rejecting self-crossing contours.
     static func spansArea(_ points: [CGPoint]) -> Bool {
         guard points.count >= 3 else { return false }
