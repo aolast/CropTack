@@ -5,6 +5,18 @@ extension Mark {
     var isPolygon: Bool { tool == .shape && shape.kind == .polygon }
     var usesContour: Bool { tool == .shape && shape.kind.usesContour }
 
+    var paintBounds: CGRect {
+        let pad = hasEndpoints ? width * 6 : (tool.isEffect ? 0 : width)
+        return rect.insetBy(dx: -pad, dy: -pad)
+    }
+
+    var hasDrawableExtent: Bool {
+        if brushSize != nil { return true }
+        if usesContour { return Mark.spansArea(points) }
+        let box = rect
+        return (!tool.isEffect || !box.isEmpty) && max(box.width, box.height) > 1
+    }
+
     // Cover both sets of arrowheads and controls when reversing or resizing.
     func redrawBounds(from old: Mark, unit: CGFloat, effects: [CGRect] = []) -> CGRect {
         let pad = max(10 * unit, max(old.width, width) * (hasEndpoints ? 6 : 1))

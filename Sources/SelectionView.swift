@@ -980,7 +980,7 @@ final class SelectionView: NSView {
             }
         }
         if event.keyCode == 36 || event.keyCode == 76 {
-            if !selection.isEmpty { finish(self, selection) }
+            if !selection.isEmpty { choose(action) }
             return
         }
         let dx: CGFloat = event.keyCode == 123 ? -1 : event.keyCode == 124 ? 1 : 0

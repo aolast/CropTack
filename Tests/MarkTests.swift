@@ -19,7 +19,7 @@ private func testBrushPixels() {
             let mark = Mark(tool: .number, points: [CGPoint(x: 40, y: 60)], color: color, width: 7,
                             badge: badge, text: value)
             let g = rgbaContext(80, 120)!
-            mark.draw(g, original: original.render()!)
+            mark.draw(g)
             let pixels = NSBitmapImageRep(cgImage: g.makeImage()!)
             var bounds = CGRect.null
             for x in 4..<76 {
@@ -65,11 +65,74 @@ private func testBrushPixels() {
               "square brush covers corners and connects distant samples")
         check(!pixelsEqual(filtered, model.render()!), "square tip changes output")
     }
+    for tip in PenTip.allCases {
+        var hairline = Mark(tool: .pen, points: [a], color: .black, width: 1, penTip: tip)
+        model.change { $0.marks = [hairline] }
+        check(model.hex(at: a) == "#000000" && model.hex(at: CGPoint(x: 29, y: 40)) == "#FFFFFF",
+              "one-pixel stamp does not fade across four pixels")
+        hairline.points.append(b)
+        model.change { $0.marks = [hairline] }
+        check(model.hex(at: CGPoint(x: 44, y: 40)) == "#000000" &&
+              model.hex(at: CGPoint(x: 44, y: 39)) == "#FFFFFF", "single-row hairline")
+    }
+}
+
+@MainActor
+private func testEffectSampling() {
+    let g = rgbaContext(640, 400)!
+    g.setFillColor(gray: 1, alpha: 1)
+    g.fill(CGRect(x: 0, y: 0, width: 640, height: 400))
+    g.setFillColor(gray: 0, alpha: 1)
+    g.fill(CGRect(x: 0, y: 0, width: 327, height: 400))
+    var cropped = Markup(g.makeImage()!)
+    cropped.change { $0.crop = CGRect(x: 327, y: 0, width: 300, height: 400) }
+    let white = cropped.render()!
+    for x in stride(from: 328, to: 640, by: 4) {
+        g.fill(CGRect(x: x, y: 0, width: 2, height: 400))
+    }
+    var model = Markup(g.makeImage()!)
+    let point = CGPoint(x: 362, y: 100)
+    let path = [CGPoint(x: 340, y: 100), CGPoint(x: 520, y: 100)]
+    let ink = Mark(tool: .pen, points: path, color: .black, width: 70)
+    for tool in Tool.effects {
+        for shape in [EffectBrush.Shape.round, .square, .rectangle] {
+            var effect = Mark(tool: tool, points: path, effectBrush: EffectBrush(shape: shape, size: 32))
+            if shape == .rectangle { effect.points = [CGPoint(x: 340,y: 80), CGPoint(x: 520,y: 120)] }
+            model.change { $0.marks = [effect] }
+            let rendered = Markup(model.render()!)
+            check(model.hex(at: point) == rendered.hex(at: point), "picker matches full effect render")
+            effect.width = 0.5
+            model.change { $0.marks = [ink, effect, effect] }
+            check(model.hex(at: point) == "#000000", "stacked filters sample covered pixels")
+            model.change { $0.marks.removeFirst() }
+            check(model.hex(at: point) != "#000000", "removing lower ink refreshes the effect")
+            effect.width = 5
+            effect.points = [CGPoint(x: 330, y: 90), CGPoint(x: 340, y: 200)]
+            cropped.change { $0.marks = [effect] }
+            check(pixelsEqual(cropped.render()!, white), "a filter cannot read beyond the cropped image")
+        }
+    }
+
+    let canvas = Canvas(model)
+    func previewMatchesOutput() -> Bool {
+        let buffer = rgbaContext(640, 400)!
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: buffer, flipped: false)
+        canvas.draw(canvas.bounds)
+        return pixelsEqual(buffer.makeImage()!, canvas.model.render()!)
+    }
+    check(previewMatchesOutput() && previewMatchesOutput(), "cached effect stack matches export")
+    canvas.model.change { $0.marks.insert(ink, at: 0) }
+    check(previewMatchesOutput(), "inserting ink below cached effects refreshes their input")
+    canvas.history(redo: false)
+    check(previewMatchesOutput(), "undo invalidates cached effects")
 }
 
 @MainActor
 func testMarkLayers() async {
     testBrushPixels()
+    testEffectSampling()
     testDraftRedraw()
     testEditorGestures()
     testLineStyles()
@@ -84,7 +147,8 @@ func testMarkLayers() async {
     g.fill(CGRect(x: 0, y: 0, width: 1200, height: 800))
     g.setFillColor(gray: 0.75, alpha: 1)
     for i in 0..<8 { g.fill(CGRect(x: 160 + 24*i, y: 300, width: 12, height: 150)) }
-    let view = SelectionView(size, image: g.makeImage()!) { _,_ in }
+    var output: Markup?
+    let view = SelectionView(size, image: g.makeImage()!) { view,_ in output = view.markedDocument }
     panel.contentView = view
     view.configure(.area, candidates: [], precise: true)
     if !quietTests { panel.makeKeyAndOrderFront(nil) }
@@ -199,6 +263,24 @@ func testMarkLayers() async {
     drag(170, 200)
     chooseEffect(1)
     check(canvas.tool == .select && canvas.selectedMark == blurred, "convert a selected region without leaving pointer mode")
+
+    for tool in [Tool.pen, .mosaic, .blur] {
+        canvas.model = empty
+        canvas.tool = tool
+        if tool.isEffect { canvas.changeEffectBrush(.round) }
+        canvas.mouseDown(with: event(.leftMouseDown, 120, 180))
+        canvas.mouseDragged(with: event(.leftMouseDragged, 200, 210))
+        let visible = canvas.draft!
+        output = nil
+        view.keyDown(with: key(8, .command))
+        check(output?.state.marks == [visible] && canvas.draft == nil, "copy commits the visible brush draft")
+        canvas.mouseUp(with: event(.leftMouseUp, 200, 210))
+        canvas.history(redo: false)
+        check(!canvas.model.canUndo && canvas.model.state.marks.isEmpty, "late mouse-up cannot duplicate a stroke")
+        if tool.isEffect { canvas.changeEffectBrush(.rectangle) }
+    }
+    canvas.model = empty
+    canvas.tool = .preferredLine
 
     let cases: [(Tool, ShapeStyle.Kind)] = ShapeStyle.Kind.allCases.filter { !$0.usesContour }.map { (.shape, $0) }
         + [Tool.pen, .mosaic, .blur, .line, .arrow].map { ($0, .rectangle) }

@@ -263,6 +263,9 @@ func testParameterWheel() async {
     canvas.mouseDown(with: mouse(.leftMouseDown,90,170))
     canvas.mouseDragged(with: mouse(.leftMouseDragged,130,150))
     canvas.mouseUp(with: mouse(.leftMouseUp,220,165))
+    check(!canvas.hasSelection, "leave the effect brush ready for another stroke")
+    canvas.mouseDown(with: mouse(.leftMouseDown,130,150,flags:.command))
+    canvas.mouseUp(with: mouse(.leftMouseUp,130,150,flags:.command))
     typeWidth("80")
     wheel(control(bar,L10n.effectSizeHint))
     check(canvas.selectedMark?.points.count == 3 && canvas.selectedMark?.width == 5 &&

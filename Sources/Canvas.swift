@@ -1,7 +1,12 @@
 import AppKit
 
 final class Canvas: NSView {
-    var model: Markup
+    // Only saved layers have stable indices. Keep their filtered pixels during
+    // a drag, and drop them on every document edit, undo or replacement.
+    private let effectCache = NSCache<NSNumber, CGImage>()
+    var model: Markup {
+        didSet { effectCache.removeAllObjects() }
+    }
     var overlay = false
     // Remember individual drawing styles across editors without retaining images.
     private static var styles = [Tool: (NSColor, CGFloat)]()
@@ -77,6 +82,7 @@ final class Canvas: NSView {
     private var temporaryTool: Tool?
     private var restoreOnRelease = false
     private var straightStart: Int?
+    private var brushMoved = false
     private var originalFont: AnnotationFont?
     var hasSelection: Bool { selected != nil || !group.isEmpty }
     var selection: IndexSet { selected.map { [$0] } ?? group }
@@ -135,7 +141,7 @@ final class Canvas: NSView {
     // Hit test the marks in paint order, with hollow interiors as a fallback
     // only in pointer mode. This leaves room to draw inside another rectangle.
     private func hitMark(at p: CGPoint, picking: Bool) -> Int? {
-        if !picking && [.crop, .picker, .pen].contains(tool) { return nil }
+        if !picking && (usesBrush || tool == .crop || tool == .picker) { return nil }
         let marks = model.state.marks, tolerance = 3*pointSize
         var interior: Int?
         for i in marks.indices.reversed() {
@@ -249,6 +255,7 @@ final class Canvas: NSView {
         lineStyle = .preferred(for: initial)
         (color, stroke) = Self.styles[initial] ?? (.systemRed, 5)
         super.init(frame: CGRect(origin: .zero, size: model.state.output.size))
+        effectCache.totalCostLimit = 32 * 1024 * 1024
         bounds = model.state.output
         AppColor.accent.observe(self, #selector(refreshAccent))
     }
@@ -306,6 +313,7 @@ final class Canvas: NSView {
         guides = []
         duplicateOrigin = nil
         straightStart = nil
+        brushMoved = false
         originalFont = nil
         pickedLayer = false
         nudgeGroup = nil
@@ -334,7 +342,7 @@ final class Canvas: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let g = NSGraphicsContext.current?.cgContext else { return }
         model.draw(in: g, draft: draft, replacing: copying || (draft == nil && input == nil) ? nil : selected,
-                   overlay: overlay, moving: group, by: groupOffset, copy: copying)
+                   overlay: overlay, moving: group, by: groupOffset, copy: copying, effectCache: effectCache)
         if !group.isEmpty || marquee != nil || !guides.isEmpty {
             g.saveGState()
             g.clip(to: model.state.crop)
@@ -408,6 +416,11 @@ final class Canvas: NSView {
 
     func finishEditing(commit: Bool = true) {
         finishText(commit: commit)
+        // Keyboard output can arrive before mouse-up. Commit the visible tip once.
+        if start != nil, let draft, draft.brushSize != nil || draft.tool.isEffect {
+            if commit { finishDrawing() } else { clear() }
+            return
+        }
         guard placingPoints else { return }
         if commit, vertices.count >= 2, var mark = draft, !mark.isPolygon || Mark.spansArea(vertices) {
             mark.points = vertices
@@ -536,7 +549,7 @@ final class Canvas: NSView {
         let repeatOrigin = duplicateOrigin
         let toggle = tool == .select && event.modifierFlags.contains(.shift) && event.clickCount == 1
         // Rapid taps and strokes starting on existing ink must keep painting.
-        let picking = tool == .select || (tool != .pen && event.clickCount == 2)
+        let picking = tool == .select || (!usesBrush && event.clickCount == 2)
         let forceNew = event.modifierFlags.contains(.option) && !picking
         let grip = controls?.grip(at: p)
         if event.clickCount == 1, let grip, let controls, !forceNew || input != nil {
@@ -748,9 +761,9 @@ final class Canvas: NSView {
                         let mark = model.state.marks[i]
                         let pad = max(6*unit, mark.width * (mark.hasEndpoints ? 6 : 1))
                         let area = mark.rect.insetBy(dx: -pad, dy: -pad)
-                        if copy != copying { setNeedsDisplay(area) }
-                        setNeedsDisplay(area.offsetBy(dx: groupOffset.x, dy: groupOffset.y))
-                        setNeedsDisplay(area.offsetBy(dx: offset.x, dy: offset.y))
+                        if copy != copying { redrawMark(area, at: i) }
+                        redrawMark(area.offsetBy(dx: groupOffset.x, dy: groupOffset.y), at: i)
+                        redrawMark(area.offsetBy(dx: offset.x, dy: offset.y), at: i)
                     }
                     groupOffset = offset
                     copying = copy
@@ -798,11 +811,11 @@ final class Canvas: NSView {
                 let copy = tool == .select && drag.grip == .move && flags.contains(.option) && mark != source
                 if copying != copy {
                     copying = copy
-                    setNeedsDisplay(source.rect.insetBy(dx: -max(12*unit,source.width*6), dy: -max(12*unit,source.width*6)))
+                    redrawMark(source.rect.insetBy(dx: -max(12*unit,source.width*6), dy: -max(12*unit,source.width*6)), at: selected)
                     (copy ? NSCursor.dragCopy : drag.grip.cursor(dragging: true)).set()
                 }
                 draft = mark
-                setNeedsDisplay(mark.redrawBounds(from: old, unit: unit))
+                redrawMark(mark.redrawBounds(from: old, unit: unit), at: selected)
             }
             return
         }
@@ -884,6 +897,7 @@ final class Canvas: NSView {
 
     private func previewStroke(at point: CGPoint, previous: CGPoint, snap: Bool) {
         guard let last = draft?.points.last, let count = draft?.points.count else { return }
+        if point != previous { brushMoved = true }
         if snap {
             if straightStart == nil { straightStart = count - 1 }
         } else if straightStart != nil {
@@ -986,25 +1000,29 @@ final class Canvas: NSView {
             }
         }
         mouseDragged(with: event)
+        finishDrawing()
+    }
+
+    private func finishDrawing() {
+        guard let origin = start, var mark = draft else { return }
         start = nil
-        guard var mark = draft else { return }
         draft = nil
-        if tool == .pen, event.modifierFlags.contains(.shift), mark.points.count == 1,
-           let last = model.state.marks.last(where: { $0.tool == .pen })?.points.last {
+        if mark.tool == .pen, previewModifiers.contains(.shift), !brushMoved,
+           let last = model.state.marks.last(where: { $0.tool == .pen })?.points.last, last != origin {
             mark.points = [last, origin]
         }
         if mark.tool == .crop {
             var area = mark.rect.integral.intersection(model.state.crop)
-            if event.modifierFlags.contains(.shift) {
+            if previewModifiers.contains(.shift) {
                 let side = min(area.width, area.height)
                 area.size = CGSize(width: side, height: side)
             }
             if area.width >= 2 && area.height >= 2 {
                 model.change { $0.crop = area }
             }
-        } else if mark.brushSize != nil || (mark.usesContour ? Mark.spansArea(mark.points) : max(mark.rect.width, mark.rect.height) > 1) {
+        } else if mark.hasDrawableExtent {
             model.change { $0.marks.append(mark) }
-            if mark.tool != .pen { selected = model.state.marks.count - 1 }
+            if mark.brushSize == nil { selected = model.state.marks.count - 1 }
         }
         clear(keeping: selected)
     }
@@ -1088,12 +1106,25 @@ final class Canvas: NSView {
             replaceMark(mark, at: selected, group: group)
         }
     }
+    // A change below an effect can alter the whole block or blur, including
+    // pixels beyond the edited mark. Propagate that damage in paint order.
+    private func redrawMark(_ area: CGRect, at index: Int) {
+        var dirty = area
+        for mark in model.state.marks.dropFirst(index + 1) where mark.tool.isEffect {
+            let region = mark.rect.integral.intersection(model.state.crop)
+            if !region.isEmpty && mark.effectInput(for: region, crop: model.state.crop).intersects(dirty) {
+                dirty = dirty.union(region)
+            }
+        }
+        setNeedsDisplay(dirty)
+    }
+
     private func replaceMark(_ mark: Mark, at index: Int, group: UUID?, positionOnly: Bool = false) {
         let history = (model.canUndo, model.canRedo)
         let old = model.state.marks[index]
         if let group { model.adjust(mark, at: index, group: group) }
         else { model.change { $0.marks[index] = mark } }
-        setNeedsDisplay(mark.redrawBounds(from: old, unit: pointSize))
+        redrawMark(mark.redrawBounds(from: old, unit: pointSize), at: index)
         if old.rect != mark.rect { window?.invalidateCursorRects(for: self) }
         // Holding an arrow changes no style, selection or canvas geometry.
         if !positionOnly || history != (model.canUndo, model.canRedo) { changed?() }

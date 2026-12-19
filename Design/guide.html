@@ -734,6 +734,10 @@ header .wrap{gap:clamp(18px,3vw,46px)}
     "窄屏与辅助功能": "Space and access",
     "先去掉重复装饰，保留单位、风险和恢复动作。图文按钮只有一个焦点，纯图标提供可访问名称和提示，切换项还要读出状态。": "Remove redundant decoration first. Keep units, risks and recovery visible. Give a combined button one focus stop, icons accessible names and hints, and toggles a spoken state.",
     "标注手势": "Annotation gestures",
+    "连续涂抹": "Successive strokes",
+    "圆头和方头可在旧笔迹上继续画。⌘ 点按选中笔迹，按住 V 临时选择。⇧ 单击连接上一笔，拖回起点不连线。涂抹时按 ⌘C 或 ⌘S 会保留当前一笔。": "Paint over earlier strokes with a round or square tip. Command-click a stroke to select it or hold V for temporary selection. Shift-click with Pen to connect to the last stroke. Dragging back to the start leaves it disconnected. ⌘C and ⌘S include the current stroke.",
+    "笔迹与输出": "Strokes and output",
+    "用三种笔刷在旧笔迹上补画，确认原笔迹没移动。拖动时复制，检查最后一笔。沿裁剪边缘和实色遮挡涂抹，核对取色与导出，确认裁掉或遮住的细节没有重新出现。": "Paint over a previous stroke with Pen, Mosaic and Blur. Check that it stays in place. Copy during a drag and verify the last stroke. Brush over a solid cover and along a crop edge. Compare picked colors with the export and check for hidden details.",
     "画笔与局部效果": "Brush and effects",
     "按住 ⇧ 画线段、箭头或多边形时，十字光标跟随吸附端点。": "When drawing lines, arrows or polygons with Shift held down, the crosshair follows the snapped endpoint.",
     "使用画笔、马赛克或模糊笔刷时，按住 ⇧ 从当前笔头画直线，光标跟随吸附端点。松开 ⇧ 从端点继续手绘。可在同一笔中反复切换，Esc 取消，⌘Z 撤销整笔。画矩形和椭圆时按 ⌥ 从中心绘制，空格移动正在绘制的框。": "With Pen, Mosaic or Blur brushes, hold Shift to start a straight segment at the current tip. The cursor follows the snapped endpoint. Release Shift to continue freehand from there. Switch as often as needed. Esc cancels and ⌘Z undoes the whole stroke. Option draws rectangles and ellipses from the center. Hold Space to move a shape while drawing.",
@@ -1631,6 +1635,7 @@ function interaction(){
  ${section(tr('标注手势'))+rows([
  [tr('线段与箭头'),tr('按住 ⇧ 画线段、箭头或多边形时，十字光标跟随吸附端点。')],
  [tr('画笔与局部效果'),tr('使用画笔、马赛克或模糊笔刷时，按住 ⇧ 从当前笔头画直线，光标跟随吸附端点。松开 ⇧ 从端点继续手绘。可在同一笔中反复切换，Esc 取消，⌘Z 撤销整笔。画矩形和椭圆时按 ⌥ 从中心绘制，空格移动正在绘制的框。')],
+ [tr('连续涂抹'),tr('圆头和方头可在旧笔迹上继续画。⌘ 点按选中笔迹，按住 V 临时选择。⇧ 单击连接上一笔，拖回起点不连线。涂抹时按 ⌘C 或 ⌘S 会保留当前一笔。')],
  [tr('多选与移动'),tr('点指针或按住 V 临时切换。⇧ 单击增减选中项，拖框选中完整落在框内的标注。⇧ 拖动锁定方向，方向键微调 1 px，⇧ 加方向键移动 10 px。')],
  [tr('对齐与复制'),tr('对齐线仅供预览，按 ⌃ 暂停吸附。指针模式下 ⌥ 拖动复制，Esc 取消拖动，松手后用 ⌘Z 一次撤回。⌘D 继续按相同间距复制。')]])}
  <div class="section"><h2>${tr('滚轮调节')}</h2>${seg([tr('选区宽度'),tr('标注字号'),tr('线宽')],0,'example')}</div>
@@ -1779,6 +1784,7 @@ function checksForLanguage(){return [
  [tr('光学对齐'),tr('在原尺寸与放大实窗中检查图标重心、笔画清晰度和文字。2× 下估算偏移不超过一个设备像素。')],
  [tr('图标与文字'),tr('遮住提示，能否说出每个动作的对象和后果？检查纯图标的名称、切换状态、图文按钮的单一焦点和窄屏下的动作文字。')],
  [tr('图形参数栏'),tr('数字和单位整体居中。移入数值框时箭头替换单位，移出后恢复单位，数字保持原位。点编号色块可展开色板。分别调节笔刷和效果。用白色标记、四位数和 AA 检查对比度与留白。切换填充再恢复边框，确认线宽未变。')],
+ [tr('笔迹与输出'),tr('用三种笔刷在旧笔迹上补画，确认原笔迹没移动。拖动时复制，检查最后一笔。沿裁剪边缘和实色遮挡涂抹，核对取色与导出，确认裁掉或遮住的细节没有重新出现。')],
  [tr('手势与边界'),tr('用鼠标和触控板检查常规、⇧、横滑、移出、反向及惯性。到达边界或编辑数字时，确认贴图和邻项不变。')],
  [tr('界面偏好'),tr('只留放大镜，试用三档大小。取消重置后检查原设置。验证吸附关闭与 5 pt、精简提示、手动扫码和贴图提示时长。')],
  [tr('截图辅助线'),tr('在明暗背景上拖到屏幕四角，检查十字线是否对准坐标对应的像素。切换主题色，再按 G 隐藏和恢复辅助线与放大镜。')],

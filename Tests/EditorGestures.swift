@@ -79,8 +79,16 @@ func testEditorGestures() {
             mouse(.leftMouseUp, 202, 200, .shift)
             var expected = raw!
             expected.points = [a, CGPoint(x: 180, y: 200)]
-            check(canvas.model.state.marks == [expected] && canvas.hasSelection == tool.isEffect,
-                  "diagonal preserves brush and style, leaving the pen ready to draw")
+            check(canvas.model.state.marks == [expected] && !canvas.hasSelection,
+                  "diagonal preserves brush and style, leaving every brush ready to draw")
+            mouse(.leftMouseDown, 130, 150)
+            mouse(.leftMouseUp, 130, 250)
+            check(canvas.model.state.marks.count == 2 && canvas.model.state.marks.first == expected,
+                  "painting across the previous stroke leaves it in place")
+            canvas.history(redo: false)
+            mouse(.leftMouseDown, 130, 150, .command)
+            mouse(.leftMouseUp, 130, 150, .command)
+            check(canvas.selectedMark == expected, "explicitly select an effect or pen stroke")
             canvas.history(redo: false)
             check(!canvas.model.canUndo && canvas.model.state.marks.isEmpty, "one history entry for stroke")
             mouse(.leftMouseDown, 80, 100, .shift)
@@ -89,7 +97,14 @@ func testEditorGestures() {
             check(canvas.handleGestureKey(key(53)) && canvas.drawingCursorPoint == nil &&
                   canvas.draft == nil && !canvas.model.canUndo, "Esc clears snapped cursor and draft")
         }
-        if tool.isEffect { canvas.changeEffectBrush(.rectangle) }
+        if tool.isEffect {
+            canvas.changeEffectBrush(.rectangle)
+            for (x, y) in [(200, 100), (80, 200)] {
+                mouse(.leftMouseDown, 80, 100)
+                mouse(.leftMouseUp, CGFloat(x), CGFloat(y))
+                check(!canvas.hasSelection && !canvas.model.canUndo, "empty effect does not consume undo")
+            }
+        }
     }
 
     canvas.model = empty
@@ -157,6 +172,11 @@ func testEditorGestures() {
     mouse(.leftMouseDown, 180, 275, .shift)
     mouse(.leftMouseUp, 180, 275, .shift)
     check(!canvas.hasSelection && canvas.model.state.marks.last?.points == [CGPoint(x: 150, y: 130), CGPoint(x: 180, y: 275)], "continue stroke")
+    mouse(.leftMouseDown, 300, 200, .shift)
+    mouse(.leftMouseDragged, 390, 200, .shift)
+    mouse(.leftMouseUp, 300, 200, .shift)
+    check(canvas.model.state.marks.last?.points == [CGPoint(x: 300, y: 200)],
+          "a retracted Shift drag never connects to previous ink")
     canvas.tool = .number
     mouse(.leftMouseDown, 80, 100)
     mouse(.leftMouseDown, 250, 108, .shift)

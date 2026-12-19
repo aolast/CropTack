@@ -381,7 +381,7 @@
 "opacityHigher" = "提高不透明度";
 "badgeSize" = "直径 · %@ 像素";
 "badgeNumber" = "编号 · %@";
-"straightStrokeHint" = "拖动自由涂画 · 按住 ⇧ 画水平、垂直或 45° 直线";
+"straightStrokeHint" = "拖动涂画 · ⇧ 画水平、垂直或 45° 直线 · ⌘ 点按选中笔迹";
 "pointerHint" = "⇧ 单击多选 · ⇧ 拖动锁方向或比例 · ⌥ 拖动复制 · ⌃ 暂停吸附";
 "penHelp" = "画笔 · 滚轮调大小，⌘ 或 ⌃ 加滚轮调不透明度\n⇧ 拖动画直线，⇧ 单击连接上一笔";
 "effectHelp" = "马赛克与模糊 · 方头或圆头按住 ⇧ 画直线";

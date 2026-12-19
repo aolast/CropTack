@@ -166,8 +166,14 @@ struct Mark: Equatable {
         return m
     }
 
-    @MainActor private static let filters = CIContext(options: [.cacheIntermediates: false])
-    @MainActor func draw(_ g: CGContext, original: CGImage) {
+    // A freehand filter needs neighboring pixels, but never samples outside the crop.
+    func effectInput(for region: CGRect, crop: CGRect) -> CGRect {
+        guard brushSize != nil, let size = tool.markSize else { return region }
+        let pad = ceil(size.pixels(for: width) * (tool == .blur ? 4 : 1))
+        return region.insetBy(dx: -pad, dy: -pad).intersection(crop)
+    }
+
+    @MainActor func draw(_ g: CGContext, effect: CGImage? = nil, region: CGRect = .zero) {
         g.saveGState()
         defer { g.restoreGState() }
         let r = rect, a = points[0]
@@ -201,9 +207,21 @@ struct Mark: Equatable {
         case .number:
             badge.draw(text, color: color, in: r, context: g)
         case .pen, .blur, .mosaic:
-            if tool == .pen { g.setAlpha(opacity) }
+            if tool == .pen {
+                g.setAlpha(opacity)
+                // One source pixel must not be split between four pixels at a grid crossing.
+                if width == 1 {
+                    if points.count == 1 {
+                        g.fill(CGRect(x: floor(a.x), y: floor(a.y), width: 1, height: 1))
+                        return
+                    }
+                    if r.width == 1 { g.translateBy(x: floor(a.x) + 0.5 - a.x, y: 0) }
+                    if r.height == 1 { g.translateBy(x: 0, y: floor(a.y) + 0.5 - a.y) }
+                }
+            }
             if let diameter = brushSize {
-                // Paint once through the whole stroke, even where it crosses itself.
+                // Fill the path once. Clipping and then filling its fractional bounds
+                // applies antialiasing twice along the outermost pixels.
                 if usesSquareTip { g.addPath(squareBrushPath(radius: diameter/2)) }
                 else if points.count == 1 { g.addEllipse(in: r) }
                 else {
@@ -211,21 +229,11 @@ struct Mark: Equatable {
                     g.addLines(between: points)
                     g.replacePathWithStrokedPath()
                 }
+                if tool == .pen { g.fillPath(); return }
                 g.clip()
             }
-            if tool == .pen { g.fill(r); return }
-            guard let effect = tool.markSize else { return }
-            let image = CIImage(cgImage: original)
-            let region = r.integral.intersection(image.extent)
-            let area = region.intersection(g.boundingBoxOfClipPath.integral)
-            guard !area.isEmpty else { return }
-            // A moving brush must sample the same source at every drag event.
-            let source = brushSize == nil ? image.cropped(to: region) : image
-            let result = source.clampedToExtent().applyingFilter(
-                tool == .blur ? "CIGaussianBlur" : "CIPixellate",
-                parameters: [tool == .blur ? kCIInputRadiusKey : kCIInputScaleKey: effect.pixels(for: width)])
-            if let output = Self.filters.createCGImage(result, from: area) { g.draw(output, in: area) }
-            else { g.setFillColor(NSColor.black.cgColor); g.fill(area) }
+            if let effect { g.draw(effect, in: region) }
+            else { g.setFillColor(NSColor.black.cgColor); g.fill(region) }
         case .select, .picker: break
         }
     }
@@ -340,25 +348,103 @@ struct Markup {
     }
 
     func draw(in g: CGContext, draft: Mark? = nil, replacing index: Int? = nil, overlay: Bool = false,
-              moving: IndexSet = [], by offset: CGPoint = .zero, copy: Bool = false) {
+              moving: IndexSet = [], by offset: CGPoint = .zero, copy: Bool = false,
+              effectCache: NSCache<NSNumber, CGImage>? = nil) {
         g.saveGState()
         defer { g.restoreGState() }
         state.frame.draw(g, crop: state.crop)
         if !overlay { g.draw(original, in: CGRect(x: 0, y: 0, width: original.width, height: original.height)) }
         g.clip(to: state.crop)
         if let mask { g.addPath(mask); g.clip() }
-        // Preserve stacking order while dragging an existing mark.
-        for (i, saved) in state.marks.enumerated() {
-            guard var mark = i == index ? draft : saved else { continue }
-            if !copy && offset != .zero && moving.contains(i) { mark = saved.moved(dx: offset.x, dy: offset.y) }
-            if mark.rect.insetBy(dx: -mark.width * 6, dy: -mark.width * 6).intersects(g.boundingBoxOfClipPath) {
-                mark.draw(g, original: original)
+        // Resolve the preview in paint order before sampling any of its layers.
+        var marks = state.marks
+        if offset != .zero {
+            for i in moving {
+                let moved = state.marks[i].moved(dx: offset.x, dy: offset.y)
+                if copy { marks.append(moved) } else { marks[i] = moved }
             }
         }
-        if copy, offset != .zero {
-            for i in moving { state.marks[i].moved(dx: offset.x, dy: offset.y).draw(g, original: original) }
+        if let index {
+            if let draft { marks[index] = draft } else { marks.remove(at: index) }
+        } else if let draft { marks.append(draft) }
+
+        let clip = g.boundingBoxOfClipPath
+        guard marks.contains(where: { $0.tool.isEffect }) else {
+            for mark in marks where mark.paintBounds.intersects(clip) { mark.draw(g) }
+            return
         }
-        if index == nil { draft?.draw(g, original: original) }
+        // A replacement or group move can change the inputs of higher layers.
+        let cache = index == nil && offset == .zero ? effectCache : nil
+        drawLayers(marks, in: g, clip: clip, brushing: index == nil && draft?.brushSize != nil, cache: cache)
+    }
+
+    private static let filters = CIContext(options: [.cacheIntermediates: false])
+
+    private func drawLayers(_ marks: [Mark], in g: CGContext, clip: CGRect, brushing: Bool,
+                            cache: NSCache<NSNumber, CGImage>?) {
+        let bounds = marks.map(\.paintBounds)
+        let crop = state.crop.intersection(CGRect(x: 0, y: 0, width: original.width, height: original.height))
+        // Work backwards to include filters feeding another visible filter, without
+        // evaluating unrelated effects on a long screenshot.
+        var needed = [clip]
+        var inputs = [Int: CGRect]()
+        var regions = [Int: CGRect]()
+        var outputs = [Int: CGImage]()
+        for i in marks.indices.reversed() where marks[i].tool.isEffect {
+            var region = bounds[i].integral.intersection(crop)
+            // A growing stroke only needs the dirty tip during the drag. On
+            // release Canvas invalidates the preview and draws the saved region.
+            if brushing && i == marks.count - 1 { region = region.intersection(clip.integral) }
+            guard !region.isEmpty, needed.contains(where: { $0.intersects(region) }) else { continue }
+            regions[i] = region
+            if i < state.marks.count, let image = cache?.object(forKey: NSNumber(value: i)) {
+                outputs[i] = image
+                continue
+            }
+            let input = marks[i].effectInput(for: region, crop: crop)
+            inputs[i] = input
+            needed.append(input)
+        }
+
+        func paint(_ i: Int, in context: CGContext) {
+            marks[i].draw(context, effect: outputs[i], region: regions[i] ?? .zero)
+        }
+        func source(for i: Int, in area: CGRect) -> CIImage? {
+            let lower = (0..<i).filter { bounds[$0].intersects(area) }
+            if lower.isEmpty { return CIImage(cgImage: original).cropped(to: area) }
+            // Render only the required patch. Earlier effects are reused in paint
+            // order, so overlapping strokes never recursively reapply a filter.
+            guard let patch = rgbaContext(Int(area.width), Int(area.height)) else { return nil }
+            patch.translateBy(x: -area.minX, y: -area.minY)
+            patch.draw(original, in: CGRect(x: 0, y: 0, width: original.width, height: original.height))
+            if let mask { patch.addPath(mask); patch.clip() }
+            NSGraphicsContext.saveGraphicsState()
+            defer { NSGraphicsContext.restoreGraphicsState() }
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: patch, flipped: false)
+            for j in lower { paint(j, in: patch) }
+            return patch.makeImage().map {
+                CIImage(cgImage: $0).transformed(by: CGAffineTransform(translationX: area.minX, y: area.minY))
+            }
+        }
+        for i in marks.indices {
+            let mark = marks[i]
+            if let region = regions[i], let area = inputs[i], let size = mark.tool.markSize,
+               let image = source(for: i, in: area) {
+                let blur = mark.tool == .blur
+                let result = image.clampedToExtent().applyingFilter(
+                    blur ? "CIGaussianBlur" : "CIPixellate",
+                    parameters: [blur ? kCIInputRadiusKey : kCIInputScaleKey: size.pixels(for: mark.width)])
+                // A one-pixel picker and a dirty view must use the same filter extent as export.
+                outputs[i] = Self.filters.createCGImage(result, from: region)
+                if i < state.marks.count, let cache, let output = outputs[i] {
+                    let cost = output.bytesPerRow * output.height
+                    if cost <= cache.totalCostLimit {
+                        cache.setObject(output, forKey: NSNumber(value: i), cost: cost)
+                    }
+                }
+            }
+            if bounds[i].intersects(clip) { paint(i, in: g) }
+        }
     }
 
     func render(_ area: CGRect? = nil) -> CGImage? {

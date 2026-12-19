@@ -382,7 +382,7 @@
 "opacityHigher" = "Increase opacity";
 "badgeSize" = "Diameter · %@ px";
 "badgeNumber" = "Number · %@";
-"straightStrokeHint" = "Drag freely · Hold ⇧ for horizontal, vertical or 45° strokes";
+"straightStrokeHint" = "Drag to paint · ⇧ for horizontal, vertical or 45° strokes · ⌘-click to select";
 "pointerHint" = "⇧-click to select more · ⇧-drag to constrain · ⌥-drag to copy · ⌃ to bypass snapping";
 "penHelp" = "Pen · Scroll for size, ⌘-scroll or ⌃-scroll for opacity\n⇧-drag for straight lines, ⇧-click to continue a stroke";
 "effectHelp" = "Pixelate and Blur · Hold ⇧ for straight square or round brush strokes";
