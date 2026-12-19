@@ -10,7 +10,7 @@
 "shortcutLabel" = "%1$@    %2$@";
 "shortcutPair" = "%@ + A / S";
 "defaultShortcutPair" = "默认（贴图 %1$@，复制 %2$@）";
-"shortcutTipMissing" = "CropTack · 全局快捷键不可用";
+"shortcutTipMissing" = "%@ · 全局快捷键不可用";
 "shortcutConflict" = "无法注册这组快捷键";
 "shortcutHelp" = "快捷键可能已被其他应用占用。请在「全局快捷键」中选择其他组合。";
 
@@ -116,7 +116,7 @@
 "dragHint" = "⇧ 拖出 PNG · 拖动已选文字可导出";
 "keyCustom" = "自定义…";
 "keyInstructions" = "请为两个动作设置不同的快捷键，至少包含 Control、Option 或 Command 中的一个键，搭配字母或数字。";
-"keyTooltip" = "CropTack · 贴图 %1$@ · 复制 %2$@";
+"keyTooltip" = "%1$@ · 贴图 %2$@ · 复制 %3$@";
 "scrollHeading" = "滚动截图";
 "longCapture" = "滚动截图…";
 "excludePins" = "排除 CropTack 窗口";
@@ -192,7 +192,7 @@
 "autoCheck" = "自动检查更新";
 "checkUpdates" = "检查更新…";
 "folder" = "打开本机更新目录";
-"folderDetail" = "将签名一致的新版 CropTack.app 放入更新目录，确认后才会重启安装。";
+"folderDetail" = "将签名一致的新版 %@ 放入更新目录，确认后才会重启安装。";
 "updateFound" = "安装 CropTack %@？";
 "updateInfo" = "CropTack 将重新启动以完成已验证的更新。";
 "installUpdate" = "安装并重启";

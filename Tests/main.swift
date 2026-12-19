@@ -222,7 +222,7 @@ func test() async {
     }
     if CommandLine.arguments.contains("settings") {
         let panel = Settings(Updates())
-        panel.shortcutLabel = { L10n.keyTooltip("⌥A","⌃⌥S") }
+        panel.shortcutLabel = { L10n.keyTooltip("CropTack", "⌥A","⌃⌥S") }
         for i in 0...5 { panel.show(page: i); await inspect(panel, "settings-\(i)") }
         panel.close()
         exit(0)
@@ -336,6 +336,14 @@ func test() async {
         await testPinShadow()
     }
     await testCaptureUX()
+    let development = ShortcutPair.candidates(preferred: nil, development: true)
+    check(development == [.controlShift, .controlOptionShift] &&
+          Set(development.flatMap(\.bindings)).isDisjoint(with: ShortcutPair.standard.bindings), "reserve release shortcuts")
+    check(ShortcutPair.candidates(preferred: .standard, development: true).first == .standard, "honor explicit shortcut choice")
+    check(ShortcutPair.candidates(preferred: nil, development: false) == ShortcutPair.allCases, "preserve release defaults")
+    for instance in ["org.croptack.CropTack.Dev.123456", "org.croptack.CropTack.Dev.654321"] {
+        check(LocalUpdate.folder(for: instance).path.hasSuffix("/" + instance + "/Updates"), "isolate local updates and OCR")
+    }
     check(LocalUpdate.folder(for: "test.Snapin").path.hasSuffix("/Snapin/Updates"), "preserve pre-release updates")
     check(LocalUpdate.folder(for: "org.croptack.CropTack").path.hasSuffix("/CropTack/Updates"), "separate public updates")
     testPinUX()

@@ -11,10 +11,11 @@ fi
 mkdir -p .build/packages
 stage=$(mktemp -d .build/packages/pkg.XXXXXXXX)
 trap 'rm -rf "$stage"' EXIT
-ditto "$app" "$stage/CropTack.app"
+product=$(plutil -extract CFBundleName raw "$app/Contents/Info.plist")
+ditto "$app" "$stage/$product.app"
 ln -s /Applications "$stage/Applications"
 name=".build/packages/CropTack-$version-$kind.dmg"
-hdiutil create -quiet -volname CropTack -fs HFS+ -srcfolder "$stage" -format UDZO -ov "$name"
+hdiutil create -quiet -volname "$product" -fs HFS+ -srcfolder "$stage" -format UDZO -ov "$name"
 if [[ "$kind" = "DeveloperID" ]]; then
     identity=${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk '/"Developer ID Application:/ {print $2}')}
     codesign --force --timestamp --sign "$identity" "$name"

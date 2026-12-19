@@ -56,10 +56,10 @@ CropTack 是一款原生 macOS 菜单栏工具，支持运行 macOS 15.2 或更�
 
 ```sh
 make local
-open .build/local/CropTack.app
+open ".build/local/CropTack Dev $(cat .local/adhoc-instance-id).app"
 ```
 
-首次构建会通过 SwiftPM 下载 AI 校对所需的依赖，请预留数 GB 磁盘空间。本地预览使用临时签名和系统自带的 Apple Vision，无需开发者证书或额外模型。首次截图时，请按提示授予屏幕录制权限。重新构建后，macOS 可能要求再次授权。
+首次构建会通过 SwiftPM 下载 AI 校对所需的依赖，请预留数 GB 磁盘空间。本地开发版使用独立的六位实例编号、临时签名和系统自带的 Apple Vision，无需开发者证书或额外模型。首次截图时，请按提示授予屏幕录制权限。重新构建后，macOS 可能要求再次授权。有 Apple Development 证书时，可直接执行 `make run`。开发版默认使用 ⌃⇧A 和 ⌃⇧S，实际组合见菜单栏。
 
 ## 本地识别与隐私
 

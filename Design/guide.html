@@ -731,6 +731,9 @@ header .wrap{gap:clamp(18px,3vw,46px)}
     "涉及损失、范围或相似动作时，写清动词与对象。「丢弃更改」比「确定」更容易预判结果。": "Spell out the action and its scope when choices are similar or data is at risk. “Discard changes” tells people what “OK” would do.",
     "同一符号，不同场景": "Context matters",
     "链条放在宽高之间表示约束两者。移到设置面板，写「锁定比例」。↗ 离开地址后，配上「打开链接」。": "A chain between width and height links the two. In Settings, label it “Lock aspect ratio”. Away from an address, pair ↗ with “Open link”.",
+    "开发实例": "Development instances",
+    "悬停菜单栏图标核对实例编号与快捷键。设置中显示提交号和未提交标记。备用快捷键被占用时，从菜单截图或另选组合，Esc 取消。": "Hover over the menu bar icon to check the instance number and shortcuts. Settings shows the commit and any dirty marker. If alternate shortcuts are taken, use the menu or choose a pair. Esc cancels.",
+    "并行打开不同开发实例，检查编号、设置和默认快捷键。重新构建后编号不变，正式版的默认组合仍可用。": "Open separate development instances. Check their numbers, settings and shortcuts. Rebuild and confirm the number stays the same and the release shortcuts remain available.",
     "截图权限": "Screen recording access",
     "选择「请求或验证权限」后，由 macOS 接手。应用不抢焦点，也不继续截图。下次截图或检查时若仍未授权，可单独选择「打开系统设置」。": "“Request or Verify Access” hands control to macOS. Keep focus on the system prompt and stop the capture. If access is still denied on the next capture or check, offer “Open System Settings” separately.",
     "首次请求时确认只有系统弹窗。取消后再次截图，检查重新请求不会打开设置，Esc 可退出，只有选择「打开系统设置」才跳转。授权后重新截图。": "Only the system prompt should appear after the first request. Cancel and try capturing again. Check that retrying leaves Settings closed, Esc dismisses the alert and only “Open System Settings” opens it. Capture again after granting access.",
@@ -1634,6 +1637,7 @@ function interaction(){
  [tr('校对文字与表格'),tr('悬停看行列数，⇧⌘T 打开网格。拖选后复制，单击校对一格，Tab 前进，Esc 取消输入。⇧⌘E 校对所选文字。')],
  [tr('本机 OCR 测速'),tr('在文字识别设置用 Tab 和空格启动测速。比较首次与连续耗时。副标题标出推荐，勾选表示当前引擎。Esc 取消或返回。')],
  [tr('AI 校对'),tr('文字或表格校对中按 ⌘回车预览。macOS 27 之前，Claude 置灰并注明版本要求。附图默认关闭。发送后逐项核对，应用后再复制。')],
+ [tr('开发实例'),tr('悬停菜单栏图标核对实例编号与快捷键。设置中显示提交号和未提交标记。备用快捷键被占用时，从菜单截图或另选组合，Esc 取消。')],
  [tr('截图权限'),tr('选择「请求或验证权限」后，由 macOS 接手。应用不抢焦点，也不继续截图。下次截图或检查时若仍未授权，可单独选择「打开系统设置」。')],
  [tr('窄屏与辅助功能'),tr('先去掉重复装饰，保留单位、风险和恢复动作。图文按钮只有一个焦点，纯图标提供可访问名称和提示，切换项还要读出状态。')]])}
  ${section(tr('标注手势'))+rows([
@@ -1794,6 +1798,7 @@ function checksForLanguage(){return [
  [tr('截图辅助线'),tr('在明暗背景上拖到屏幕四角，检查十字线是否对准坐标对应的像素。切换主题色，再按 G 隐藏和恢复辅助线与放大镜。')],
  [tr('画布与选中项'),tr('在截图和贴图中切换 ⇧、⌥，核对静止指针下的预览。检查多选移动、取消、撤销以及导出图片中没有辅助线。')],
  [tr('单位与撤销'),tr('核对原图 px、逻辑 pt 和百分点。用 2× 下的 243 px 验证单位往返。连续滚动后一次撤销，切换目标分开撤销。')],
+ [tr('开发实例'),tr('并行打开不同开发实例，检查编号、设置和默认快捷键。重新构建后编号不变，正式版的默认组合仍可用。')],
  [tr('截图权限'),tr('首次请求时确认只有系统弹窗。取消后再次截图，检查重新请求不会打开设置，Esc 可退出，只有选择「打开系统设置」才跳转。授权后重新截图。')],
  [tr('交互和键盘'),tr('验证悬停、按下、选中、禁用、错误恢复、焦点返回、Tab 顺序、回车和 Esc。')],
  [tr('框选贴图文字'),tr('分别选用 ⌘ 和 ⌃，从空白、链接和已有选区正反向框选。⌘ 单击打开链接，拖动不打开。缩放后核对高亮与复制的换行，确认贴图不移动、⇧ 拖动仍导出 PNG。')],

@@ -6,7 +6,7 @@
 
 ## 构建
 
-首次参与开发，推荐从 `make local` 开始。项目入口是 Makefile，使用 Swift 和 AppKit。构建前不需要创建 Xcode 工程，也不需要申请签名证书。启动命令为 `open .build/local/CropTack.app`。
+项目使用 Swift 和 AppKit，直接通过 Makefile 构建。有 Apple Development 证书时，日常开发用 `make run`。没有证书时运行 `make local`，再执行 `open ".build/local/CropTack Dev $(cat .local/adhoc-instance-id).app"`。两种方式都不需要创建 Xcode 工程。
 
 在 Apple Silicon Mac 上安装包含 Swift 6.4 或更高版本、Clang、Python 3 及 macOS 27 或更高版本 SDK 的 Command Line Tools。`make build` 和 `make dmg` 构建主应用和 AI 校对助手，无需下载 PP-OCR 模型或 OCR 运行库。
 
@@ -16,13 +16,30 @@
 | --- | --- |
 | `make check-source` | 检查源码清单、版本、文档链接和常见敏感内容 |
 | `make source` | 在 `.build/packages/` 生成源码包与 SHA-256，不下载模型，不需要签名身份 |
-| `make local` | 临时签名的 Vision 预览版，输出到 `.build/local/CropTack.app` |
-| `make build` | Apple Development 签名的本机版，默认输出到 `.build/CropTack.app` |
-| `make build APP=.build/stage/CropTack.app` | 单独构建待验证副本，保留当前应用路径 |
+| `make local` | 临时签名的开发版，输出到 `.build/local/CropTack Dev <编号>.app` |
+| `make build` | Apple Development 签名的本机版，默认输出到 `.build/CropTack Dev <编号>.app` |
+| `make build APP_DIR=.build/stage` | 单独构建待验证副本，保留当前应用路径 |
 | `make dmg` | 在 `.build/packages/` 生成本机安装镜像 |
 | `make ocr-packs OCR_BUILD=1` | 生成 MLX、ONNX 两个独立组件以及下载清单 |
 
-若当前运行的是工作区内的应用，优先在独立路径构建验证，避免直接覆盖。签名身份、证书变更和权限记录处理见[发布指南](RELEASE.md)。`.build/` 中包括生成文件、运行库、缓存、旧版备份和测试产物，当前运行的应用也可能位于其中。
+### 开发实例
+
+**用固定的随机编号区分开发实例，用 Git 提交号追溯代码版本。** 正式版保留 `org.croptack.CropTack`。开发版使用 `org.croptack.CropTack.Dev.<六位编号>`，应用名为 `CropTack Dev <六位编号>.app`。不要用开发包覆盖「应用程序」中的正式版。
+
+| 构建方式 | 签名 | 编号保存位置 |
+| --- | --- | --- |
+| `make build`、`make run`、`make dmg` | Apple Development | `.local/instance-id` |
+| `make local`、`make https-preview` | 临时签名 | `.local/adhoc-instance-id` |
+| `make distribution` | Developer ID Application | 仅使用 Info.plist 中的正式版标识 |
+
+- **保留编号。** 每个 Git 工作树首次使用一种签名方式时生成一次编号。切换分支、提交和清理 `.build` 后继续复用。两个编号文件均由 Git 忽略，勿提交或复制到其他工作树。旧的 `.local/bundle-id` 不再生效。
+- **分开授权。** 每个实例独立申请屏幕录制权限。按菜单栏提示中的实例名核对系统设置里的应用。临时签名的二进制改变后，macOS 可能要求再次授权。偏好、更新目录和 OCR 组件按实例隔离，在对应工作树运行 `make ocr-packs` 为开发签名版构建组件。
+- **并行调试。** 需要同时比较两个提交时，分别在两个工作树构建。悬停菜单栏图标查看编号与快捷键。开发版依次尝试 ⌃⇧A / ⌃⇧S 和 ⌃⌥⇧A / ⌃⌥⇧S，避开正式版默认组合。两组都被占用时，仍可从菜单截图或在「全局快捷键」里另选组合。手动指定的组合优先。
+- **核对版本。** 设置页显示构建时的版本与 Git 短提交号，例如 `0.4.3-dev+135bc9f-dirty`。`-dirty` 表示构建时工作树有未提交的改动，源码包没有 Git 信息时显示 `-dev+source`。显示版本写入 `CropTackDevelopmentVersion`，系统版本号和构建号保持原值。
+
+修改构建或签名规则后，运行 `make test-dev-instance`，检查跨工作树隔离、编号复用、版本标记和正式版标识。需要排查签名或授权时，参见[发布指南](RELEASE.md#保持更新前后的签名身份一致)。
+
+若当前运行的是工作区内的应用，优先在独立路径构建验证，避免直接覆盖。`.build/` 中包括生成文件、运行库、缓存、旧版备份和测试产物，当前运行的应用也可能位于其中。
 
 ## 代码入口
 
