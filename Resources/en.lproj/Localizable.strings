@@ -33,7 +33,7 @@
 "scanKey" = "Scan codes";
 "closeKey" = "Close pin";
 "start" = "How do I get started?";
-"startInfo" = "Click “Download for Mac”, open the DMG, and drag CropTack into Applications. Open it, allow Screen Recording when prompted, then press ⌥A to select an area and Return to pin it.";
+"startInfo" = "Open the DMG and drag CropTack into Applications. Launch it, click “Request or Verify Access”, then use the macOS prompt to open System Settings and allow screen recording. If the prompt doesn’t appear or you dismissed it, press ⌥A again and choose “Open System Settings”. Once access is granted, press ⌥A to select an area and Return to pin it.";
 "hardware" = "Will it run on my Mac?";
 "hardwareInfo" = "CropTack supports Apple Silicon Macs with macOS 15.2 or later and is available in English and Simplified Chinese. For AI review, you can use OpenAI or Amazon Bedrock. Anthropic Claude requires macOS 27 or later.";
 "local" = "Do screenshots leave my Mac?";

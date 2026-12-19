@@ -33,7 +33,7 @@
 "scanKey" = "识别图中条码和二维码";
 "closeKey" = "关闭贴图";
 "start" = "如何安装和开始截图？";
-"startInfo" = "点击「下载 Mac 版」，打开下载的 DMG，将 CropTack 拖入「应用程序」。打开后按提示授予屏幕录制权限，按 ⌥A 框选，再按回车贴图。";
+"startInfo" = "打开下载的 DMG，将 CropTack 拖入「应用程序」。启动后点击「请求或验证权限」，在 macOS 弹窗中打开系统设置，允许 CropTack 录制屏幕。若未出现弹窗或之前已取消，按 ⌥A 再次截图，选择「打开系统设置」。授权后按 ⌥A 框选，按回车贴图。";
 "hardware" = "支持哪些 Mac？";
 "hardwareInfo" = "CropTack 支持搭载 Apple 芯片、运行 macOS 15.2 或更高版本的 Mac，提供简体中文和英语界面。AI 校对可选 OpenAI 或 Amazon Bedrock。使用 Anthropic Claude 需要 macOS 27 或更高版本。";
 "local" = "截图会上传到服务器吗？";
