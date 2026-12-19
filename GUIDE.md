@@ -10,7 +10,7 @@
 
 仅支持 Apple Silicon（arm64）。从 [GitHub Releases](https://github.com/aolast/CropTack/releases/latest) 下载 `CropTack-<版本>-arm64.dmg`。打开镜像，将 CropTack 拖到「应用程序」。本地开发包文件名带有 `Local`，从源码构建请看[开发指南](DEVELOPMENT.md)。
 
-打开 CropTack，在菜单栏找到图钉图标。启动和截屏前会检查屏幕录制权限。若预检未通过，点击「请求或验证权限」让 ScreenCaptureKit 验证当前版本。若未授权，在「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」中允许 CropTack，按系统提示重新打开应用。也可以通过「设置 → 截图 → 检查截图权限」复查。CropTack 只在你主动发起的截图或滚动截图会话中读取画面，不录音。
+打开 CropTack，在菜单栏找到图钉图标。启动和截屏前会检查屏幕录制权限。若预检未通过，点击「请求或验证权限」，从 macOS 弹窗打开系统设置。若没有出现系统弹窗或之前已取消，再次截图或前往「设置 → 截图 → 检查截图权限」，选择「打开系统设置」。在「隐私与安全性 → 屏幕与系统音频录制」中允许 CropTack，按系统提示重新打开应用，再发起截图。CropTack 只在你主动发起的截图或滚动截图会话中读取画面，不录音。
 
 默认按 Option + A（Alt + A）截图并贴图，按 Control + Option + S 仅复制截图。如果默认快捷键被占用，CropTack 会依次尝试用 Control + Option、Control + Shift、Control + Option + Shift 搭配 A 和 S。菜单栏显示当前有效组合，可在「全局快捷键」中切换。若都不可用，仍可从菜单发起截图。
 

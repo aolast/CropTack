@@ -35,7 +35,7 @@
 /* Screen recording access. Keep button references consistent with their titles. */
 "accessOK" = "Screen recording access confirmed";
 "accessUnknown" = "Screen recording access hasn’t been confirmed";
-"accessUnknownDetail" = "Click “Request or Verify Access” to let macOS check this version without taking a screenshot. CropTack reads the screen only when you start a capture and never records audio.\n\nIf access is already on and this message keeps appearing, choose “Troubleshoot Update”.";
+"accessUnknownDetail" = "Click “Request or Verify Access” and follow the macOS prompt. If no prompt appears, try capturing again and choose “Open System Settings”.\n\nThis check takes no screenshot. CropTack reads the screen only when you start a capture and never records audio.";
 "requestAccess" = "Request or Verify Access";
 "troubleshoot" = "Troubleshoot Update";
 "later" = "Later";

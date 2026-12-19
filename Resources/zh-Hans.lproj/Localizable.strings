@@ -35,7 +35,7 @@
 /* 屏幕录制权限 */
 "accessOK" = "屏幕录制权限已确认";
 "accessUnknown" = "尚未确认截图权限";
-"accessUnknownDetail" = "点击「请求或验证权限」让 macOS 检查当前版本。检查不会截屏。CropTack 只在你主动截图时读取屏幕，不录制音频。\n\n如果系统设置已开启，更新后仍反复提示，请查看「更新后仍失败」。";
+"accessUnknownDetail" = "点击「请求或验证权限」后，请按 macOS 提示操作。若没有出现系统提示，请再次截图并选择「打开系统设置」。\n\n检查不会截屏。CropTack 只在你主动截图时读取屏幕，不录制音频。";
 "requestAccess" = "请求或验证权限";
 "troubleshoot" = "更新后仍失败";
 "later" = "稍后";

@@ -725,6 +725,9 @@ header .wrap{gap:clamp(18px,3vw,46px)}
     "涉及损失、范围或相似动作时，写清动词与对象。「丢弃更改」比「确定」更容易预判结果。": "Spell out the action and its scope when choices are similar or data is at risk. “Discard changes” tells people what “OK” would do.",
     "同一符号，不同场景": "Context matters",
     "链条放在宽高之间表示约束两者。移到设置面板，写「锁定比例」。↗ 离开地址后，配上「打开链接」。": "A chain between width and height links the two. In Settings, label it “Lock aspect ratio”. Away from an address, pair ↗ with “Open link”.",
+    "截图权限": "Screen recording access",
+    "选择「请求或验证权限」后，由 macOS 接手。应用不抢焦点，也不继续截图。下次截图或检查时若仍未授权，可单独选择「打开系统设置」。": "“Request or Verify Access” hands control to macOS. Keep focus on the system prompt and stop the capture. If access is still denied on the next capture or check, offer “Open System Settings” separately.",
+    "首次请求时确认只有系统弹窗。取消后再次截图，检查重新请求不会打开设置，Esc 可退出，只有选择「打开系统设置」才跳转。授权后重新截图。": "Only the system prompt should appear after the first request. Cancel and try capturing again. Check that retrying leaves Settings closed, Esc dismisses the alert and only “Open System Settings” opens it. Capture again after granting access.",
     "窄屏与辅助功能": "Space and access",
     "先去掉重复装饰，保留单位、风险和恢复动作。图文按钮只有一个焦点，纯图标提供可访问名称和提示，切换项还要读出状态。": "Remove redundant decoration first. Keep units, risks and recovery visible. Give a combined button one focus stop, icons accessible names and hints, and toggles a spoken state.",
     "标注手势": "Annotation gestures",
@@ -1619,6 +1622,7 @@ function interaction(){
  [tr('截图辅助线'),tr('十字线、三分线和放大镜可分别选择。虚线默认 {0} pt，调整粗细时准星保持不变。G 临时切换所选组合。',t.guideWidth)],
  [tr('校对文字与表格'),tr('悬停看行列数，⇧⌘T 打开网格。拖选后复制，单击校对一格，Tab 前进，Esc 取消输入。⇧⌘E 校对所选文字。')],
  [tr('AI 校对'),tr('文字或表格校对中按 ⌘回车预览。macOS 27 之前，Claude 置灰并注明版本要求。附图默认关闭。发送后逐项核对，应用后再复制。')],
+ [tr('截图权限'),tr('选择「请求或验证权限」后，由 macOS 接手。应用不抢焦点，也不继续截图。下次截图或检查时若仍未授权，可单独选择「打开系统设置」。')],
  [tr('窄屏与辅助功能'),tr('先去掉重复装饰，保留单位、风险和恢复动作。图文按钮只有一个焦点，纯图标提供可访问名称和提示，切换项还要读出状态。')]])}
  ${section(tr('标注手势'))+rows([
  [tr('线段与箭头'),tr('按住 ⇧ 画线段、箭头或多边形时，十字光标跟随吸附端点。')],
@@ -1776,6 +1780,7 @@ function checksForLanguage(){return [
  [tr('截图辅助线'),tr('在明暗背景上拖到屏幕四角，检查十字线是否对准坐标对应的像素。切换主题色，再按 G 隐藏和恢复辅助线与放大镜。')],
  [tr('画布与选中项'),tr('在截图和贴图中切换 ⇧、⌥，核对静止指针下的预览。检查多选移动、取消、撤销以及导出图片中没有辅助线。')],
  [tr('单位与撤销'),tr('核对原图 px、逻辑 pt 和百分点。用 2× 下的 243 px 验证单位往返。连续滚动后一次撤销，切换目标分开撤销。')],
+ [tr('截图权限'),tr('首次请求时确认只有系统弹窗。取消后再次截图，检查重新请求不会打开设置，Esc 可退出，只有选择「打开系统设置」才跳转。授权后重新截图。')],
  [tr('交互和键盘'),tr('验证悬停、按下、选中、禁用、错误恢复、焦点返回、Tab 顺序、回车和 Esc。')],
  [tr('校对文字与表格'),tr('核对空白格、局部复制和缩放定位。拖动分隔线后一次撤销。检查输入法、取消校对和原图导出。')],
  [tr('AI 校对'),tr('旧系统仍可选 OpenAI 和 Bedrock。核对接收方和附图范围。Esc 停止，跳过一项，整批撤销。确认过期回复不改内容或剪贴板。')],

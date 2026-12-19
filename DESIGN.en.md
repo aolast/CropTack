@@ -156,6 +156,8 @@ Links, text and tables share [InlinePanel](Sources/InlinePanel.swift) for anchor
 
 ### Focus, dismissal and recovery
 
+- **Screen recording access.** If access is unconfirmed at launch, on capture or during a manual check, “Request or Verify Access” hands control to macOS. Leave focus on the system prompt and stop the pending capture. If access is still denied on the next attempt, offer “Open System Settings” separately from retrying the request. Return selects the default action. Esc dismisses the app alert. Users can revoke access in System Settings.
+
 - Background checks keep focus where it is. Show the available version in the menu and General settings. Keep Check for Updates keyboard accessible when automatic checks are off. Cancel keeps the current version. If pins or tasks block a restart, explain how to retry.
 
 - **Preview safely.** Hover reveals information and a click begins interaction. Link previews leave focus alone. Edit after selection and open only a valid URL with explicit confirmation. Keep the original drag target when moving across other controls.

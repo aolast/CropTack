@@ -114,7 +114,51 @@ func testLanguagePicker(_ image: CGImage) {
 }
 
 @MainActor
+func testPermissionPrompts() async {
+    let previous = AppLanguage.current
+    defer { AppLanguage.current = previous }
+    for language in [AppLanguage.chinese, .english] {
+        AppLanguage.current = language
+        var allowed = false
+        var probes = 0, opened = 0, confirmed = 0, recoveries = 0
+        let access = ScreenAccess(preflight: { allowed }, verify: {
+            probes += 1
+            if !allowed { throw NSError(domain: SCStreamErrorDomain, code: SCStreamError.Code.userDeclined.rawValue) }
+        })
+        var prompts = [[String]]()
+        var choice = NSApplication.ModalResponse.alertFirstButtonReturn
+        access.runAlert = { alert in
+            prompts.append(alert.buttons.map(\.title))
+            check(alert.buttons.last?.keyEquivalent == "\u{1b}", "Esc dismisses the permission alert")
+            return choice
+        }
+        access.openSettings = { opened += 1 }
+        access.confirmed = { confirmed += 1 }
+        access.recovery = { recoveries += 1 }
+
+        check(await access.check() == false, "request must stop the pending capture")
+        check(prompts == [[L10n.requestAccess, L10n.troubleshoot, L10n.later]] && probes == 1 && opened == 0,
+              "leave the system prompt alone even if verification immediately reports denial")
+        choice = .alertSecondButtonReturn
+        check(await access.check(reportSuccess: true) == false, "retry from settings")
+        check(prompts.count == 2 && prompts.last == [L10n.openSettings, L10n.requestAccess, L10n.troubleshoot, L10n.cancel]
+              && probes == 2 && opened == 0, "retry and open settings are separate actions")
+        choice = .alertThirdButtonReturn
+        await access.check()
+        check(recoveries == 1 && opened == 0 && probes == 2, "troubleshooting does not request or open settings")
+        choice = .alertFirstButtonReturn
+        await access.check()
+        check(opened == 1 && probes == 2 && confirmed == 0, "open only on explicit selection")
+        allowed = true
+        check(await access.check() && prompts.count == 4 && probes == 2, "grant supersedes prior denial")
+        check(await access.check(reportSuccess: true) && confirmed == 1 && probes == 3, "manual verification reports success")
+    }
+    print("Screen permission requests and settings actions PASS")
+}
+
+@MainActor
 func test() async {
+    await testPermissionPrompts()
     var allowed = false
     var rejected = false
     var probes = 0
@@ -130,7 +174,7 @@ func test() async {
     check(await access.status() == .available && probes == 1, "no repeated prompt")
     rejected = true
     check(await access.status(confirm: true) == .denied, "permission revoked")
-    check(await access.status() == .unconfirmed, "revocation clears prior verification")
+    check(await access.status() == .denied, "revocation clears prior verification and enables recovery")
     let error = NSError(domain: "other", code: SCStreamError.Code.userDeclined.rawValue)
     if case .failure = ScreenAccess.classify(error) {} else { check(false, "non-permission error") }
     let rect = CGRect(x: -100, y: 900, width: 200, height: 200)
