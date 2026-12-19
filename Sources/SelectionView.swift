@@ -500,10 +500,12 @@ final class SelectionView: NSView {
         if sizePanel == nil, lens?.active != true, tools?.handlePenWheel(event) == true { return }
         guard smart, mode == .area, start == nil, !waiting, sizePanel == nil, pendingClick == nil,
               event.momentumPhase.isEmpty else { return }
+        if event.phase == .began || event.phase == .cancelled { picker.beginGesture() }
+        let motion = WheelMotion(event)
+        guard !motion.horizontal, event.phase != .cancelled else { return }
         let point = event.locationInWindow
         hover(point)
-        if event.phase == .began { picker.beginGesture() }
-        picker.step(event.scrollingDeltaY, precise: event.hasPreciseScrollingDeltas, at: point)
+        picker.step(motion.delta, precise: motion.precise, at: point)
         if let box = picker.current { applyBox(box) }
     }
 

@@ -56,10 +56,9 @@ final class FontControls: NSView, ToolbarStyleControls {
     private weak var canvas: Canvas?
 
     init() {
-        super.init(frame: CGRect(x: 0, y: 0, width: 178, height: DesignTokens.Toolbar.optionHeight))
-        family.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
+        super.init(frame: .zero)
+        family.image = ToolbarMenuButton.chevron
         family.imagePosition = .imageTrailing
-        family.symbolConfiguration = .init(pointSize: 10, weight: .semibold)
         family.lineBreakMode = .byTruncatingTail
         family.font = DesignTokens.Font.hint
         family.target = self
@@ -68,13 +67,14 @@ final class FontControls: NSView, ToolbarStyleControls {
         for (i, style) in TextStyle.allCases.enumerated() {
             let (icon, title) = style.presentation
             let button = CaptureButton(icon, title, pointSize: DesignTokens.Symbol.small)
-            button.placeOption(x: 92 + 30 * CGFloat(i))
+            button.placeOption(at: i, from: family.frame.maxX + DesignTokens.Toolbar.optionGap)
             button.target = self
             button.action = #selector(toggleStyle(_:))
             button.tag = i
             addSubview(button)
             styles.append(button)
         }
+        setFrameSize(CGSize(width: styles.last?.frame.maxX ?? family.frame.maxX, height: DesignTokens.Toolbar.optionHeight))
     }
     required init?(coder: NSCoder) { fatalError() }
 

@@ -29,14 +29,15 @@ enum OptionSymbols {
     }
 
     static let plainNumber = template { g in
-        g.setLineWidth(2.2)
-        g.addLines(between: [CGPoint(x: 7.5, y: 13.5), CGPoint(x: 11, y: 16), CGPoint(x: 11, y: 4)])
+        g.setLineWidth(1.8)
+        g.addLines(between: [CGPoint(x: 8, y: 13), CGPoint(x: 11, y: 15), CGPoint(x: 11, y: 5)])
         g.strokePath()
     }
 
     static let diameter = template { g in
-        g.strokeEllipse(in: CGRect(x: 2, y: 2, width: 16, height: 16))
-        g.addLines(between: [CGPoint(x: 4.5, y: 4.5), CGPoint(x: 15.5, y: 15.5)])
+        g.setLineWidth(1.5)
+        g.strokeEllipse(in: CGRect(x: 3.5, y: 3.5, width: 13, height: 13))
+        g.addLines(between: [CGPoint(x: 5.5, y: 5.5), CGPoint(x: 14.5, y: 14.5)])
         g.strokePath()
     }
 

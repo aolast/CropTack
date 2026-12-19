@@ -408,9 +408,9 @@ func testInteractivePerformance(_ image: CGImage, size: CGSize, engine: Engine =
 @MainActor
 func testWheel(_ pin: Pin) {
     // Deliver events only to this test panel, never to the system event queue.
-    func wheel(_ amount: Int32, control: Bool = false, precise: Bool = false) {
+    func wheel(_ amount: Int32, control: Bool = false, precise: Bool = false, x: Int32 = 0) {
         let cg = CGEvent(scrollWheelEvent2Source: nil, units: precise ? .pixel : .line,
-                         wheelCount: 1, wheel1: amount, wheel2: 0, wheel3: 0)!
+                         wheelCount: 2, wheel1: amount, wheel2: x, wheel3: 0)!
         cg.flags = control ? .maskControl : []
         cg.location = CGPoint(x: 120, y: NSScreen.screens[0].frame.height - 70)
         pin.sendEvent(NSEvent(cgEvent: cg)!)
@@ -427,6 +427,8 @@ func testWheel(_ pin: Pin) {
     wheel(1)
     check(abs(pin.frame.width - original.width * 1.1) < 1, "wheel zoom")
     let enlarged = pin.frame
+    wheel(-2, control: true, precise: true, x: 40)
+    check(pin.alphaValue == 1 && pin.frame == enlarged, "horizontal drift never adjusts pin opacity")
     wheel(-1, control: true)
     check(pin.frame == enlarged && abs(pin.alphaValue - 0.95) < 0.001, "Ctrl wheel opacity without zoom")
     for _ in 0..<24 { wheel(-1, control: true) }

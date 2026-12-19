@@ -46,9 +46,14 @@ func testLineStyles() {
         controls.subviews.compactMap { $0 as? CaptureButton }.first { $0.toolTip == label }!
     }
     let line = option(L10n.lineTool), arrow = option(L10n.arrow)
-    for button in [line, arrow] {
+    let menus = controls.subviews.compactMap { $0 as? ToolbarMenuButton }
+    check(menus.map(\.toolTip) == LineControls.Field.allCases.map(\.title) && menus.allSatisfy {
+        $0.frame.size == CGSize(width: 32, height: 24) && $0.frame.midY == arrow.frame.midY &&
+        $0.image?.size == CGSize(width: 28, height: 20)
+    }, "four equally sized line menus on the parameter row")
+    for button in ([line, arrow] as [NSButton]) + menus {
         let center = button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: view)
-        check(view.hitTest(center) === button, "line mode can be clicked")
+        check(view.hitTest(center) === button, "line option can be clicked")
     }
     check(arrow.highlightedTool && !line.highlightedTool, "active arrow option")
     line.performClick(nil)
@@ -65,8 +70,7 @@ func testLineStyles() {
             guard let button = item.view as? NSButton, let image = button.image else { return false }
             return item.title.isEmpty && button.title.isEmpty && button.imagePosition == .imageOnly &&
                 button.accessibilityLabel() == item.toolTip && image.isTemplate &&
-                image.size == CGSize(width: field.isTip ? 18 : 32, height: 18) &&
-                button.bounds.width >= image.size.width && button.bounds.height >= image.size.height
+                image.size == CGSize(width: 20, height: 20) && button.bounds.size == CGSize(width: 32, height: 22)
         }, "icon-only choices with accessible labels")
         check(i >= 0, "localized option exists")
         menu.performActionForItem(at: i)

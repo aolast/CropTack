@@ -23,7 +23,14 @@ enum DesignTokens {
         static let valueWidth: CGFloat = 54
         static let stepWidth: CGFloat = 18
         static let optionRow = optionHeight + inset
-        static let shapePitch: CGFloat = 32
+        static let lineMenuWidth: CGFloat = 32
+        static let lineChoiceHeight: CGFloat = 22
+        static let optionPitch: CGFloat = 32
+        static let menuHeight: CGFloat = 24
+        static let currentColor: CGFloat = 20
+        static let colorWell: CGFloat = 22
+        static let paletteInset: CGFloat = 7
+        static let optionGap = optionPitch - optionHeight
         static let swatch: CGFloat = 16
         static let swatchPitch: CGFloat = 24
     }

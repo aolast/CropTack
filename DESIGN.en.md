@@ -23,7 +23,7 @@ Keep the capture or pinned image in view. People should be able to see the selec
 - **Native glass.** Use one [FloatingSurface](Sources/FloatingSurface.swift) per surface. Use `NSGlassEffectView` on macOS 26 and later, with the popover material of `NSVisualEffectView` on earlier systems. Sample inside the window for capture overlays and behind the window for standalone panels. Keep content above a single live material layer.
 - **Visual hierarchy.** Favor room for content. Use material, weight and spacing to group controls. Emphasize one action per group. Passive hints accept no input. Keep HUD shadows subtle.
 - **Spacing.** Allow 4 pt within groups and place dividers in gaps. Use 8 pt outside a pin or for compact padding, 12 pt for body padding and 11 pt horizontally for hints. Wrap or truncate long text and provide access to its full content.
-- **Corners.** Give a pill a radius of half its single-row height and retain that radius when it expands. Fixed-size and scrolling panels use 22 pt. Circular swatches measure 16 pt across on 24 pt centers. Scale the options row uniformly.
+- **Corners.** Give a pill a radius of half its single-row height and retain that radius when it expands. Fixed-size and scrolling panels use 22 pt. Circular swatches measure 16 pt across on 24 pt centers. Collapse swatches and style groups before scaling the row uniformly.
 - **Precision.** Compare visible strokes, negative space and the center line. Keep font sizes and targets stable while adjusting artwork within its template.
 
 ## Sizes and alignment
@@ -32,7 +32,7 @@ Keep the capture or pinned image in view. People should be able to see the selec
 | --- | --- | --- |
 | Dimensions / hint | Heights 22 / 24 | Horizontal padding 8 / 11. Use tabular digits. |
 | Toolbar | Height 36, radius 18 | Standard targets 30 × 30, wide targets 32 × 30, circular highlight 26 across. |
-| Options | Add 29, control height 26 | Place shapes and pen tips on 32 pt centers. Center visible controls as a group. Scale the row evenly on narrow screens and preserve main toolbar spacing. |
+| Options | Add 29, control height 26 | Use 32 pt centers for adjacent round options. Center the visible group. Collapse controls into menus first and preserve main toolbar spacing. |
 | Size editor | Inline 356 × 38, fixed 352 × 193 | Center the units, locks and confirmation with the fields. Ratio and size locks are independent. |
 | Link | Main row 34, width 160–480 | Reserve 32 on each side. Center each icon 17 from the adjacent edge. Errors add 19 below the row. |
 | HUD / passive notice / recovery | 28 / at least 30 / at least 36 | Recovery button height 26. Measure text with its actual font. Grow vertically and center the contents together. |
@@ -106,12 +106,17 @@ Use symbols for types, previews for styles and numbers with units for values. Ke
 | --- | --- | --- |
 | Mosaic and blur | Grid or soft circle, region or round/square tip, brush size, block size or blur radius | Reflect the effect in the main icon. Hide brush size for regions. Match pen tip order and footprint. Switching effects keeps the region and strength. Changing between region and brush applies to the next stroke. Ignore empty regions. Sample only the image and underlying marks inside the crop. Match picked colors to copied and exported pixels. Commit the current stroke before ⌘C or ⌘S. |
 | Number | Swatches, badge, format, diameter, selected index | Compare filled and outlined circles and rounded squares plus text alone using one glyph. Preview 1, A and a. Continue from Z to AA. Diameter uses source px. Hide the unitless index without a selection. Edit only the current badge. |
+| Lines and arrows | Swatches, line or arrow, path, pattern, start, end, line width | Use four 32 × 24 pt buttons and 32 × 22 pt menu items. Reuse each 20 × 20 pt template at the same scale and align the chevrons separately on the right. Show two full dashes or five dots. Show tips alone, pointing left at the start and right at the end. |
 | Shape | Swatches, rectangle/ellipse/polygon/freeform, outline/fill, line width | Match the outline and fill icons to the shape. Hide width for fill and restore it for outline. |
 | Image frame | Thumbnail menu from the toolbar | Compare a fixed sample crop without a frame, in light and dark windows, on a mist gradient and on white paper. Retain names and selection. Apply to the whole output and keep source and annotation coordinates intact. |
 
 On solid badges, choose black or white text by luminance. Keep the chosen color on outlines and plain text, adding a contrasting stroke on complex backgrounds. Fit glyphs using measured bounds and padding. Preserve diameter, center and target. Test 1, 888, 1000 and AA on white, yellow and dark colors.
 
-Use 32 pt centers and 26 pt circular highlights. Separate groups with gaps or dividers and recenter visible controls. On narrow screens, collapse long style groups into a menu showing the current sample before scaling. Keep color, selection and output distinct. Include the property in help and accessible names and expose the selected option.
+**Shared layout.** Line and arrow modes, text styles, shapes, brush tips, badges and effects share a 32 pt pitch. Font and line menus share a 24 pt button height and an 8 × 6 pt chevron template. Allow room for text. Limit the diameter symbol to 15 × 15 pt of visible ink and the plain digit to 12 pt in height. Compare stroke weight and whitespace across tools side by side.
+
+**Shared colors.** [AnnotationPalette](Sources/AnnotationPalette.swift) provides the same eight presets, custom color and screen sampler. Reserve space for the widest style group. Collapse presets and custom color into a 20 pt current swatch first. Keep the sampler visible until it must move into the menu, then collapse shapes to the current sample. Badges always use the current swatch and can collapse their styles. Scale the row uniformly only as a last resort. Click the swatch or use Tab and Space, arrow keys and Return. Esc cancels. Color applies to the current annotation or next stroke. ⌘Z undoes a change to an existing annotation.
+
+Use 32 pt centers and 26 pt circular highlights. Separate groups with gaps or dividers and recenter visible controls. Keep color, selection and output distinct. Include the property in help and accessible names and expose the selected option.
 
 **Numeric fields.** Place the property icon to the left. In a 54 × 26 pt field, place 12 pt tabular digits and the 11 pt secondary unit on one baseline with a 3 pt gap. Center their combined measured width. Recenter when the digit count changes and keep digits stationary as arrows appear or disappear. Center a unitless index in its editable area. The badge color swatch opens the palette directly without a dropdown chevron.
 
@@ -142,7 +147,7 @@ Use **source px** for annotations regardless of canvas zoom and **pt** for inter
 
 **Proposed point adjustments.** The current [size editor](Sources/SizeEditor.swift) supports typing and switching between px and pt. For wheel input, step by 1 displayed unit or 5 with Shift. On a 2× display, 120 pt is 240 px. One step gives 121 pt or 242 px. Switch to px without resizing and add one pixel to reach 243 px or 121.5 pt. Store integer source pixels to avoid drift. With the ratio locked, update both dimensions and stop when either reaches the screen limit. Change only the draft until Return applies or Esc cancels.
 
-1. **Recognize intent.** [ParameterWheel](Sources/ParameterWheel.swift) normalizes device direction and uses one step per wheel detent. Trackpad gestures use the initial target and dominant axis. Accumulate 18 precise scroll units per step, capped at four steps per event. Clear residual movement on reversal. Leaving a target must leave its neighbors alone. Cancellation and momentum stop adjustments. Tool browsing may coast.
+1. **Recognize intent.** Share direction, axis, cancellation and momentum handling. Smart selection moves one level at a time and pins zoom continuously. Keep each parameter gesture on its original surface and target. [ParameterWheel](Sources/ParameterWheel.swift) normalizes device direction and uses one step per wheel detent. Trackpad gestures use the initial target and dominant axis. Accumulate 18 precise scroll units per step, capped at four steps per event. Clear residual movement on reversal. Leaving a target must leave its neighbors alone. Cancellation and momentum stop adjustments. Tool browsing may coast.
 2. **Provide immediate feedback.** Update the value and preview in place. Preserve pointer position, canvas location and insertion point. Stop at limits without wrapping. Let already oversized marks move gradually back into range. Without a selection, preset the next stroke. Otherwise update applicable selected marks.
 3. **Group undo.** Combine a continuous adjustment of one property on one mark. Split on a new gesture, device, target, property or a gap over 0.4 seconds. A return to the starting value or a blocked step leaves no empty entry. Commit changes during text editing with that edit.
 

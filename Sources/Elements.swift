@@ -284,7 +284,7 @@ struct ElementPicker {
     private(set) var levels = [ElementBox]()
     private var index = 0
     private var anchor: CGPoint?
-    private var wheel: CGFloat = 0
+    private var wheel = WheelTicks()
     private var refined = [CGRectKey: ElementBox]()
     private struct CGRectKey: Hashable {
         let x, y, width, height: Int
@@ -300,19 +300,16 @@ struct ElementPicker {
     mutating func reset() {
         anchor = nil
         index = 0
-        wheel = 0
+        wheel = WheelTicks()
         levels.removeAll(keepingCapacity: true)
     }
-    mutating func beginGesture() { wheel = 0 }
+    mutating func beginGesture() { wheel = WheelTicks() }
     mutating func step(_ delta: CGFloat, precise: Bool, at point: CGPoint) {
-        guard levels.count > 1, delta != 0 else { return }
-        if precise {
-            if delta * wheel < 0 { wheel = 0 }
-            wheel += delta
-            guard abs(wheel) >= 18 else { return }
-            wheel = 0
-        }
-        index = min(levels.count-1, max(0, index + (delta > 0 ? 1 : -1)))
+        guard levels.count > 1 else { return }
+        let ticks = wheel.take(delta, precise: precise, limit: 1)
+        guard ticks != 0 else { return }
+        wheel = WheelTicks() // A selection advances one whole level at a time.
+        index = min(levels.count-1, max(0, index + ticks))
         anchor = point
     }
     mutating func resolve(at point: CGPoint, bounds: CGRect, window: CGRect, pane: CGRect,

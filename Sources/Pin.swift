@@ -458,15 +458,12 @@ class Pin: KeyPanel {
 
     private func handleWheel(_ event: NSEvent) -> Bool {
         let opacity = event.modifierFlags.contains(.control)
-        // Keep horizontal and Option scrolling available for oversized documents.
-        if !opacity && (event.modifierFlags.contains(.option) ||
-                        abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)) { return false }
-        // A trackpad's inertial tail must not keep resizing after fingers lift.
-        guard event.momentumPhase.isEmpty, event.scrollingDeltaY != 0 else { return true }
-        let delta = event.scrollingDeltaY * (event.isDirectionInvertedFromDevice ? -1 : 1)
-        let steps: CGFloat = event.hasPreciseScrollingDeltas
-            ? min(3, max(-3, delta / 28))
-            : (delta > 0 ? 1 : -1)
+        let motion = WheelMotion(event)
+        // Leave horizontal and Option scrolling available for oversized documents.
+        if !opacity && (event.modifierFlags.contains(.option) || motion.horizontal) { return false }
+        let delta = motion.valueDelta
+        guard delta != 0 else { return true }
+        let steps: CGFloat = motion.precise ? min(3, max(-3, delta / 28)) : (delta > 0 ? 1 : -1)
         if opacity {
             alphaValue = min(1, max(0.1, alphaValue + steps * 0.05))
             showFeedback(alphaValue, opacity: true)

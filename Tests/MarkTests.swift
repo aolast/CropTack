@@ -316,7 +316,7 @@ func testMarkLayers() async {
         } else if tool == .blur || tool == .mosaic {
             property(32)
             check(canvas.selectedMark?.width == 8, "filter strength")
-            check(!tools.subviews.flatMap(\.subviews).contains { $0 is NSColorWell && !$0.isHidden }, "filter palette")
+            check(!tools.subviews.flatMap(\.subviews).contains { $0 is AnnotationPalette && !$0.isHidden }, "filter palette")
         } else {
             canvas.color = .systemBlue
             canvas.stroke = 8

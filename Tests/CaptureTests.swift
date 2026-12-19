@@ -54,7 +54,9 @@ func testCaptureRecovery(_ image: CGImage) async {
 
 extension CaptureTools {
     func testButton(_ title: String) -> NSButton {
-        (subviews + subviews.flatMap(\.subviews)).compactMap { $0 as? CaptureButton }.first { $0.accessibilityLabel() == title }!
+        let children = subviews.flatMap(\.subviews)
+        return (subviews + children + children.flatMap(\.subviews)).compactMap { $0 as? CaptureButton }
+            .first { $0.accessibilityLabel() == title }!
     }
 
     func testScrollTools(pin: Bool) {
@@ -140,6 +142,7 @@ func testToolbar() async {
     g.fill(CGRect(x: 0, y: 0, width: 300, height: 800))
     g.fill(CGRect(x: 300, y: 700, width: 900, height: 100))
     let image = g.makeImage()!
+    testOptionRows(image)
     let rect = CGRect(x: 0, y: 0, width: 600, height: 400)
     // A 2x display to the left and above the main screen. Repeating a
     // selection must preserve both the fractional origin and its alpha mask.

@@ -6,7 +6,8 @@ private final class LineChoiceButton: NSButton {
 
     init(image: NSImage, label: String, selected: Bool) {
         self.selected = selected
-        super.init(frame: CGRect(x: 0, y: 0, width: max(44, image.size.width + 16), height: 28))
+        super.init(frame: CGRect(x: 0, y: 0, width: DesignTokens.Toolbar.lineMenuWidth,
+                                 height: DesignTokens.Toolbar.lineChoiceHeight))
         isBordered = false
         title = ""
         imagePosition = .imageOnly
@@ -22,10 +23,10 @@ private final class LineChoiceButton: NSButton {
 
     override func draw(_ dirtyRect: NSRect) {
         if selected || enclosingMenuItem?.isHighlighted == true {
-            let color = selected ? AppColor.accent.color.withAlphaComponent(0.38)
-                                 : NSColor.labelColor.withAlphaComponent(0.1)
+            let color = selected ? AppColor.accent.color.withAlphaComponent(DesignTokens.Color.selected)
+                                 : NSColor.labelColor.withAlphaComponent(DesignTokens.Color.hover)
             color.setFill()
-            NSBezierPath(roundedRect: bounds.insetBy(dx: 4, dy: 1), xRadius: 8, yRadius: 8).fill()
+            NSBezierPath(roundedRect: bounds.insetBy(dx: 2, dy: 1), xRadius: 6, yRadius: 6).fill()
         }
         super.draw(dirtyRect)
     }
@@ -61,7 +62,6 @@ final class LineControls: NSView, ToolbarStyleControls {
 
     enum Field: Int, CaseIterable {
         case route, pattern, start, end
-        var isTip: Bool { self == .start || self == .end }
         var title: String {
             switch self {
             case .route: L10n.pathType
@@ -85,7 +85,11 @@ final class LineControls: NSView, ToolbarStyleControls {
             }
         }
 
-        func preview(_ style: LineStyle, dropdown: Bool = false) -> NSImage {
+        // Each field displays only its own attribute. Share the calibrated glyph
+        // between the toolbar and its menu, independent of the other three choices.
+        @MainActor private static var glyphs = [Field: [LineStyle: NSImage]]()
+
+        @MainActor func preview(_ style: LineStyle, dropdown: Bool = false) -> NSImage {
             var sample = LineStyle()
             switch self {
             case .route: sample.route = style.route
@@ -93,47 +97,53 @@ final class LineControls: NSView, ToolbarStyleControls {
             case .start: sample.start = style.start
             case .end: sample.end = style.end
             }
-            let line = sample
-            let width: CGFloat = isTip ? 18 : (dropdown ? 26 : 32)
-            let size = CGSize(width: width + (dropdown ? 12 : 0), height: 18)
-            let image = NSImage(size: size, flipped: false) { _ in
+            let glyph: NSImage
+            if let cached = Self.glyphs[self]?[sample] {
+                glyph = cached
+            } else {
+                glyph = FloatingSymbol.centered(drawSample(sample))
+                Self.glyphs[self, default: [:]][sample] = glyph
+            }
+            return dropdown ? ToolbarMenuButton.preview(glyph) : glyph
+        }
+
+        private func drawSample(_ line: LineStyle) -> NSImage {
+            NSImage(size: CGSize(width: 18, height: 16), flipped: false) { _ in
                 guard let g = NSGraphicsContext.current?.cgContext else { return false }
                 g.setStrokeColor(NSColor.black.cgColor)
                 g.setFillColor(NSColor.black.cgColor)
-                if self.isTip {
-                    let points = [CGPoint(x: 0, y: 9), CGPoint(x: 24, y: 9)]
-                    LineGeometry(line, points: points, width: 2.3).drawTipSample(in: g, center: CGPoint(x: 9, y: 9))
-                } else if self == .pattern {
-                    // Leave room for complete dashes and the final round dot.
-                    let length: CGFloat = dropdown ? 17 : 28.1
-                    let x = (width - length) / 2
-                    let points = [CGPoint(x: x, y: 9), CGPoint(x: width - x, y: 9)]
-                    LineGeometry(line, points: points, width: 1.6).draw(in: g)
-                } else {
-                    let points: [CGPoint]
+                let points: [CGPoint]
+                switch self {
+                case .start, .end:
+                    points = [CGPoint(x: 0, y: 8), CGPoint(x: 18, y: 8)]
+                    let tip = self == .start ? line.start : line.end
+                    // Filled markers lack the outer half of an outline stroke.
+                    let width: CGFloat = tip == .filled || tip == .dot ? 1.9 : 1.6
+                    LineGeometry(line, points: points, width: width).drawTipSample(in: g, center: CGPoint(x: 9, y: 8))
+                    return true
+                case .pattern:
+                    // At 1.5 pt this span fits two whole dashes or five round dots.
+                    points = [CGPoint(x: 1, y: 8), CGPoint(x: 17, y: 8)]
+                case .route:
                     switch line.route {
                     case .straight:
-                        points = [CGPoint(x: 4, y: 3), CGPoint(x: width - 4, y: 15)]
+                        points = [CGPoint(x: 2, y: 4), CGPoint(x: 16, y: 12)]
                     case .polyline:
-                        points = [CGPoint(x: 3, y: 3), CGPoint(x: width * 0.36, y: 13),
-                                  CGPoint(x: width * 0.64, y: 5), CGPoint(x: width - 3, y: 15)]
+                        points = [CGPoint(x: 2, y: 4), CGPoint(x: 6, y: 11),
+                                  CGPoint(x: 12, y: 5), CGPoint(x: 16, y: 12)]
                     case .curve:
-                        points = [CGPoint(x: 3, y: 4), CGPoint(x: width/2, y: 24), CGPoint(x: width - 3, y: 4)]
+                        points = [CGPoint(x: 2, y: 4), CGPoint(x: 9, y: 20), CGPoint(x: 16, y: 4)]
                     }
-                    LineGeometry(line, points: points, width: 1.65).draw(in: g)
                 }
-                if dropdown {
-                    g.setLineWidth(1.3)
-                    g.setLineCap(.round)
-                    g.setLineJoin(.round)
-                    g.addLines(between: [CGPoint(x: width+3, y: 10), CGPoint(x: width+6, y: 7), CGPoint(x: width+9, y: 10)])
-                    g.strokePath()
-                }
+                LineGeometry(line, points: points, width: 1.5).draw(in: g)
                 return true
             }
-            image.isTemplate = true
-            return image
         }
+    }
+
+    private typealias Layout = DesignTokens.Toolbar
+    static var controlsWidth: CGFloat {
+        2 * Layout.optionPitch + CGFloat(Field.allCases.count) * (Layout.lineMenuWidth + Layout.gap) - Layout.gap
     }
 
     private weak var canvas: Canvas?
@@ -146,16 +156,16 @@ final class LineControls: NSView, ToolbarStyleControls {
         super.init(frame: .zero)
         for (i, tool) in [Tool.line, .arrow].enumerated() {
             let button = CaptureButton(tool.icon, tool.title)
-            button.placeOption(x: CGFloat(i) * 28)
+            button.placeOption(at: i)
             button.tag = tool.rawValue
             button.target = self
             button.action = #selector(changeMode(_:))
             modes.append(button)
             addSubview(button)
         }
-        var x: CGFloat = 58
+        var x = CGFloat(modes.count) * Layout.optionPitch
         for field in Field.allCases {
-            let b = ToolbarMenuButton(field.title, x: x, width: field.isTip ? 34 : 42)
+            let b = ToolbarMenuButton(field.title, x: x, width: DesignTokens.Toolbar.lineMenuWidth)
             x = b.frame.maxX + DesignTokens.Toolbar.gap
             b.tag = field.rawValue
             b.target = self

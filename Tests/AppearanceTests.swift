@@ -18,14 +18,13 @@ private func checkFloatingSymbols() {
         images.append((name, FloatingSymbol.image(name, size: 10)!))
     }
     images.append(("blur", OptionSymbols.blur))
-    images.append(("diameter", OptionSymbols.diameter))
     for option in BadgeStyle.Shape.allCases { images.append((option.title, option.icon!)) }
     for kind in ShapeStyle.Kind.allCases {
         for filled in [false, true] { images.append((kind.title, OptionSymbols.paint(kind, filled: filled))) }
     }
     images.append(("line group", LineControls.icon))
     images.append(("open link", FloatingSymbol.image("arrow.up.right", weight: .semibold)!))
-    for (name, image) in images {
+    func checkSymbol(_ name: String, _ image: NSImage) -> CGRect {
         check(image.isTemplate && image.size == CGSize(width: 20, height: 20), "toolbar template \(name)")
         let g = rgbaContext(40, 40)!
         g.scaleBy(x: 2, y: 2)
@@ -51,6 +50,20 @@ private func checkFloatingSymbols() {
         let x = (bounds.midX + xMoment / weight) / 2
         let y = (bounds.midY + yMoment / weight) / 2
         check(hypot(x - 20, y - 20) <= 1, "optical center within one Retina pixel for \(name)")
+        return bounds
+    }
+    for (name, image) in images { _ = checkSymbol(name, image) }
+    let diameter = checkSymbol("diameter", OptionSymbols.diameter)
+    let plain = checkSymbol("plain number", OptionSymbols.plainNumber)
+    check(diameter.width <= 30 && diameter.height <= 30 && plain.height <= 24, "compact number controls at 2x")
+    for field in LineControls.Field.allCases {
+        for choice in field.choices(LineStyle()) {
+            let name = field.title + " " + choice.title
+            let bounds = checkSymbol(name, field.preview(choice.style))
+            // At 2×, limit the visible sample to 18 × 10 pt and the tips to 10 × 10 pt.
+            let tip = field == .start || field == .end
+            check(bounds.width <= (tip ? 20 : 36) && bounds.height <= 20, "compact line sample \(name)")
+        }
     }
 }
 

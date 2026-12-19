@@ -48,6 +48,8 @@ enum DesignGuide {
             "target": Bar.target, "wideTarget": Bar.wideTarget, "pitch": Bar.pitch,
             "bar": Bar.height, "disk": Bar.disk, "optionRow": Bar.optionRow, "selectionGap": Bar.selectionGap,
             "valueWidth": Bar.valueWidth, "stepWidth": Bar.stepWidth, "optionHeight": Bar.optionHeight,
+            "optionPitch": Bar.optionPitch, "menuHeight": Bar.menuHeight, "currentColorSize": Bar.currentColor,
+            "lineMenuWidth": Bar.lineMenuWidth, "lineChoiceHeight": Bar.lineChoiceHeight,
             "swatch": Bar.swatch, "swatchPitch": Bar.swatchPitch,
             "side": Symbol.side, "standard": Symbol.standard, "small": Symbol.small,
             "chevron": Symbol.chevron, "sampleScale": Symbol.sampleScale,

@@ -30,7 +30,6 @@ final class CaptureTools: FloatingSurface {
     private weak var canvas: Canvas?
     private let frameButton = CaptureButton("macwindow", L10n.frameMenu)
     private let deleteButton = CaptureButton("trash", L10n.deleteMark)
-    private let custom = NSColorWell()
     private let value = NSTextField(labelWithString: "")
     private let forPin: Bool
     private typealias Layout = DesignTokens.Toolbar
@@ -57,8 +56,7 @@ final class CaptureTools: FloatingSurface {
     private let undo = CaptureButton("arrow.uturn.backward", L10n.undo)
     private let redo = CaptureButton("arrow.uturn.forward", L10n.redo)
     private let palette = NSView()
-    private var swatches = [NSButton]()
-    private lazy var sampleButton = CaptureButton("eyedropper", L10n.sampleColor)
+    private lazy var colors = AnnotationPalette()
     var sampleScreenColor: (@escaping @MainActor @Sendable (NSColor?) -> Void) -> Void = { apply in
         NSColorSampler().show { color in MainActor.assumeIsolated { apply(color) } }
     }
@@ -81,12 +79,11 @@ final class CaptureTools: FloatingSurface {
     private var activeStyles: (any ToolbarStyleControls)?
     private var paletteAxis: CGFloat = 0
     private var paletteWidth: CGFloat = 1
-    private var optionsX: CGFloat { sampleButton.frame.maxX + 8 }
+    private var optionsX: CGFloat { colors.frame.maxX + Layout.optionGap }
+    private var availableWidth: CGFloat { bounds.width - 2 * Layout.paletteInset }
     private var wheel = ParameterWheel()
-    private var penWheel = ParameterWheel()
-    private let colors: [NSColor] = [
-        .systemRed, .systemOrange, .systemYellow, .systemGreen, .systemBlue, .systemPurple, .white, .black,
-    ]
+    private var wheelSelection = IndexSet()
+    private var wheelTool: Tool?
 
     // A pin commits to the existing image. A capture creates a new pin or copies.
     init(defaultAction: CaptureAction? = nil) {
@@ -186,21 +183,12 @@ final class CaptureTools: FloatingSurface {
     }
     required init?(coder: NSCoder) { fatalError() }
     private func buildPalette() {
-        custom.colorWellStyle = .minimal
-        custom.frame = CGRect(x: 189, y: 2, width: 22, height: 22)
-        custom.toolTip = L10n.color
-        custom.setAccessibilityLabel(L10n.color)
-        custom.target = self
-        custom.action = #selector(customColor)
-        palette.addSubview(custom)
-        sampleButton.placeOption(x: custom.frame.maxX + Layout.inset)
-        sampleButton.target = self
-        sampleButton.action = #selector(sampleColor)
-        palette.addSubview(sampleButton)
+        colors.choose = { [weak self] in self?.setColor($0) }
+        colors.sample = { [weak self] in self?.sampleColor() }
+        palette.addSubview(colors)
         for field in parameters { palette.addSubview(field) }
         propertyField.presets = { [weak self] in self?.propertyMenu() ?? NSMenu() }
         numberField.presets = { [weak self] in self?.propertyMenu(numbers: true) ?? NSMenu() }
-        badges.pickColor = { [weak self] in self?.showColors($0) }
         badges.change = { [weak self] style in
             guard let self, let canvas, canvas.styleTool == .number, canvas.canAdjustStyle else { return }
             finishSize()
@@ -208,30 +196,12 @@ final class CaptureTools: FloatingSurface {
             applyStyle(canvas)
         }
         palette.addSubview(badges)
-        for (i, color) in colors.enumerated() {
-            let b = NSButton()
-            b.title = ""
-            b.isBordered = false
-            b.wantsLayer = true
-            b.layer?.cornerRadius = Layout.swatch / 2
-            b.layer?.borderWidth = 1
-            b.target = self
-            b.action = #selector(stylePressed(_:))
-            b.tag = i
-            b.frame = CGRect(x: CGFloat(i) * Layout.swatchPitch, y: (Layout.optionHeight - Layout.swatch) / 2,
-                             width: Layout.swatch, height: Layout.swatch)
-            b.layer?.backgroundColor = color.cgColor
-            b.toolTip = color.accessibilityName
-            swatches.append(b)
-            b.setAccessibilityLabel(b.toolTip)
-            palette.addSubview(b)
-        }
     }
 
     private func options(_ items: [(NSImage?, String)], at x: CGFloat, action: Selector) -> [CaptureButton] {
         items.enumerated().map { index, item in
             let button = CaptureButton(image: item.0, item.1)
-            button.placeOption(x: x + Layout.shapePitch * CGFloat(index))
+            button.placeOption(at: index, from: x)
             button.tag = index
             button.target = self
             button.action = action
@@ -255,11 +225,14 @@ final class CaptureTools: FloatingSurface {
             paint = options([(nil, L10n.shapeOutline), (nil, L10n.shapeFill)],
                             at: shapeButtons.last!.frame.maxX + 12, action: #selector(changePaint(_:)))
         }
-        let compact = visible && bounds.width < 524
+        let compact = visible && colors.menuOnly
+        if visible {
+            for button in shapeButtons { button.placeOption(at: button.tag, from: optionsX) }
+            if compact { shapeMenu.placeOption(x: optionsX) }
+        }
         if compact && shapeMenu.superview == nil {
             shapeMenu.target = self
             shapeMenu.action = #selector(showShapeMenu)
-            shapeMenu.placeOption(x: optionsX)
             palette.addSubview(shapeMenu)
         }
         shapeMenu.isHidden = !compact
@@ -272,7 +245,7 @@ final class CaptureTools: FloatingSurface {
         if visible {
             let x = (compact ? shapeMenu : shapeButtons.last!).frame.maxX + 12
             for button in paint {
-                button.placeOption(x: x + Layout.shapePitch * CGFloat(button.tag))
+                button.placeOption(at: button.tag, from: x)
                 button.image = OptionSymbols.paint(canvas.shape.kind, filled: button.tag == 1)
             }
         }
@@ -305,10 +278,10 @@ final class CaptureTools: FloatingSurface {
                                  at: optionsX, action: #selector(chooseTip(_:)))
         }
         guard visible else { select(tipButtons, nil); return }
-        let x = kind.isEffect ? region.frame.minX + Layout.shapePitch : optionsX
+        let x = kind.isEffect ? region.frame.minX + Layout.optionPitch : optionsX
         let tip = kind.isEffect ? (shape == .round ? PenTip.round : .square) : canvas.penTip
         for button in tipButtons {
-            button.placeOption(x: x + Layout.shapePitch * CGFloat(button.tag))
+            button.placeOption(at: button.tag, from: x)
             button.isHidden = false
             button.highlightedTool = button.tag == tip.rawValue && (!kind.isEffect || shape != .rectangle)
         }
@@ -341,7 +314,7 @@ final class CaptureTools: FloatingSurface {
     private func layoutPalette() {
         let width = paletteWidth
         // Never squeeze a circular swatch or highlight into an ellipse.
-        let visible = min(width, bounds.width - 18)
+        let visible = max(1, min(width, availableWidth))
         let height = Layout.optionHeight * visible / width
         let target = CGRect(x: (bounds.width - visible) / 2, y: paletteAxis - height / 2,
                             width: visible, height: height)
@@ -355,10 +328,17 @@ final class CaptureTools: FloatingSurface {
     @discardableResult
     func sync(_ canvas: Canvas?) -> Bool {
         let hadOptions = showsOptions
+        let selection = canvas?.selection ?? []
+        let style = canvas?.styleTool
+        if self.canvas !== canvas || wheelSelection != selection || wheelTool != style {
+            wheel = ParameterWheel()
+            wheelSelection = selection
+            wheelTool = style
+        }
         self.canvas = canvas
         deleteButton.isEnabled = canvas?.hasSelection == true
         frameButton.highlightedTool = (canvas?.model.state.frame ?? .none) != .none
-        value.isHidden = canvas?.styleTool != .picker
+        value.isHidden = style != .picker
         if !value.isHidden && value.stringValue.isEmpty { value.stringValue = L10n.picker }
         undo.isEnabled = canvas?.placingPoints == true || canvas?.model.canUndo == true
         redo.isEnabled = canvas?.canRedo == true
@@ -372,7 +352,7 @@ final class CaptureTools: FloatingSurface {
         for b in drawing {
             b.highlightedTool = canvas?.tool.rawValue == b.tag
         }
-        let kind = canvas?.styleTool ?? .select
+        let kind = style ?? .select
         palette.isHidden = [.select, .crop, .picker].contains(kind)
         if let canvas, !palette.isHidden { syncPalette(canvas, kind: kind) }
         return hadOptions != showsOptions
@@ -392,25 +372,28 @@ final class CaptureTools: FloatingSurface {
         }
         guard let controls else { return }
         if controls.superview == nil {
-            controls.setFrameOrigin(CGPoint(x: optionsX, y: 0))
             controls.finishSize = { [weak self] in self?.finishSize() }
             palette.addSubview(controls)
         }
+        controls.setFrameOrigin(CGPoint(x: optionsX, y: 0))
         controls.sync(canvas)
     }
 
     private func syncPalette(_ canvas: Canvas, kind: Tool) {
         if palette.superview == nil { buildPalette() }
-        let hideColors = kind.isEffect || kind == .number
-        custom.isHidden = hideColors
-        sampleButton.isHidden = hideColors
-        for (button, color) in zip(swatches, colors) {
-            button.isHidden = hideColors
-            ring(button, color == canvas.color)
+        // Reserve the widest style group across tools. Switching tools must not
+        // resize shared controls or move the color picker in and out of a menu.
+        colors.isHidden = kind.isEffect
+        if !kind.isEffect {
+            let reserve = LineControls.controlsWidth + Layout.gap + Layout.valueWidth
+            let space = availableWidth - reserve - Layout.optionGap
+            colors.sync(canvas.color, available: kind == .number ? 0 : space)
         }
-        if custom.color != canvas.color { custom.color = canvas.color }
         badges.isHidden = kind != .number
-        if !badges.isHidden { badges.sync(canvas, compact: bounds.width < 450) }
+        if !badges.isHidden {
+            badges.setFrameOrigin(CGPoint(x: optionsX, y: 0))
+            badges.sync(canvas, compact: bounds.width < 450)
+        }
         syncBrushControls(canvas)
         syncShapeControls(canvas)
         syncStyles(canvas, kind: kind)
@@ -443,28 +426,6 @@ final class CaptureTools: FloatingSurface {
         place(numberField, canvas.selectedMark?.tool == .number ? .number : nil)
     }
 
-    private func showColors(_ sender: NSButton) {
-        finishSize()
-        let menu = NSMenu()
-        for (index, color) in colors.enumerated() {
-            let item = menu.addItem(withTitle: color.accessibilityName, action: #selector(pickPreset(_:)), keyEquivalent: "")
-            item.tag = index
-            item.target = self
-            item.state = color == canvas?.color ? .on : .off
-            item.image = NSImage(size: CGSize(width: 16, height: 16), flipped: false) { rect in
-                color.setFill()
-                NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
-                return true
-            }
-        }
-        menu.addItem(.separator())
-        menu.addItem(withTitle: L10n.color, action: #selector(pickCustom), keyEquivalent: "").target = self
-        menu.addItem(withTitle: L10n.sampleColor, action: #selector(sampleColor), keyEquivalent: "").target = self
-        menu.popUp(positioning: nil, at: .zero, in: sender)
-    }
-    @objc private func pickCustom() { custom.activate(true) }
-    @objc private func pickPreset(_ item: NSMenuItem) { setColor(colors[item.tag]) }
-
     func propertyMenu(numbers: Bool = false) -> NSMenu {
         let menu = NSMenu()
         guard let canvas, let property = canvas.styleTool.markSize else { return menu }
@@ -487,12 +448,6 @@ final class CaptureTools: FloatingSurface {
         guard let property = canvas.styleTool.markSize else { return }
         canvas.stroke = property.width(for: CGFloat(item.tag))
         applyStyle(canvas)
-    }
-
-    private func ring(_ b: NSButton, _ selected: Bool) {
-        b.layer?.borderColor = NSColor.labelColor.withAlphaComponent(selected ? 1 : 0.22).cgColor
-        b.layer?.borderWidth = selected ? 2 : 1
-        b.setAccessibilityValue(selected)
     }
 
     func showHex(_ hex: String) { value.stringValue = hex }
@@ -548,15 +503,13 @@ final class CaptureTools: FloatingSurface {
         canvas.shape.filled = filled
         applyStyle(canvas)
     }
-    @objc private func sampleColor() {
+    private func sampleColor() {
         finishSize()
         sampleScreenColor { [weak self, weak canvas] color in
             guard let self, let canvas, canvas === self.canvas, let color else { return }
             self.setColor(color)
         }
     }
-    @objc private func customColor() { setColor(custom.color) }
-    @objc private func stylePressed(_ button: NSButton) { setColor(colors[button.tag]) }
     private func setColor(_ color: NSColor) {
         guard let canvas else { return }
         finishSize()
@@ -608,16 +561,22 @@ final class CaptureTools: FloatingSurface {
         scrollTools(to: start + (sender === next ? bounds.width : -bounds.width))
     }
 
-    private func target(at location: CGPoint) -> ParameterWheel.Target? {
+    private func target(at location: CGPoint) -> PixelField? {
         guard !palette.isHidden else { return nil }
         let p = palette.convert(location, from: nil)
         return parameters.first { !$0.isHidden && $0.frame.contains(p) }?.field
     }
 
-    private func adjust(_ parameter: PixelField, ticks: Int, fast: Bool, group: UUID) {
-        guard canvas?.canAdjustStyle == true else { return }
-        let control = parameters.first { !$0.isHidden && $0.field == parameter }
-        control?.adjust(ticks: ticks, fast: fast, group: group)
+    private func consumeWheel(_ event: NSEvent, over field: PixelField?, canvasPoint: CGPoint? = nil) -> WheelMotion? {
+        switch wheel.consume(event, over: field, on: canvasPoint == nil ? .toolbar : .canvas) {
+        case .browse(let motion): return motion
+        case .ignore: break
+        case .adjust(let target, let ticks, let group):
+            let control = parameters.first { !$0.isHidden && $0.field == target }
+            control?.adjust(ticks: ticks, fast: event.modifierFlags.contains(.shift), group: group)
+            if let canvasPoint, let canvas, canvas.window?.isVisible == true { canvas.markCursor(at: canvasPoint)?.set() }
+        }
+        return nil
     }
 
     // Both editors route canvas scrolls here before normal pin zoom or scrolling.
@@ -628,32 +587,18 @@ final class CaptureTools: FloatingSurface {
         let point = canvas.convert(location, from: nil)
         guard canvas.visibleRect.contains(point), canvas.model.state.crop.contains(point) else { return false }
         let opacity = !event.modifierFlags.intersection([.command, .control]).isEmpty
-        switch penWheel.consume(event, over: opacity ? .opacity : .brush) {
-        case .browse: return opacity
-        case .ignore: break
-        case .adjust(let target, let ticks, let group):
-            adjust(target, ticks: ticks, fast: event.modifierFlags.contains(.shift), group: group)
-            if window.isVisible { canvas.markCursor(at: point)?.set() }
-        }
-        return true
+        return consumeWheel(event, over: opacity ? .opacity : .brush, canvasPoint: point) == nil || opacity
     }
 
     override func scrollWheel(with event: NSEvent) {
         let location = event.window == nil ? window?.convertPoint(fromScreen: event.locationInWindow) : event.locationInWindow
         let parameter = location.flatMap { target(at: $0) }
-        switch wheel.consume(event, over: parameter) {
-        case .ignore: return
-        case .adjust(let target, let ticks, let group):
-            adjust(target, ticks: ticks, fast: event.modifierFlags.contains(.shift), group: group)
-            return
-        case .browse: break
-        }
+        guard let motion = consumeWheel(event, over: parameter) else { return }
         settle?.cancel()
         settle = nil
-        let dx = event.scrollingDeltaX, dy = event.scrollingDeltaY
-        let delta = abs(dx) > abs(dy) ? dx : dy
+        let delta = motion.delta
         let x = viewport.bounds.minX
-        if event.hasPreciseScrollingDeltas {
+        if motion.precise {
             scrollTools(to: x - delta)
             if event.momentumPhase == .ended || event.phase == .cancelled {
                 alignTools()
@@ -685,6 +630,7 @@ final class CaptureTools: FloatingSurface {
         let x = max(area.minX + 5, min(preferredX, area.maxX - rowWidth - 5))
         let y = below ? r.minY - height - Layout.selectionGap : r.maxY + Layout.selectionGap
         let target = CGRect(x: x, y: max(area.minY + 5, min(y, area.maxY - height - 5)), width: rowWidth, height: height)
+        let widthChanged = bounds.width != rowWidth
         frame = forPin ? CGRect(origin: .zero, size: target.size) : target
         let base = Self.rowInset + (below ? extra : 0)
         var left = inset
@@ -704,7 +650,7 @@ final class CaptureTools: FloatingSurface {
         }
         let optionCenter = Self.rowInset + Layout.optionHeight / 2
         paletteAxis = below ? optionCenter : height - optionCenter
-        if let canvas, canvas.styleTool == .number || canvas.styleTool == .shape {
+        if widthChanged, let canvas, !palette.isHidden {
             syncPalette(canvas, kind: canvas.styleTool)
         }
         else { layoutPalette() }

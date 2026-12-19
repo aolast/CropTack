@@ -1,60 +1,93 @@
 import AppKit
 
-/// The toolbar owns this state. A trackpad gesture stays on its initial axis;
-/// its momentum can browse tools but never advances an annotation setting.
+/// Keep the device's scroll direction for browsing. Only value changes undo
+/// natural scrolling so that a physical upward detent always increases a value.
+struct WheelMotion {
+    let horizontal: Bool
+    let delta: CGFloat
+    let precise: Bool
+    let valueDelta: CGFloat
+
+    init(_ event: NSEvent, shiftAccelerates: Bool = false) {
+        var dx = event.scrollingDeltaX, dy = event.scrollingDeltaY
+        precise = event.hasPreciseScrollingDeltas
+        // AppKit maps a shifted mouse detent onto X, unlike a trackpad.
+        if shiftAccelerates, !precise, event.modifierFlags.contains(.shift), dy == 0 { swap(&dx, &dy) }
+        horizontal = abs(dx) > abs(dy)
+        delta = event.phase == .cancelled ? 0 : (horizontal ? dx : dy)
+        if horizontal || !event.momentumPhase.isEmpty || event.phase == .cancelled {
+            valueDelta = 0
+        } else {
+            valueDelta = event.isDirectionInvertedFromDevice ? -dy : dy
+        }
+    }
+}
+
+/// Discrete selection levels and numeric parameters use the same trackpad threshold.
+struct WheelTicks {
+    private static let threshold: CGFloat = 18
+    private var remainder: CGFloat = 0
+
+    mutating func take(_ delta: CGFloat, precise: Bool, limit: Int) -> Int {
+        guard delta != 0 else { return 0 }
+        guard precise else {
+            remainder = 0
+            return delta > 0 ? 1 : -1
+        }
+        if remainder * delta < 0 { remainder = 0 }
+        remainder += delta
+        let ticks = Int(max(-CGFloat(limit), min(CGFloat(limit), remainder / Self.threshold)))
+        if ticks != 0 {
+            remainder = remainder.truncatingRemainder(dividingBy: Self.threshold)
+        }
+        return ticks
+    }
+}
+
+/// A trackpad gesture stays on its initial axis and editing surface. Momentum
+/// can browse tools but never advances an annotation setting.
 struct ParameterWheel {
-    typealias Target = PixelField
+    enum Surface { case toolbar, canvas }
     enum Action {
-        case browse, ignore
-        case adjust(Target, Int, UUID)
+        case browse(WheelMotion), ignore
+        case adjust(PixelField, Int, UUID)
     }
 
-    private enum Route: Equatable { case browse, edit(Target) }
+    private enum Route: Equatable { case browse(Surface), edit(PixelField, Surface) }
     private var route: Route?
     private var lastTime = -Double.infinity
-    private var remainder: CGFloat = 0
+    private var steps = WheelTicks()
     private var group: UUID?
     private var lastPrecise = false
 
-    mutating func consume(_ event: NSEvent, over target: Target?) -> Action {
-        var dx = event.scrollingDeltaX, dy = event.scrollingDeltaY
-        let precise = event.hasPreciseScrollingDeltas
-        // AppKit maps a shifted mouse detent onto X, unlike a trackpad.
-        if target != nil, !precise, event.modifierFlags.contains(.shift), dy == 0 { swap(&dx, &dy) }
+    mutating func consume(_ event: NSEvent, over target: PixelField?, on surface: Surface) -> Action {
+        let motion = WheelMotion(event, shiftAccelerates: target != nil)
         if !event.momentumPhase.isEmpty {
-            return route == .browse ? .browse : .ignore
+            return route == .browse(surface) ? .browse(motion) : .ignore
+        }
+        if event.phase == .cancelled {
+            let browse = route == .browse(surface)
+            self = ParameterWheel()
+            return browse ? .browse(motion) : .ignore
         }
         let gap = event.timestamp - lastTime
-        let fresh = event.phase == .began || gap > 0.4 || gap < 0 || precise != lastPrecise
+        let fresh = event.phase == .began || gap > 0.4 || gap < 0 || motion.precise != lastPrecise
         lastTime = event.timestamp
-        lastPrecise = precise
+        lastPrecise = motion.precise
         if fresh { route = nil }
-        guard dx != 0 || dy != 0 else { return route == .browse ? .browse : .ignore }
-        let horizontal = abs(dx) > abs(dy)
-        let proposed: Route = !horizontal ? target.map(Route.edit) ?? .browse : .browse
-        if route == nil || event.phase.isEmpty {
-            if route != proposed {
-                remainder = 0
-                group = nil
-                route = proposed
-            }
+        guard motion.delta != 0 else { return route == .browse(surface) ? .browse(motion) : .ignore }
+        let proposed: Route = motion.horizontal ? .browse(surface) : target.map { .edit($0, surface) } ?? .browse(surface)
+        if (route == nil || event.phase.isEmpty) && route != proposed {
+            steps = WheelTicks()
+            group = nil
+            route = proposed
         }
-        guard case .edit(let parameter) = route else { return .browse }
-        guard target == parameter, !horizontal, dy != 0, event.phase != .cancelled else { return .ignore }
-
-        let delta = event.isDirectionInvertedFromDevice ? -dy : dy
-        let ticks: Int
-        if precise {
-            if remainder * delta < 0 { remainder = 0 }
-            remainder += delta
-            ticks = Int(max(-4, min(4, remainder / 18)))
-            remainder = remainder.truncatingRemainder(dividingBy: 18)
-        } else {
-            ticks = delta > 0 ? 1 : -1
-        }
+        if route == .browse(surface) { return .browse(motion) }
+        guard let target, route == .edit(target, surface) else { return .ignore }
+        let ticks = steps.take(motion.valueDelta, precise: motion.precise, limit: 4)
         guard ticks != 0 else { return .ignore }
         let id = group ?? UUID()
         group = id
-        return .adjust(parameter, ticks, id)
+        return .adjust(target, ticks, id)
     }
 }

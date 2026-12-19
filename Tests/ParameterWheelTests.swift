@@ -26,6 +26,11 @@ func testParameterWheel() async {
             background.fill(CGRect(x: x, y: 260, width: 10, height: 320))
         }
     }
+    var ticks = WheelTicks()
+    check(ticks.take(17, precise: true, limit: 4) == 0 && ticks.take(-1, precise: true, limit: 4) == 0 &&
+          ticks.take(-17, precise: true, limit: 4) == -1, "reversal discards the previous direction")
+    check(ticks.take(180, precise: true, limit: 4) == 4 && ticks.take(180, precise: true, limit: 1) == 1,
+          "same threshold with separate parameter and smart selection limits")
     let image = background.makeImage()!
     let view = SelectionView(panel.contentView!.bounds, image: image) { _,_ in }
     panel.contentView = view
@@ -89,6 +94,28 @@ func testParameterWheel() async {
         print("peak RSS MiB",usage.ru_maxrss/1048576)
         return
     }
+    var gesture = ParameterWheel()
+    func motion(_ y: Int32, phase: CGScrollPhase) -> NSEvent {
+        let event = parameterEvent(width, y: y, precise: true).cgEvent!
+        event.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase.rawValue))
+        return NSEvent(cgEvent: event)!
+    }
+    func ignored(_ action: ParameterWheel.Action) -> Bool {
+        if case .ignore = action { return true }
+        return false
+    }
+    check(ignored(gesture.consume(motion(9, phase: .began), over: .brush, on: .toolbar)) &&
+          ignored(gesture.consume(motion(18, phase: .changed), over: .brush, on: .canvas)) &&
+          ignored(gesture.consume(motion(18, phase: .changed), over: .opacity, on: .toolbar)),
+          "one trackpad gesture cannot switch surface or field")
+    check(ignored(gesture.consume(motion(18, phase: .cancelled), over: .brush, on: .toolbar)) &&
+          ignored(gesture.consume(motion(9, phase: .began), over: .brush, on: .toolbar)),
+          "cancel clears pending movement")
+    _ = gesture.consume(motion(12, phase: .began), over: nil, on: .toolbar)
+    check(ignored(gesture.consume(motion(18, phase: .changed), over: .brush, on: .canvas)),
+          "toolbar browsing cannot turn into canvas zoom")
+    let cancel = motion(24, phase: .cancelled)
+    check(WheelMotion(cancel).delta == 0, "cancellation cannot move the tool strip")
     let first = canvas.selectedMark!
     let viewport = bar.testButton(L10n.lineAndArrow).superview!
     let origin = viewport.bounds.origin
@@ -113,6 +140,7 @@ func testParameterWheel() async {
     wheel(width,y:-1)
     canvas.history(redo:false)
     check(canvas.model.state.marks.isEmpty, "reversed wheel leaves no empty undo step")
+    wheel(width, y: 15, precise: true)
     draw(.shape)
     wheel(width,y:8,precise:true)
     check(canvas.selectedMark?.width == 5,"tiny trackpad motion ignored")

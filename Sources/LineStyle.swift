@@ -8,7 +8,7 @@ extension Tool {
     }
 }
 
-struct LineStyle: Codable, Equatable {
+struct LineStyle: Codable, Hashable {
     enum Route: String, Codable, CaseIterable {
         case straight, polyline, curve
         var title: String {
@@ -185,8 +185,8 @@ struct LineGeometry {
             g.translateBy(x: center.x - box.midX, y: center.y - box.midY)
             tip.draw(in: g)
         } else {
-            g.move(to: CGPoint(x: center.x - 5, y: center.y))
-            g.addLine(to: CGPoint(x: center.x + 5, y: center.y))
+            g.move(to: CGPoint(x: center.x - 4, y: center.y))
+            g.addLine(to: CGPoint(x: center.x + 4, y: center.y))
             g.strokePath()
         }
     }

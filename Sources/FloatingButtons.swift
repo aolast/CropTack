@@ -99,6 +99,10 @@ final class CaptureButton: FloatingActionButton {
         frame = CGRect(x: x, y: 0, width: width, height: DesignTokens.Toolbar.optionHeight)
     }
 
+    func placeOption(at index: Int, from origin: CGFloat = 0) {
+        placeOption(x: origin + CGFloat(index) * DesignTokens.Toolbar.optionPitch)
+    }
+
     func setLabel(_ label: String) {
         toolTip = label
         setAccessibilityLabel(label)
@@ -107,8 +111,36 @@ final class CaptureButton: FloatingActionButton {
 
 /// Compact dropdowns for font families and line previews share the same surface.
 final class ToolbarMenuButton: NSButton {
+    static let chevron: NSImage = {
+        let image = NSImage(size: CGSize(width: 8, height: 6), flipped: false) { _ in
+            guard let g = NSGraphicsContext.current?.cgContext else { return false }
+            g.setStrokeColor(NSColor.black.cgColor)
+            g.setLineWidth(1.2)
+            g.setLineCap(.round)
+            g.setLineJoin(.round)
+            g.addLines(between: [CGPoint(x: 1.5, y: 4), CGPoint(x: 4, y: 1.5), CGPoint(x: 6.5, y: 4)])
+            g.strokePath()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
+
+    static func preview(_ glyph: NSImage) -> NSImage {
+        let indicator = chevron
+        let size = CGSize(width: glyph.size.width + indicator.size.width, height: glyph.size.height)
+        let image = NSImage(size: size, flipped: false) { rect in
+            glyph.draw(in: CGRect(origin: .zero, size: glyph.size))
+            let origin = CGPoint(x: glyph.size.width, y: rect.midY - indicator.size.height / 2)
+            indicator.draw(in: CGRect(origin: origin, size: indicator.size))
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
     init(_ label: String, x: CGFloat, width: CGFloat, cell: NSButtonCell? = nil) {
-        let height: CGFloat = 24
+        let height = DesignTokens.Toolbar.menuHeight
         super.init(frame: CGRect(x: x, y: (DesignTokens.Toolbar.optionHeight - height) / 2, width: width, height: height))
         if let cell { self.cell = cell }
         isBordered = false
