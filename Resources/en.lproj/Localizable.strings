@@ -10,7 +10,7 @@
 "headline" = "Pin screenshots.";
 "accent" = "Copy text.";
 "download" = "Download for Mac";
-"requirements" = "Apple Silicon  ·  macOS 27 or later";
+"requirements" = "Apple Silicon  ·  macOS 15.2 or later";
 "copied" = "Image copied";
 "copyError" = "Can’t copy here. Use Save PNG instead.";
 "demos" = "See CropTack in action";
@@ -35,10 +35,10 @@
 "start" = "How do I get started?";
 "startInfo" = "Click “Download for Mac”, open the DMG, and drag CropTack into Applications. Open it, allow Screen Recording when prompted, then press ⌥A to select an area and Return to pin it.";
 "hardware" = "Will it run on my Mac?";
-"hardwareInfo" = "CropTack requires Apple Silicon and macOS 27 or later. Use 0.3.1 on macOS 15.2 through 26. Both versions support English and Simplified Chinese.";
+"hardwareInfo" = "CropTack supports Apple Silicon Macs with macOS 15.2 or later and is available in English and Simplified Chinese. For AI review, you can use OpenAI or Amazon Bedrock. Anthropic Claude requires macOS 27 or later.";
 "local" = "Do screenshots leave my Mac?";
 "updates" = "How do I update CropTack?";
-"updatesInfo" = "On macOS 27 or later, choose Check for Updates in the CropTack menu. If you use 0.3.0 or earlier, install the new version manually once. On macOS 15.2 through 26, use the 0.3.1 link below the download button. You can turn off automatic checks in Settings → General.";
+"updatesInfo" = "Choose Check for Updates in the CropTack menu. If you use 0.3.0 or earlier, install the new version manually once. You can turn off automatic checks in Settings → General.";
 "localInfo" = "Capture, live view, text recognition, table extraction and scanning run on your Mac. Checking for updates and downloading optional engines connect to GitHub. Opening a link sends its address to your browser. For optional AI review, press ⌘Return to preview what will be sent to your chosen provider. Only the text is included by default. You can add a cropped image before sending.";
 "free" = "Is CropTack free?";
 "freeInfo" = "Yes. You can download CropTack for free or build it yourself. The source code is available under the Apache 2.0 license.";
@@ -147,7 +147,6 @@
 "badgeDigits" = "Numbers";
 "badgeUppercase" = "Uppercase letters";
 "badgeLowercase" = "Lowercase letters";
-"legacy" = "Download 0.3.1 for macOS 15.2–26";
 "proofFAQ" = "Can I correct recognized text before copying?";
 "proofInfo" = "Yes. Select text in a pin and press ⇧⌘E to edit it. Press Return to copy or Esc to cancel. For a table, press ⇧⌘T to edit cells, adjust rows and columns, or copy a range as TSV, CSV, Markdown, plain text or JSON. The image stays unchanged.";
 "textReview" = "Review Recognized Text";
