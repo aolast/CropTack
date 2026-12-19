@@ -252,7 +252,6 @@ body:has(.expanded) { overflow: hidden }
 #palette input[type=number] { cursor: text; font-variant-numeric: tabular-nums }
 #palette input[type=number]:not(:hover):not(:focus)::-webkit-inner-spin-button { display: none }
 
-.legacy { display: inline-block; margin-top: 5px; text-decoration: underline; text-underline-offset: 3px }
 #context b { font-weight: inherit }
 #review { width: min(440px, 94vw); padding: 14px; color: #222; border: 1px solid #fff8; border-radius: 16px; background: #fafafaf5; box-shadow: 0 8px 32px #10142733; font-size: 14px }
 #review::backdrop { background: #161b2829 }
