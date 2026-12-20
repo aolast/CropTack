@@ -210,6 +210,35 @@ async function check(browser, locale, width) {
   await checkCapture(page);
   await page.click('#insert');
   assert.equal(await page.inputValue('#note'),'Booking CT-8274-9316');
+  // Use the bundled clip to mark, preview and reset a range without recording.
+  // Python's local server lacks byte ranges. Give Chrome a seekable copy.
+  await page.locator('video').evaluate(async video => {
+    const clip = await (await fetch(video.src)).blob();
+    video.src = URL.createObjectURL(clip);
+  });
+  await page.waitForFunction(() => document.querySelector('video').seekable.length > 0);
+  await page.click('#trim summary');
+  const fullRange = await page.textContent('#interval');
+  const seek = async seconds => {
+    await page.locator('video').evaluate((video, time) => { video.currentTime = time; }, seconds);
+    await page.waitForFunction(() => !document.querySelector('video').seeking);
+  };
+  await seek(0.3);
+  await page.keyboard.press('i');
+  await seek(0.9);
+  await page.click('#markOut');
+  assert.match(await page.textContent('#interval'), /0\.3.+0\.9/);
+  await page.click('#playRange');
+  await page.waitForFunction(() => {
+    const video = document.querySelector('video');
+    return video.paused && video.loop && video.currentTime >= 0.89;
+  });
+  assert.ok(await page.locator('video').evaluate(video => video.currentTime < 1.5));
+  await page.click('#resetRange');
+  assert.equal(await page.textContent('#interval'), fullRange);
+  assert.ok(await page.locator('#trim').evaluate(trim => trim.scrollWidth <= trim.clientWidth));
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#trim').evaluate(trim => trim.open), false);
   await page.close();
   console.log(locale, width, 'PASS');
 }

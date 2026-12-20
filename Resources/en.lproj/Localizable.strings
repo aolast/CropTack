@@ -14,6 +14,16 @@
 "copied" = "Image copied";
 "copyError" = "Can’t copy here. Use Save PNG instead.";
 "demos" = "See CropTack in action";
+"recordKey" = "Prepare area recording (opt-in)";
+"recordFAQ" = "How do I record part of my screen?";
+"recordInfo" = "In Settings → General, turn on Screen Recording (Experimental). It’s off by default. Select a rectangle before adding annotations, press ⌘R, then choose Start Recording. The area stays fixed, so any alerts or windows that move into it will appear. No audio is recorded. Stop to trim the clip, then press ⌘S to export a silent MP4 in the background on your Mac.";
+"trimDemo" = "Try trimming this demo video";
+"trimHelp" = "Use the video timeline to find each end of your clip. Set the start and end, then preview the selection. This only plays the sample video.";
+"markIn" = "Set start (I)";
+"markOut" = "Set end (O)";
+"clipRange" = "%1$@–%2$@ s";
+"playRange" = "Preview selection";
+"resetRange" = "Reset range";
 "capture" = "Pin and select text";
 "captureInfo" = "Press ⌥A to capture and Return to pin. Drag to select text or hold ⌘ and drag around a column. Press ⌘C to copy. In Settings → Pins, you can switch the modifier to ⌃.";
 "editInfo" = "Press ⌘E to edit. Click the swatch to choose a color on narrow toolbars or with numbered markers. Scroll to resize the pen, ⌘-scroll for opacity, and hold Shift for straight lines.";
