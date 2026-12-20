@@ -46,6 +46,19 @@ final class Shortcuts {
     private var handler: EventHandlerRef?
     private var keys = [Binding: (EventHotKeyRef, UInt32)]()
     private var serial: UInt32 = 0
+    private var stopKey: EventHotKeyRef?
+    private var stopRecording: (() -> Void)?
+    func installStop(_ stop: (() -> Void)?) -> Bool {
+        if let stopKey { UnregisterEventHotKey(stopKey) }
+        stopKey = nil
+        stopRecording = nil
+        guard let stop, handler != nil else { return false }
+        guard RegisterEventHotKey(UInt32(kVK_ANSI_R), UInt32(controlKey | optionKey | cmdKey),
+            EventHotKeyID(signature: Self.signature, id: 0), GetApplicationEventTarget(),
+            UInt32(kEventHotKeyExclusive), &stopKey) == noErr else { return false }
+        stopRecording = stop
+        return true
+    }
     private(set) var conflictIndex: Int?
     private(set) var bindings = [Binding]()
     func id(for command: CaptureShortcut) -> UInt32 {
@@ -77,6 +90,7 @@ final class Shortcuts {
             let receiver = Unmanaged<Shortcuts>.fromOpaque(context).takeUnretainedValue()
             let eventTime = GetEventTime(event)
             return MainActor.assumeIsolated {
+                if key.id == 0, let stop = receiver.stopRecording { stop(); return noErr }
                 guard let command = CaptureShortcut.allCases.first(where: { receiver.id(for: $0) == key.id }) else { return OSStatus(eventNotHandledErr) }
                 receiver.log.notice("Received capture shortcut \(command.rawValue)")
                 let elapsed = GetCurrentEventTime() - eventTime
@@ -133,6 +147,7 @@ final class Shortcuts {
     }
 
     func uninstall() {
+        _ = installStop(nil)
         keys.values.forEach { UnregisterEventHotKey($0.0) }
         bindings.removeAll()
         keys.removeAll()

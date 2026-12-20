@@ -322,9 +322,10 @@ final class Settings: NSWindow {
             language.action = #selector(selectLanguage(_:))
             row("globe", L10n.interfaceLanguage, "", language)
             let status = SMAppService.mainApp.status
+            let approval = status == .requiresApproval ? NSButton(title: L10n.loginSettings, target: self, action: #selector(loginSettings)) : nil
             check("power", L10n.launchLogin, "login", loginFailure ?? (status == .requiresApproval ? L10n.loginApproval : L10n.loginHint),
-                  on: status == .enabled || status == .requiresApproval)
-            if status == .requiresApproval { buttons([(L10n.loginSettings,#selector(loginSettings))]) }
+                  on: status == .enabled || status == .requiresApproval, accessory: approval)
+            check("record.circle", L10n.movieExperiment, Recording.preference)
             #if canImport(Sparkle)
             check("arrow.triangle.2.circlepath", L10n.autoCheck, "checkUpdates", updates.available.map { L10n.availableUpdate($0) } ?? L10n.updateWeb, on:updates.automatic)
             buttons([(L10n.checkUpdates,#selector(checkVersion))])

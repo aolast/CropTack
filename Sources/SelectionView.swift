@@ -111,6 +111,19 @@ final class SelectionView: NSView {
     private var fallback: CaptureAction = .pin
     private(set) var action: CaptureAction = .pin
     private var tools: CaptureTools?
+    var record: ((CGRect) -> Void)?
+    var preferRecording = false
+    private var recordable: Bool {
+        record != nil && canvas == nil && loadingWindow == nil && cropOutline.isEmpty && cropRadius == 0 && mode != .scroll
+    }
+    private func requestRecording() {
+        guard waiting, recordable, let window, !selection.isEmpty else {
+            hint.stringValue = L10n.movieRectangle
+            positionHint(important: true)
+            return
+        }
+        record?(window.convertToScreen(selection))
+    }
     private(set) var lens: ScanLens?
     private var canvas: Canvas?
     private var loadingWindow: Task<Void,Never>?
@@ -294,6 +307,7 @@ final class SelectionView: NSView {
                 hint.stringValue = mark.hasEndpoints ? L10n.endpointHint : L10n.markHint
             } else { hint.stringValue = L10n.inlineHelp }
         }
+        else if preferRecording { hint.stringValue = L10n.movieChoose }
         else if fixed { hint.stringValue = L10n.fixedHelp }
         else if !points.isEmpty && mode == .area { hint.stringValue = rounded ? L10n.shapeHelp : L10n.outlineHelp }
         else if !waiting && detectedRadius > 0 && mode == .area {
@@ -671,12 +685,13 @@ final class SelectionView: NSView {
     private func showTools(suggest:Bool = true) {
         guard mode != .scroll else { return }
         let pixels = CGSize(width: selection.width * scale, height: selection.height * scale)
-        if suggest, target == nil, canvas == nil, cropOutline.isEmpty, cropRadius == 0,
+        if suggest, !preferRecording, target == nil, canvas == nil, cropOutline.isEmpty, cropRadius == 0,
            AutomaticScan.allows(pixels) {
             scanCodes(automatic: true)
         } else { stopScan() }
         if tools == nil {
-            let bar = CaptureTools(defaultAction:fallback)
+            let bar = CaptureTools(defaultAction:fallback, recording: record != nil, preferRecording: preferRecording)
+            bar.record = { [weak self] in self?.requestRecording() }
             bar.choose = { [weak self] in self?.choose($0) }
             bar.drawTool = { [weak self] in self?.activateTool($0) }
             bar.frameStyle = { [weak self] style in
@@ -687,6 +702,8 @@ final class SelectionView: NSView {
             addSubview(bar)
         }
         tools?.sync(canvas)
+        tools?.recordButton?.isEnabled = recordable
+        tools?.recordButton?.toolTip = recordable ? L10n.movieTool : L10n.movieRectangle
         positionTools()
     }
 
@@ -934,9 +951,12 @@ final class SelectionView: NSView {
             aids.update(aids.enabled ? event.locationInWindow : nil, selection:selection, adjusting:start != nil, showHandles:waiting && !fixed)
             return
         }
-        if event.keyCode == 15, mode == .area, detectedRadius > 0 || !points.isEmpty, !event.isARepeat, start == nil {
+        if event.keyCode == 15, !event.modifierFlags.contains(.command), mode == .area,
+           detectedRadius > 0 || !points.isEmpty, !event.isARepeat, start == nil {
             stopScan()
             rounded.toggle()
+            tools?.recordButton?.isEnabled = recordable
+            tools?.recordButton?.toolTip = recordable ? L10n.movieTool : L10n.movieRectangle
             updateHint()
             drawSelection()
             return
@@ -968,6 +988,7 @@ final class SelectionView: NSView {
         guard waiting, start == nil else { return }
         if mode != .scroll && event.modifierFlags.contains(.command) {
             switch event.charactersIgnoringModifiers {
+            case "r" where record != nil: requestRecording(); return
             case "b":
                 canvas?.finishEditing()
                 scanCodes(automatic: false)
@@ -982,6 +1003,7 @@ final class SelectionView: NSView {
             }
         }
         if event.keyCode == 36 || event.keyCode == 76 {
+            if preferRecording && canvas == nil { requestRecording(); return }
             if !selection.isEmpty { choose(action) }
             return
         }

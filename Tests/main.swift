@@ -152,6 +152,18 @@ func testPermissionPrompts() async {
         allowed = true
         check(await access.check() && prompts.count == 4 && probes == 2, "grant supersedes prior denial")
         check(await access.check(reportSuccess: true) && confirmed == 1 && probes == 3, "manual verification reports success")
+        allowed = false
+        choice = .alertFirstButtonReturn
+        check(await access.check(forRecording: true) == false && probes == 4 && opened == 2,
+              "recording rechecks a stale grant and blocks after revocation")
+        var verified = false
+        let firstRun = ScreenAccess(preflight: { false }, verify: { verified = true })
+        firstRun.runAlert = { alert in
+            check(alert.informativeText == L10n.movieAccessDetail, "explain manual restart after authorization")
+            return .alertFirstButtonReturn
+        }
+        check(await firstRun.check(forRecording: true) == false && verified, "never record automatically after a prompt")
+        check(await firstRun.check(forRecording: true), "new attempt accepts fresh framework confirmation")
     }
     print("Screen permission requests and settings actions PASS")
 }
@@ -311,6 +323,13 @@ func test() async {
     if CommandLine.arguments.contains("many") {
         for _ in 0..<(CommandLine.arguments.contains("extended") ? 6 : 3) { await testManyPins(image, size:size) }
         exit(0)
+    }
+    if quietTests || CommandLine.arguments.contains("full") || CommandLine.arguments.contains("recording") {
+        testMovieEdits()
+        if !quietTests {
+            do { try await testRecordingWindow() } catch { print("Recording test",error); exit(1) }
+            if CommandLine.arguments.contains("recording") { exit(0) }
+        }
     }
     guard quietTests || ["full", "ux", "barcodes"].contains(CommandLine.arguments[1]) else {
         print("Unknown test command. Run without arguments for quiet tests or use full for window tests.")

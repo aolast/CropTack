@@ -61,7 +61,7 @@ final class PinFeedback: NSPanel {
 
     // Only recovery actions accept clicks. Never move focus on presentation.
     static func notify(_ text: String, kind: Notice = .warning, near owner: NSWindow? = nil,
-                       retry: (() -> Void)? = nil) {
+                       actionTitle: String? = nil, retry: (() -> Void)? = nil) {
         notice?.hide()
         guard let space = (owner?.screen ?? NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
             ?? NSScreen.main)?.visibleFrame else { return }
@@ -79,7 +79,7 @@ final class PinFeedback: NSPanel {
         var retryButton: FloatingButton?
         if retry != nil {
             panel.ignoresMouseEvents = false
-            let button = FloatingButton(L10n.reselectWindow, target: panel, action: #selector(again))
+            let button = FloatingButton(actionTitle ?? L10n.reselectWindow, target: panel, action: #selector(again))
             button.primary = true
             button.setFrameSize(CGSize(width: ceil(button.fittingSize.width) + 20, height: Metrics.recoveryButton))
             retryButton = button

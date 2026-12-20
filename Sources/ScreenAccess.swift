@@ -41,9 +41,14 @@ final class ScreenAccess {
 
     // A failed preflight alone doesn't tell us whether this is a first run, an
     // explicitly denied request, or a stale TCC signature after an update.
-    func status(confirm: Bool = false) async -> Result {
+    func status(confirm: Bool = false, revalidate: Bool = false) async -> Result {
         guard !checking else { return .busy }
-        if !confirm { return preflight() ? .available : lastVerification }
+        if !confirm {
+            if preflight() { return .available }
+            // A previous successful probe may be stale. For recording, only
+            // accept a negative preflight if ScreenCaptureKit confirms now.
+            if !revalidate || lastVerification != .available { return lastVerification }
+        }
         checking = true
         defer { checking = false }
         do {
@@ -58,13 +63,14 @@ final class ScreenAccess {
     }
 
     @discardableResult
-    func check(reportSuccess: Bool = false) async -> Bool {
+    func check(reportSuccess: Bool = false, forRecording: Bool = false) async -> Bool {
         guard !showingAlert else { return false }
-        switch await status() {
+        switch await status(revalidate: forRecording) {
         case .available:
             if !reportSuccess { return true }
         case .unconfirmed:
-            let answer = show(L10n.accessUnknown, L10n.accessUnknownDetail, [L10n.requestAccess, L10n.troubleshoot, L10n.later])
+            let detail = forRecording ? L10n.movieAccessDetail : L10n.accessUnknownDetail
+            let answer = show(L10n.accessUnknown, detail, [L10n.requestAccess, L10n.troubleshoot, L10n.later])
             if answer == .alertSecondButtonReturn { recovery() }
             guard answer == .alertFirstButtonReturn else { return false }
         case .denied:
@@ -73,7 +79,10 @@ final class ScreenAccess {
             if answer == .alertFirstButtonReturn { openSettings() }
             if answer == .alertThirdButtonReturn { recovery() }
             guard answer == .alertSecondButtonReturn else { return false }
-        case .busy, .failure: return false
+        case .busy: return false
+        case .failure(let detail):
+            show(L10n.serviceError, detail)
+            return false
         }
 
         // ScreenCaptureKit can report userDeclined while macOS still owns the prompt.

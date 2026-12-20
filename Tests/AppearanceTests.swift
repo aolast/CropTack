@@ -4,7 +4,7 @@ import AppKit
 private func checkFloatingSymbols() {
     let symbols = Tool.allCases.map(\.icon) + CaptureAction.allCases.map { $0.presentation.symbol }
         + ShapeStyle.Kind.allCases.map(\.icon) + PenTip.allCases.map(\.icon)
-    let controls = ["lock.fill", "lock.open", "eyedropper", "checkmark", "plus", "minus", "link", "trash",
+    let controls = ["record.circle", "lock.fill", "lock.open", "eyedropper", "checkmark", "plus", "minus", "link", "trash",
                     "macwindow", "arrow.uturn.backward", "arrow.uturn.forward", "minus.magnifyingglass",
                     "plus.magnifyingglass", "arrow.down.right.and.arrow.up.left"]
     var images = (symbols + controls + ["rectangle.dashed", "number", "arrow.left.and.right"]).map { ($0, FloatingSymbol.image($0)!) }

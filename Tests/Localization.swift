@@ -42,6 +42,9 @@ struct LocalizationTests {
         precondition(L10n.availableUpdate("0.3.1").contains("0.3.1"))
         let purpose = bundle.object(forInfoDictionaryKey: "NSScreenCaptureUsageDescription") as? String
         precondition(purpose?.contains(chinese ? "读取屏幕" : "captures the area") == true)
+        precondition(purpose?.contains(chinese ? "无声视频" : "silent video") == true)
+        precondition(L10n.movieExperiment.contains(chinese ? "实验性" : "Experimental"))
+        precondition(L10n.movieRange("a", "b", "c").contains("a") && L10n.movieStopKey("01:11").contains("⌃⌥⌘R"))
         precondition(L10n.watchWindow("App 100%") == (chinese ? "实时观看「App 100%」" : "Watch Live from App 100%"))
         precondition(L10n.freezeLive == (chinese ? "定格当前画面" : "Freeze Current Frame"))
         let original = L10n.capturePin

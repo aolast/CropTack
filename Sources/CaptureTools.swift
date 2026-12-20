@@ -86,7 +86,11 @@ final class CaptureTools: FloatingSurface {
     private var wheelTool: Tool?
 
     // A pin commits to the existing image. A capture creates a new pin or copies.
-    init(defaultAction: CaptureAction? = nil) {
+    private(set) var recordButton: CaptureButton?
+    var record: (() -> Void)?
+    @objc private func recordSelection() { record?() }
+
+    init(defaultAction: CaptureAction? = nil, recording: Bool = false, preferRecording: Bool = false) {
         forPin = defaultAction == nil
         let effect: Tool = UserDefaults.standard.bool(forKey: "preferBlur") ? .blur : .mosaic
         effectButton = CaptureButton(image: OptionSymbols.effect(effect), L10n.effectTool)
@@ -150,9 +154,16 @@ final class CaptureTools: FloatingSurface {
         }
         let commands: [CaptureAction] = forPin ? [.cancel, .save, .copy] : [.cancel, .save, .copy, .pin]
         var actions = [CaptureButton]()
+        if recording && !forPin {
+            let button = CaptureButton("record.circle", L10n.movieTool, primary: preferRecording)
+            button.setFrameSize(CGSize(width: Self.buttonSize, height: Self.buttonSize))
+            button.action = #selector(recordSelection)
+            recordButton = button
+            actions.append(button)
+        }
         for action in commands {
             let (title, symbol) = action.presentation
-            let b = CaptureButton(symbol, title, primary: action == defaultAction)
+            let b = CaptureButton(symbol, title, primary: !preferRecording && action == defaultAction)
             let width = action == .copy || action == .pin ? Layout.wideTarget : Self.buttonSize
             b.setFrameSize(CGSize(width: width, height: Self.buttonSize))
             b.tag = action.rawValue

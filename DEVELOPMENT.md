@@ -126,6 +126,7 @@ PP-OCRv6 使用官方 [检测模型](https://huggingface.co/PaddlePaddle/PP-OCRv
 | `.build/check size-perf` | 同一张 2× 合成图上打开尺寸输入 21 次，依次输出显示提交耗时、进程 CPU 时间和峰值常驻内存 |
 | `make test` | 静默回归，含中英文资源、三种 OCR 引擎、扫码识别、选区、标注、长图拼接和 PNG 导出 |
 | `make test-full` | 完整回归，含可见窗口、键盘焦点、快捷键和实际窗口采集 |
+| `.build/check recording` | 只采集测试进程自己的合成色块窗口。验证录屏开关、启停、删除选段、撤销重做、关闭预览后后台导出，并逐帧检查剪辑结果 |
 | `make test-ocr-packs` | 在隔离目录构建两版签名组件，验证安装、热更新、错误恢复和模拟 HTTPS 响应 |
 | `make experience` | 合成聊天、网页和 PDF 场景，以及多张贴图的资源占用 |
 | `make bench` | 常规及密集样图的 OCR 对照。统计口径见[性能记录](PERFORMANCE.md) |

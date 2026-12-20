@@ -82,6 +82,12 @@ Use system fallback fonts, tabular digits for changing numbers and actual font m
 
 Specify what changes, how people discover the control, how they see results and how they recover. Share names, order, gestures and feedback across captures and pins. Provide a visible control or input alternative to gestures. Try the examples under Interaction in the [offline guide](Design/guide.html).
 
+### Experimental recording
+
+Recording starts disabled in General. Use the menu or press ⌘R on an unmarked rectangular selection to review the fixed area and silent output. Press Return to start. Check screen recording access before each recording or retake and again after a countdown. Stop if access is missing. After granting access, start again explicitly. Esc cancels the countdown or returns to selection. Return focus to the original app and keep the stop control outside the area. The menu bar also offers Stop. Show ⌃⌥⌘R when registered. Use a hollow ring on press, leave a gap for right clicks, follow drags and fade on release.
+
+Show a preview first. Expand editing on demand. Select a range with handles or I / O, then choose Keep Selection or Delete Selection. Undo one edit with ⌘Z. Closing the preview leaves submitted exports running. Notify without taking focus. Preserve edits on cancellation and confirm before discarding unsaved work.
+
 ### Icons and text
 
 Before considering width, decide what someone needs to know before clicking. **Omit the action label only when the target and outcome are clear without hovering.**

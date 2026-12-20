@@ -44,6 +44,7 @@ private final class CaptureRequest {
 
 @MainActor
 final class Capture {
+    var onRecord: ((CGRect) -> Void)?
     private var panels: [KeyPanel] = []
     private var request: CaptureRequest?
     private let timeout: Duration
@@ -132,7 +133,8 @@ final class Capture {
 
     func begin(
         pin: Bool, access: ScreenAccess, mode: CaptureMode = .area, repeatLast: Bool = false,
-        toolbar: Bool = false, fixed: Bool = false, started: CFTimeInterval = CACurrentMediaTime(),
+        toolbar: Bool = false, fixed: Bool = false, started: CFTimeInterval = CACurrentMediaTime(), recording: Bool = false,
+        restoreArea: CGRect? = nil,
         completion: @escaping Completion
     ) async {
         guard !active, let main = NSScreen.screens.first else { return }
@@ -177,16 +179,28 @@ final class Capture {
                     finishSelection(view, rect: rect, mode: mode, access: access, completion: completion)
                 }
                 panel.contentView = view
+                if mode != .scroll, onRecord != nil {
+                    view.preferRecording = recording
+                    view.record = { [weak self] area in
+                        guard let self, generation == token, let onRecord else { return }
+                        cancel()
+                        onRecord(area)
+                    }
+                }
                 panel.setFrame(frame, display: false, animate: false)
                 panel.acceptsMouseMovedEvents = true
                 let visible = screens[index].visibleFrame
                 let targets = candidates.compactMap { $0.onDisplay(frame, visible: visible) }
                 view.configure(
-                    mode, candidates: targets, precise: toolbar || SelectionView.showsToolbar(mode),
+                    mode, candidates: targets, precise: recording || toolbar || SelectionView.showsToolbar(mode),
                     smart: smart, fallback: pin ? .pin : .copy,
                     controls: mode != .scroll && UserDefaults.standard.bool(forKey: "detectControls"),
-                    rounded: UserDefaults.standard.bool(forKey: "roundCrop"))
+                    rounded: !recording && UserDefaults.standard.bool(forKey: "roundCrop"))
                 panel.makeFirstResponder(view)
+                if let area = restoreArea, frame.contains(area) {
+                    view.placeSize(CGSize(width: area.width * scale, height: area.height * scale),
+                                   centeredAt: CGPoint(x: area.midX-frame.minX, y: area.midY-frame.minY), locked:false)
+                }
                 panel.displayIfNeeded()
                 log.notice(
                     "Selection panel \(Int(panel.frame.width))x\(Int(panel.frame.height)) at \(scale)x, snapshot \(image.width)x\(image.height)"

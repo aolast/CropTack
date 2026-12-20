@@ -48,6 +48,8 @@ Select any preview for the 1440 × 900 MP4. These recordings use CropTack’s na
 
 Use scrolling capture from the menu bar to stitch a manually selected region as you scroll. You can edit individual annotations and export the flattened image.
 
+For short demos, enable **Screen Recording (Experimental)** in Settings → General. Select an area and press ⌘R. You can highlight clicks, cut out pauses and export a silent MP4 in the background.
+
 ## Run from source
 
 Install developer tools with Swift 6.4 or later and the macOS 27 SDK or later. From the project root, run the following commands.
