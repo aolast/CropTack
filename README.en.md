@@ -48,7 +48,7 @@ Select any preview for the 1440 × 900 MP4. These recordings use CropTack’s na
 
 Use scrolling capture from the menu bar to stitch a manually selected region as you scroll. You can edit individual annotations and export the flattened image.
 
-For short demos, enable **Screen Recording (Experimental)** in Settings → General. Select an area and press ⌘R. You can highlight clicks, cut out pauses and export a silent MP4 in the background.
+For short demos, enable **Screen Recording (Experimental)** in Settings → General. Select an area and press ⌘R. You can record microphone and system audio independently, highlight clicks, cut out pauses and export an MP4 in the background.
 
 ## Run from source
 

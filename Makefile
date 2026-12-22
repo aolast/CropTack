@@ -132,7 +132,7 @@ $(APP_TARGET).config: force-configuration
 	@printf '%s\n' "$$FEED_URL" "$$ED_PUBLIC_KEY" "$$OCR_BASE_URL" "$$SIGN_IDENTITY" "$$DISTRIBUTION" "$$APP_BUNDLE_ID" "$(word 2,$(DEV_INFO))" | shasum -a 256 > "$@.new"
 	@if ! cmp -s "$@.new" "$@"; then mv "$@.new" "$@"; else unlink "$@.new"; fi
 $(BIN): $(APP_TARGET).config $(PROOF) Tools/llm-notices.py
-$(BIN): .build/CropTack.icns Design/CropTack-menu.svg $(WEB) $(SOURCES) $(TABLES) Info.plist LICENSE Makefile Tools/localize.py Tools/sign.sh Tools/check-macos.sh Native/OCRChannel.h
+$(BIN): .build/CropTack.icns Design/CropTack-menu.svg $(WEB) $(SOURCES) $(TABLES) Info.plist LICENSE Makefile Tools/localize.py Tools/sign.sh Tools/CropTack.entitlements Tools/check-macos.sh Native/OCRChannel.h
 	@if test -e "$(APP).partial"; then mv "$(APP).partial" "$(APP).partial-$$(date +%s)"; fi
 	mkdir -p $(CONTENTS)/MacOS $(CONTENTS)/Resources $(CONTENTS)/Frameworks $(CONTENTS)/Helpers
 	cp $(PROOF) $(CONTENTS)/Helpers/

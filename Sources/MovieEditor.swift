@@ -318,8 +318,9 @@ final class MovieEditor: NSWindowController, NSWindowDelegate {
                 guard let track = try await source.loadTracks(withMediaType: .video).first else {
                     throw CocoaError(.fileReadCorruptFile)
                 }
+                let sound = try await source.loadTracks(withMediaType: .audio).first
                 guard let self, !Task.isCancelled else { return }
-                let asset: AVAsset = try edits == original ? source : edits.composition(track: track)
+                let asset: AVAsset = try edits == original ? source : edits.composition(track: track, sound: sound)
                 player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
                 if editing { timeline.load(asset, duration: edits.duration.seconds) }
                 ready = true

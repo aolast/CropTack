@@ -38,12 +38,19 @@ struct MovieEdits: Equatable, Sendable {
         return result.duration.seconds >= 0.1 && result != self ? result : nil
     }
 
-    func composition(track: AVAssetTrack) throws -> AVMutableComposition {
+    func composition(track: AVAssetTrack, sound: AVAssetTrack?) throws -> AVMutableComposition {
         let asset = AVMutableComposition()
         guard let output = asset.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
         else { throw CocoaError(.fileReadCorruptFile) }
+        let audio = sound.flatMap { _ in
+            asset.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+        }
+        if sound != nil && audio == nil { throw CocoaError(.fileReadCorruptFile) }
+        var offset = CMTime.zero
         for range in ranges {
-            try output.insertTimeRange(range, of: track, at: asset.duration)
+            try output.insertTimeRange(range, of: track, at: offset)
+            if let audio, let sound { try audio.insertTimeRange(range, of: sound, at: offset) }
+            offset = offset + range.duration
         }
         return asset
     }
@@ -69,7 +76,7 @@ final class MovieFile: Sendable {
         let duration = try await asset.load(.duration)
         guard duration.isNumeric, duration > .zero, try await asset.load(.isPlayable),
             try await asset.loadTracks(withMediaType: .video).count == 1,
-            try await asset.loadTracks(withMediaType: .audio).isEmpty
+            try await asset.loadTracks(withMediaType: .audio).count <= 1
         else {
             throw CocoaError(.fileReadCorruptFile)
         }
@@ -100,7 +107,8 @@ struct MovieExport: Sendable {
                 throw CocoaError(.fileReadCorruptFile)
             }
             let size = try await track.load(.naturalSize)
-            let movie = try edits.composition(track: track)
+            let sound = try await source.loadTracks(withMediaType: .audio).first
+            let movie = try edits.composition(track: track, sound: sound)
             guard let session = AVAssetExportSession(asset: movie, presetName: AVAssetExportPresetHighestQuality),
                 let video = movie.tracks(withMediaType: .video).first
             else {

@@ -1,1 +1,2 @@
-"NSScreenCaptureUsageDescription" = "CropTack 需要读取屏幕以截取你选择的区域，在本机生成贴图或复制到剪贴板。开启实时观看后，CropTack 会持续采集原窗口来更新贴图。主动开始实验性录屏后，CropTack 会将所选区域录制为本机无声视频。";
+"NSScreenCaptureUsageDescription" = "CropTack 需要读取屏幕以截取你选择的区域，在本机生成贴图或复制到剪贴板。开启实时观看后，CropTack 会持续采集原窗口来更新贴图。主动开始实验性录屏后，CropTack 会将所选区域录制为本机视频。仅在你开启时录制系统声音。";
+"NSMicrophoneUsageDescription" = "仅在你开启麦克风录制时，CropTack 才会将麦克风的声音录入视频。";

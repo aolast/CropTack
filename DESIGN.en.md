@@ -1,8 +1,20 @@
 # CropTack design guidelines
 
-[简体中文](DESIGN.md) · [Interaction](#interaction) · [Icons and text](#icons-and-text) · [Tool options](#tool-options) · [Interactive guide](Design/guide.html) · [Design tokens](Sources/DesignTokens.swift) · [Window inventory](WINDOWS.md) · [Development](DEVELOPMENT.md)
+[简体中文](DESIGN.md) · [Design decisions](#design-decisions) · [Interaction](#interaction) · [Icons and text](#icons-and-text) · [Tool options](#tool-options) · [Interactive guide](Design/guide.html) · [Design tokens](Sources/DesignTokens.swift) · [Window inventory](WINDOWS.md) · [Development](DEVELOPMENT.md)
 
 Keep the capture or pinned image in view. People should be able to see the selection, predict the next action and leave at any time. Choose a component before deciding placement, hierarchy and behavior. Measurements below use macOS logical points (pt) unless they describe the underlying image, annotation text or strokes.
+
+## Design decisions
+
+Start a review with three questions. What does the person need to see now? Where are they likely to click next? Will that action change the desktop, the original content or the output?
+
+- **Keep frequent actions within reach.** Reserve the main row for ongoing status, time-sensitive actions and a way to finish. Put less frequent choices in the expanded surface and give read-only information less prominence. Show shortcuts in menus or tooltips. Leave space open until a new control has a clear use.
+- **Compact layouts can have several rows.** Expand related options from the control that opens them, on the same translucent system material. Keep the main row, the target under the pointer and the order of actions stable when space permits. Align labels and switches in separate columns. Group or wrap controls before shrinking type, reducing hit targets or dropping essential words. Use motion to show where options come from and respect Reduce Motion.
+- **Distinguish the interface from the result.** Give visibility, capture scope and output separate controls and state. Name the target explicitly. “Show Recording Controls” changes the desktop. “Record CropTack Windows” changes the video. Provide another discoverable way to restore a control before letting it hide itself.
+- **Make state visible.** Use familiar symbols for immediate actions, switches with stable labels for ongoing settings and separate controls for independent inputs. Drive feedback with real data. Use the accent for selection and reversible states. Reserve semantic system colors for their intended meanings. Shape, position or text should convey state in a still frame and in an inactive window.
+- **Write what helps people decide.** Offer familiar choices and show exact values where people verify the result. Name the action and its target. Listing unrelated things that stay the same can suggest a link between them. Use “Record System Audio” and “Black Out Video” without adding assurances about playback or audio settings. Keep scope, risks and recovery instructions that could change a decision.
+
+When several designs are plausible, compare interactive prototypes on the same task. A layout from one version can work well with an interaction from another. Check materials, optical alignment, focus and both languages in native windows. For actions that affect output, inspect the resulting file.
 
 ## Choosing a component
 
@@ -16,6 +28,7 @@ Keep the capture or pinned image in view. People should be able to see the selec
 | Results or recovery | [PinFeedback](Sources/PinFeedback.swift) notice | Center one notice at a time near the bottom of its window or available screen. Accept clicks only for a recovery action. |
 | QR codes and barcodes | [ScanStrip](Sources/ScanStrip.swift) | Keep the main action, details and close control on one row. Expanded text is selectable and scrolls internally. |
 | Scrolling capture | [Scrolling](Sources/Scrolling.swift) | Keep the panel outside the capture area where possible. Anchor its top and actions during expansion. At the limit, highlight Save Segment and Continue if available. Collapse to highlight Pin again. |
+| Area recording | [RecordingBar](Sources/RecordingBar.swift) | Keep controls outside the area when possible and reachable even on a full display. Drag the timer to move them. Expand options in place. Keep Stop and Show Recording Controls in the menu bar. |
 | Settings, menus, permissions and files | Native controls | Reuse the settings window. Use system menu selection, key equivalents, disabled states, permissions and file panels. |
 
 ## Materials and shapes
@@ -84,7 +97,11 @@ Specify what changes, how people discover the control, how they see results and 
 
 ### Experimental recording
 
-Recording starts disabled in General. Use the menu or press ⌘R on an unmarked rectangular selection to review the fixed area and silent output. Press Return to start. Check screen recording access before each recording or retake and again after a countdown. Stop if access is missing. After granting access, start again explicitly. Esc cancels the countdown or returns to selection. Return focus to the original app and keep the stop control outside the area. The menu bar also offers Stop. Show ⌃⌥⌘R when registered. Use a hollow ring on press, leave a gap for right clicks, follow drags and fade on release.
+Recording starts disabled in General. Use the menu or press ⌘R on an unmarked rectangle. Explain that the area is fixed and alerts can enter it. Use familiar 1080p and 1440p labels based on 16:9, with long-edge limits of 1920 and 2560 px. Preserve the selected aspect ratio, show the actual output dimensions separately and never upscale. Press Return to start. Esc cancels the countdown or returns to selection. Check screen recording access before each recording or retake and again after a countdown. Start again explicitly after granting access.
+
+- **Main row.** Put the timer on the left. Follow it with microphone, system audio, blackout, disclosure and Start or Stop. Reuse the editor’s round buttons and optical alignment. Start and Stop share the rightmost position. Return focus to the original app while keeping the bar movable. Reuse the app’s menu bar icon. Put Stop first in its menu and show ⌃⌥⌘R there when registered.
+- **Input feedback.** The microphone and speaker control independent sources. Start with both off. A slash indicates off. An enabled but quiet input has no waves. Each icon responds to its own level before mixing. Blackout turns the video black while the timer and active audio inputs continue. Highlight Restore Video with the accent color.
+- **Expanded options.** Give Highlight Clicks and Record CropTack Windows separate rows. The latter starts off for each recording and controls whether the video includes the bar, pins and settings within the selection. Show Recording Controls in the menu independently controls desktop visibility. Always exclude the area border. Draw click highlights independently. Use a hollow ring on press, leave a gap for right clicks, follow drags and fade on release. During recording, show pointer status and quality as read-only information in the footer.
 
 Show a preview first. Expand editing on demand. Select a range with handles or I / O, then choose Keep Selection or Delete Selection. Undo one edit with ⌘Z. Closing the preview leaves submitted exports running. Notify without taking focus. Preserve edits on cancellation and confirm before discarding unsaved work.
 

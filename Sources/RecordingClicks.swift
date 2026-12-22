@@ -4,16 +4,18 @@ import AppKit
 @MainActor
 final class RecordingClicks {
     private let bounds: CGRect
+    private weak var controls: NSWindow?
     private let panel = KeyPanel(CGRect(x: 0, y: 0, width: 44, height: 44))
     private let ring = CAShapeLayer()
     private let contrast = CAShapeLayer()
     private var monitors = [Any]()
     private var dismiss: Task<Void, Never>?
     private var held = false
-    private var active = false
+    private(set) var active = false
 
-    init(_ bounds: CGRect) {
+    init(_ bounds: CGRect, excluding controls: NSWindow) {
         self.bounds = bounds
+        self.controls = controls
         panel.ignoresMouseEvents = true
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -21,6 +23,7 @@ final class RecordingClicks {
         panel.level = .popUpMenu
         panel.contentView?.wantsLayer = true
         for layer in [contrast, ring] {
+            layer.opacity = 0
             layer.frame = CGRect(origin: .zero, size: panel.frame.size)
             layer.path = CGPath(ellipseIn: layer.bounds.insetBy(dx: 7, dy: 7), transform: nil)
             layer.fillColor = nil
@@ -33,6 +36,15 @@ final class RecordingClicks {
             layer.shadowRadius = 1
             panel.contentView?.layer?.addSublayer(layer)
         }
+    }
+
+    // Resolve this single transparent window before capture. It is the only
+    // exception when the app is excluded, even if highlights start later.
+    func prepareWindow() throws -> CGWindowID {
+        panel.setFrameOrigin(CGPoint(x: bounds.midX - 22, y: bounds.midY - 22))
+        panel.orderFrontRegardless()
+        guard let id = CGWindowID(exactly: panel.windowNumber) else { throw WindowSource.Failure.changed }
+        return id
     }
 
     func install() -> Bool {
@@ -52,6 +64,7 @@ final class RecordingClicks {
             let local = NSEvent.addLocalMonitorForEvents(
                 matching: mask,
                 handler: { [weak self] event in
+                    if event.window === self?.controls { return event }
                     self?.handle(event.type, at: NSEvent.mouseLocation)
                     return event
                 })
@@ -63,6 +76,7 @@ final class RecordingClicks {
     func start() { active = true }
     func stop() {
         active = false
+        held = false
         monitors.forEach { NSEvent.removeMonitor($0) }
         monitors.removeAll()
         dismiss?.cancel()

@@ -41,6 +41,6 @@ if [[ -d "$app/Contents/Helpers" ]]; then
     sign "$app/Contents/Helpers/CropTackProof"
     sign "$app/Contents/Helpers/CropTackClaude"
 fi
-sign "$app"
+codesign --force --sign "$identity" "${opts[@]}" --entitlements Tools/CropTack.entitlements "$app"
 codesign --verify --deep --strict "$app"
 codesign -d -r- "$app"

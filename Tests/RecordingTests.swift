@@ -10,6 +10,20 @@ func testMovieEdits() {
     check(area.source == CGRect(x: 70, y: 160, width: 1200, height: 640), "local display points, top down")
     check(area.pixels(high: false) == CGSize(width: 1920, height: 1024), "standard recording")
     check(area.pixels(high: true) == CGSize(width: 2400, height: 1280), "no upscaling")
+    let barSize = CGSize(width: 360, height: 44)
+    let visible = area.screen.insetBy(dx: 0, dy: 30)
+    for frame in [
+        CGRect(x: -1000, y: 250, width: 700, height: 400),
+        CGRect(x: -1400, y: 100, width: 800, height: 900),
+        CGRect(x: -900, y: 100, width: 800, height: 900),
+        CGRect(x: -1350, y: 100, width: 1200, height: 800),
+        area.screen,
+    ] {
+        let sample = RecordingArea(frame: frame, display: 1, screen: area.screen, scale: 2)
+        let bar = sample.controlFrame(size: barSize, visibleFrame: visible)
+        check(visible.contains(bar) && bar.size == barSize, "recording controls remain accessible")
+        check(bar.intersects(frame) == (frame == area.screen), "try all four sides before overlapping")
+    }
     for mouse in 0...2 {
         let config = area.configuration(high: false, mouse: mouse)
         check(
@@ -71,6 +85,7 @@ func testRecordingWindow() async throws {
     if CommandLine.arguments.contains("inspect") {
         AppLanguage.current = CommandLine.arguments.contains("dark") ? .chinese : .english
     }
+    try await testRecordingMedia()
     let prefs = Settings(Updates())
     prefs.show(page: 4)
     let cards = prefs.contentView!.subviews.flatMap(\.subviews).compactMap { $0 as? NSBox }
@@ -138,7 +153,8 @@ func testRecordingWindow() async throws {
     bar.adjust(left: true, value: 0.35)
     bar.adjust(left: false, value: 1.22)
     await inspect(editor.window!, "movie-editor")
-    buttons.first { $0.title == L10n.movieDelete }!.performClick(nil)
+    let delete = buttons.first { $0.title == L10n.movieDelete }!
+    check(delete.isEnabled && delete.sendAction(delete.action, to: delete.target), "delete selection from editor")
     check(editor.edits == trimmed, "editor applied cut")
     for _ in 0..<60 where !buttons.first(where: { $0.title == L10n.undo })!.isEnabled {
         try await Task.sleep(for: .milliseconds(50))
@@ -176,14 +192,17 @@ func testRecordingWindow() async throws {
         check((error as NSError).code == CocoaError.fileWriteFileExists.rawValue, "destination race")
     }
     let defaults = UserDefaults.standard
+    let oldHighlight = defaults.object(forKey: "movieHighlight")
     let oldMouse = defaults.object(forKey: "movieMouse")
     let oldQuality = defaults.object(forKey: "movieHigh")
     defer {
+        defaults.set(oldHighlight, forKey: "movieHighlight")
         defaults.set(oldMouse, forKey: "movieMouse")
         defaults.set(oldQuality, forKey: "movieHigh")
     }
     defaults.set(true, forKey: Recording.preference)
     defaults.set(2, forKey: "movieMouse")
+    defaults.set(false, forKey: "movieHighlight")
     // Simulate revocation during the countdown without touching the user's permissions.
     var checks = 0
     let revoked = ScreenAccess(preflight: {
@@ -191,42 +210,270 @@ func testRecordingWindow() async throws {
         return checks == 1
     }, verify: { check(false, "cancel must not request permission") })
     revoked.runAlert = { _ in .alertThirdButtonReturn }
-    let blocked = Recording(target, shortcuts: Shortcuts { _ in }, access: revoked) { _, _ in
+    let blocked = Recording(target, shortcuts: Shortcuts { _ in }, access: revoked) { _, _, _ in
         check(false, "no content filter or stream without permission")
-        return filter
+        throw CancellationError()
     }
     blocked.show()
     let setup = NSApp.windows.first { $0.title == L10n.movieTitle && $0.isVisible }!
     let controls = (setup.contentView as! FloatingSurface).controls
     let delay = controls.compactMap { $0 as? NSPopUpButton }.first { $0.toolTip == L10n.movieTimer }!
     delay.selectItem(at: 1)
-    controls.compactMap { $0 as? NSButton }.first { $0.title == L10n.movieStart }!.performClick(nil)
+    controls.compactMap { $0 as? NSButton }.first { $0.accessibilityLabel() == L10n.movieStart }!.performClick(nil)
     for _ in 0..<100 where blocked.phase != .ended { try await Task.sleep(for: .milliseconds(50)) }
     check(blocked.phase == .ended && checks == 2, "permission revoked before the countdown ended")
 
     let access = ScreenAccess(preflight: { true })
-    let options = Recording(target, shortcuts: Shortcuts { _ in }, access: access) { id, _ in
+    let full = RecordingArea(target.screen)!
+    let shortcuts = Shortcuts { _ in }
+    let testKey = CommandLine.arguments.contains("inspect") && CommandLine.arguments.contains("dark")
+    if testKey { shortcuts.install(preferred: .controlOptionShift) }
+    defer { shortcuts.uninstall() }
+    let options = Recording(full, shortcuts: shortcuts, access: access) { id, border, marker in
         check(id == display.displayID, "recording screen")
-        return filter
+        let windows = try await SCShareableContent.currentProcess.windows
+        guard let frame = windows.first(where: { $0.windowID == border }),
+            let ring = windows.first(where: { $0.windowID == marker })
+        else { throw CocoaError(.fileReadUnknown) }
+        // Limit both filters to this process. The blue window stands in for
+        // another app behind CropTack, and the ring stays in both filters.
+        let off = SCContentFilter(display: display, including: [own, ring])
+        let on = SCContentFilter(display: display, including: [own.owningApplication!], exceptingWindows: [frame])
+        off.includeMenuBar = false
+        on.includeMenuBar = false
+        return RecordingFilters(excludingApp: off, includingApp: on)
+    }
+    let menu = NSMenu()
+    menu.autoenablesItems = false
+    options.changed = { [weak options] in
+        menu.removeAllItems()
+        options?.addControls(to: menu)
     }
     var delivered = 0
+    var recorded: MovieFile?
     options.finished = { file, duration in
+        recorded = file
         if file != nil, let duration, duration.seconds > 0 { delivered += 1 }
     }
     options.show()
+    check(menu.items.first?.title == L10n.movieCancel, "cancel setup from the menu")
     if let controls = NSApp.windows.first(where: { $0.title == L10n.movieTitle && $0.isVisible }) {
         await inspect(controls, "movie-options")
-        let buttons = (controls.contentView as! FloatingSurface).controls.compactMap { $0 as? NSButton }
-        buttons.first { $0.title == L10n.movieStart }!.performClick(nil)
+        let view = controls.contentView as! RecordingBar
+        view.more.performClick(nil)
+        try await Task.sleep(for: .milliseconds(350))
+        check(!view.appWindows.isHidden && view.appWindows.state == .off && !view.quality.isHidden
+            && view.quality.itemTitles == ["1080p", "1440p"], "exclude app windows by default before recording")
+        if testKey { view.appWindows.state = .on }
+        await inspect(controls, "movie-setup-expanded")
+        let stop = view.action
+        let effect = view.highlight
+        check(stop.accessibilityLabel() == L10n.movieStart, "explicit start action")
+        stop.performClick(nil)
         for _ in 0..<80 where options.phase != .recording { try await Task.sleep(for: .milliseconds(50)) }
         check(options.phase == .recording, "start recording from panel")
+        check(controls.isVisible && !controls.isKeyWindow && controls.isMovableByWindowBackground,
+              "full-screen recording keeps movable controls without taking focus")
+        check(menu.items.first?.title == L10n.movieStopMenu, "stop comes first")
+        if !testKey { check(menu.items.first?.keyEquivalent == "", "no unregistered shortcut") }
+        check(view.appWindows.isHidden && effect.isHidden, "options stay outside the compact row")
+        check(!view.mic.highlightedTool && !view.speaker.highlightedTool, "silent by default")
+        check(view.speaker.toolTip == L10n.movieSound, "recording tooltip")
+        let row = [view.mic, view.speaker, view.cover, view.more, view.action]
+        for (a, b) in zip(row, row.dropFirst()) {
+            check(a.frame.midY == b.frame.midY && b.frame.midX - a.frame.midX == 34, "toolbar pitch")
+        }
+        await inspect(controls, "movie-compact")
+        // Render synthetic levels on the buttons without enabling capture.
+        view.mic.highlightedTool = true
+        view.speaker.highlightedTool = true
+        view.meter(3, 2)
+        await inspect(controls, "movie-levels")
+        view.mic.highlightedTool = false
+        view.speaker.highlightedTool = false
+        view.meter(0, 0)
+        let compactFrame = controls.frame
+        view.more.performClick(nil)
+        try await Task.sleep(for: .milliseconds(400))
+        check(!effect.isHidden && !view.pointer.isEnabled && !view.quality.isEnabled, "options expand in place")
+        check(!effect.frame.intersects(stop.frame) && effect.frame.width >= effect.fittingSize.width,
+              "highlight switch and stop button fit")
+        check(stop.accessibilityLabel() == L10n.movieStopMenu && stop.keyEquivalent.isEmpty, "explicit stop action")
+        check(controls.frame.width == compactFrame.width && controls.frame.maxY == compactFrame.maxY,
+              "expand vertically below the same toolbar")
+        effect.state = .on
+        check(effect.sendAction(effect.action, to: effect.target), "click highlight switch")
+        check(menu.item(withTitle: L10n.movieHighlight)?.state == .on, "highlight toggle updates the menu")
+        menu.performActionForItem(at: menu.indexOfItem(withTitle: L10n.movieHighlight))
+        check(effect.state == .off && defaults.integer(forKey: "movieMouse") == 2, "session-only change")
+        await inspect(controls, "movie-controls")
+        check(!view.appWindows.isHidden && view.appWindows.accessibilityLabel() == L10n.movieAppWindows
+            && view.bounds.contains(view.appWindows.frame), "app capture switch in second row")
+        let appLabel = view.controls.compactMap { $0 as? NSButton }.first { $0.attributedTitle.string == L10n.movieAppWindows }
+        check(appLabel.map { $0.frame.width >= $0.fittingSize.width } == true, "the full window capture label fits")
+        check(view.appWindows.frame.midX == effect.frame.midX && view.appWindows.frame.maxY < effect.frame.minY
+            && (view.appWindows.state == .on) == testKey, "preserve the chosen capture scope when starting")
+        func includeWindows(_ on: Bool) async throws {
+            view.appWindows.state = on ? .on : .off
+            check(view.appWindows.sendAction(view.appWindows.action, to: view.appWindows.target), "switch window filter")
+            for _ in 0..<60 where !view.appWindows.isEnabled { try await Task.sleep(for: .milliseconds(50)) }
+            check(view.appWindows.isEnabled && controls.isVisible && options.phase == .recording
+                && menu.item(withTitle: L10n.movieControls)?.state == .on, "capture filter leaves desktop controls visible")
+        }
+        if !testKey { try await includeWindows(true) }
+        view.cover.performClick(nil)
+        check(view.cover.highlightedTool && view.cover.toolTip == L10n.movieRestore, "cover the video")
+        try await Task.sleep(for: .milliseconds(350))
+        view.cover.performClick(nil)
+        view.more.performClick(nil)
+        try await Task.sleep(for: .milliseconds(350))
+        check(effect.isHidden && controls.frame.height == DesignTokens.Toolbar.height, "collapse inline options")
+        menu.performActionForItem(at: menu.indexOfItem(withTitle: L10n.movieControls))
+        check(!controls.isVisible && view.appWindows.state == .on && options.phase == .recording, "hide controls without stopping")
+        menu.performActionForItem(at: menu.indexOfItem(withTitle: L10n.movieControls))
+        check(controls.isVisible && options.phase == .recording, "recover controls")
+        // Place a solid blue test window directly behind the controls.
+        let frame = controls.frame
+        panel.setFrame(frame.insetBy(dx: -60, dy: -5), display: true)
+        panel.backgroundColor = .blue
+        panel.displayIfNeeded()
         try await Task.sleep(for: .milliseconds(500))
-        options.stop()
+        // Disable app capture while the same control bar remains on screen.
+        try await includeWindows(false)
+        panel.backgroundColor = .systemBlue
+        panel.displayIfNeeded()
+        try await Task.sleep(for: .milliseconds(550))
+        if testKey { stop.performClick(nil) } else { menu.performActionForItem(at: 0) }
+        check(options.phase == .finishing && menu.items.first?.isEnabled == false, "disable stop while saving")
         options.stop()
         for _ in 0..<80 where options.phase != .ended { try await Task.sleep(for: .milliseconds(50)) }
         check(delivered == 1, "stop finalizes the recording once")
+        let movie = AVURLAsset(url: recorded!.url)
+        let end = try await movie.load(.duration)
+        let sample = AVAssetImageGenerator(asset: movie)
+        sample.requestedTimeToleranceBefore = .zero
+        sample.requestedTimeToleranceAfter = .zero
+        let (image, _) = try await sample.image(at: end - CMTime(value: 1, timescale: 4))
+        let pixels = NSBitmapImageRep(cgImage: image)
+        let y = Int((full.screen.maxY - frame.midY) / full.screen.height * CGFloat(image.height))
+        // Compare to the same encoded color outside the bar, allowing for H.264 and display profiles.
+        let scale = CGFloat(image.width) / full.screen.width
+        let (included, _) = try await sample.image(at: end - CMTime(value: 85, timescale: 100))
+        let stopX = Int((frame.minX + stop.frame.midX - full.screen.minX + 8) * scale)
+        let livePixel = NSBitmapImageRep(cgImage: included).colorAt(x: stopX, y: y)!.usingColorSpace(.sRGB)!
+        check(livePixel.redComponent > livePixel.blueComponent + 0.3, "red stop control captured while enabled")
+        let referenceX = Int((frame.minX - 30 - full.screen.minX) * scale)
+        let reference = pixels.colorAt(x: referenceX, y: y)!.usingColorSpace(.sRGB)!
+        check(reference.blueComponent > reference.redComponent + 0.5, "blue test window captured")
+        let after = pixels.colorAt(x: stopX, y: y)!.usingColorSpace(.sRGB)!
+        check(after.blueComponent > after.redComponent + 0.5, "red stop control removed while still visible")
+        let center = Int((frame.midX - full.screen.minX) * scale)
+        for x in stride(from: center - 30, through: center + 30, by: 3) {
+            let color = pixels.colorAt(x: x, y: y)!.usingColorSpace(.sRGB)!
+            check(abs(color.blueComponent - reference.blueComponent) < 0.08
+                && abs(color.redComponent - reference.redComponent) < 0.08, "control bar excluded from movie")
+        }
     } else {
         check(false, "missing recording options")
     }
     print("Recording, edit and background export PASS")
+}
+
+// Exercise the encoder, levels and cuts without opening either audio device.
+@MainActor
+private func testRecordingMedia() async throws {
+    let config = SCStreamConfiguration()
+    config.width = 320
+    config.height = 180
+    config.capturesAudio = true
+    config.captureMicrophone = true
+    let file = try MovieFile()
+    let writer = try RecordingWriter(config: config, url: file.url)
+    var buffer: CVPixelBuffer?
+    guard CVPixelBufferCreate(nil, 320, 180, kCVPixelFormatType_32BGRA, nil, &buffer) == noErr,
+        let buffer else { throw CocoaError(.fileWriteUnknown) }
+    CVPixelBufferLockBaseAddress(buffer, [])
+    memset(CVPixelBufferGetBaseAddress(buffer)!, 255, CVPixelBufferGetDataSize(buffer))
+    CVPixelBufferUnlockBaseAddress(buffer, [])
+    let start = CMTime(value: 50, timescale: 1)
+    try writer.frame(buffer, at: start)
+    func tone(_ amplitude: Float, _ rate: Double, channels: AVAudioChannelCount, at time: CMTime) throws -> CMSampleBuffer {
+        let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: channels)!
+        let length = AVAudioFrameCount(rate / 10)
+        let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: length)!
+        pcm.frameLength = length
+        for c in 0..<Int(channels) {
+            for n in 0..<Int(length) {
+                pcm.floatChannelData![c][n] = amplitude * Float(sin(Double(n) * 2 * .pi * 440 / rate))
+            }
+        }
+        return try RecordingAudio.sample(pcm, at: time)
+    }
+    for i in 0..<15 {
+        let time = start + CMTime(value: Int64(i), timescale: 10)
+        if i == 5 || i == 10 {
+            try writer.cover(i == 5, at: time)
+            writer.audio.set(.microphone, on: i == 10, at: time)
+        }
+        let mic = try tone(0.6, 44100, channels: 1, at: time)
+        let system = try tone(i < 10 ? 0.01 : 0, 48000, channels: 2, at: time)
+        _ = try writer.receive(mic, type: .microphone)
+        _ = try writer.receive(system, type: .audio)
+        check(writer.audio.level(.microphone) == ((5..<10).contains(i) ? 0 : 3), "gate microphone and meter")
+        check(writer.audio.level(.audio) == (i < 10 ? 1 : 0), "independent speaker meter")
+        check(writer.audio.level(.audio) == 0, "no stale ripple")
+    }
+    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+        do {
+            try writer.finish(at: start + CMTime(value: 15, timescale: 10)) { error in
+                if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+            }
+        } catch { continuation.resume(throwing: error) }
+    }
+    let duration = try await file.duration()
+    check(abs(duration.seconds - 1.5) < 0.06, "extend last still frame")
+    let asset = AVURLAsset(url: file.url)
+    let generator = AVAssetImageGenerator(asset: asset)
+    generator.requestedTimeToleranceBefore = .zero
+    generator.requestedTimeToleranceAfter = .zero
+    for i in [2, 7, 12] {
+        let (cg, _) = try await generator.image(at: CMTime(value: Int64(i), timescale: 10))
+        let color = NSBitmapImageRep(cgImage: cg).colorAt(x: 20, y: 20)!.usingColorSpace(.sRGB)!
+        check(i == 7 ? color.redComponent < 0.1 : color.redComponent > 0.9, "blackout and restore at idle")
+    }
+    let original = MovieEdits(duration: duration)
+    let edits = original.edited(from: 0.4, to: 1.1, keep: false)!
+    let destination = file.url.deletingLastPathComponent().appendingPathComponent("edited.mp4")
+    let job = MovieExport(file: file, original: original, edits: edits, destination: destination, existing: nil)
+    try await job.write { _ in }
+    for movie in [asset, AVURLAsset(url: destination)] {
+        let tracks = try await movie.loadTracks(withMediaType: .audio)
+        check(tracks.count == 1, "one mixed AAC track before and after editing")
+        let range = try await tracks[0].load(.timeRange)
+        let length = try await movie.load(.duration)
+        check(abs(range.duration.seconds - length.seconds) < 0.08, "audio follows the video cuts")
+        let reader = try AVAssetReader(asset: movie)
+        let output = AVAssetReaderTrackOutput(track: tracks[0], outputSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
+            AVLinearPCMIsNonInterleaved: false,
+        ])
+        reader.add(output)
+        check(reader.startReading(), "decode the exported audio")
+        var peaks: [Float] = [0, 0, 0]
+        while let sample = output.copyNextSampleBuffer() {
+            let t = sample.presentationTimeStamp.seconds
+            let index = t < 0.3 ? 0 : (t > length.seconds - 0.3 ? 2 : 1)
+            if index == 1 && abs(t - length.seconds / 2) > 0.08 { continue }
+            guard let block = sample.dataBuffer else { continue }
+            var values = [Float](repeating: 0, count: block.dataLength / MemoryLayout<Float>.size)
+            try values.withUnsafeMutableBytes { try block.copyDataBytes(to: $0) }
+            peaks[index] = max(peaks[index], values.max() ?? 0)
+        }
+        check(reader.status == .completed && peaks[0] > 0.15 && peaks[2] > 0.15, "retain voice on both sides")
+        if movie === asset {
+            check(peaks[1] > 0.002 && peaks[1] < 0.05, "only quiet system audio during microphone mute")
+        } else {
+            check(peaks[1] > 0.15, "quiet middle removed from audio as well as video")
+        }
+    }
 }

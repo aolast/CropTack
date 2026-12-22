@@ -4,14 +4,16 @@ import AppKit
 private func checkFloatingSymbols() {
     let symbols = Tool.allCases.map(\.icon) + CaptureAction.allCases.map { $0.presentation.symbol }
         + ShapeStyle.Kind.allCases.map(\.icon) + PenTip.allCases.map(\.icon)
-    let controls = ["record.circle", "lock.fill", "lock.open", "eyedropper", "checkmark", "plus", "minus", "link", "trash",
+    let controls = ["cursorarrow.click", "rectangle.inset.filled", "mic.slash", "speaker.slash", "speaker", "speaker.wave.1", "speaker.wave.2", "speaker.wave.3",
+                    "eye", "eye.slash", "xmark", "record.circle", "lock.fill", "lock.open", "eyedropper", "checkmark", "plus", "minus", "link", "trash",
                     "macwindow", "arrow.uturn.backward", "arrow.uturn.forward", "minus.magnifyingglass",
                     "plus.magnifyingglass", "arrow.down.right.and.arrow.up.left"]
     var images = (symbols + controls + ["rectangle.dashed", "number", "arrow.left.and.right"]).map { ($0, FloatingSymbol.image($0)!) }
     for name in TextStyle.allCases.map({ $0.presentation.icon }) + ["link"] {
         images.append((name, FloatingSymbol.image(name, size: 13)!))
     }
-    for name in ["chevron.left", "chevron.right"] {
+    for image in RecordingBar.microphones { images.append(("mic", image)) }
+    for name in ["chevron.left", "chevron.right", "chevron.up", "chevron.down", "stop.fill"] {
         images.append((name, FloatingSymbol.image(name, size: 11)!))
     }
     for name in ["chevron.up", "chevron.down"] {

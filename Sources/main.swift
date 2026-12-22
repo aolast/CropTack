@@ -8,6 +8,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var recording: Recording?
     private var movies: MovieLibrary?
     private var defaultIcon: NSImage?
+    private let statusDot = StatusDot()
     private let movieMenu = NSMenu()
     private let access = ScreenAccess()
     private let recovery = Recovery()
@@ -48,7 +49,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             frame.isTemplate = true
             frame.accessibilityDescription = appName
             button.image = frame
-            let dot = StatusDot()
+            let dot = statusDot
             dot.translatesAutoresizingMaskIntoConstraints = false
             button.addSubview(dot)
             NSLayoutConstraint.activate([
@@ -108,6 +109,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for item in menu.items { item.submenu = nil }
         [menu, shortcutMenu, extra, management, engines].forEach { $0.removeAllItems() }
         captureItems.removeAll()
+        if let recording {
+            recording.addControls(to: menu)
+            menu.addItem(.separator())
+        }
         for command in CaptureShortcut.allCases {
             let item = add(command.title, #selector(shoot(_:)), icon: command == .pin ? "pin" : "doc.on.doc")
             item.tag = Int(command.rawValue)
@@ -115,11 +120,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         add(L10n.windowCapture, #selector(window), icon: "macwindow")
         add(L10n.longCapture, #selector(long), icon: "arrow.up.and.down.square")
-        if let recording {
-            let stopping = recording.phase == .finishing
-            let title = stopping ? L10n.movieFinishing : recording.isRunning ? L10n.movieStopMenu : L10n.movieCancel
-            add(title, #selector(stopMovie), icon: "stop.circle").isEnabled = !stopping
-        } else if Recording.enabled {
+        if recording == nil && Recording.enabled {
             add(L10n.movieTitle, #selector(recordArea), icon: "record.circle")
         }
         movieMenu.removeAllItems()
@@ -175,12 +176,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 guard let self else { return }
                 rebuildMenu()
                 pins.forEach { $0.editing?.refreshLanguage(on: $0) }
+                recording?.refreshLanguage()
                 capture.refreshLanguage()
                 pins.forEach { $0.lens?.refreshLanguage() }
             }
             panel.bindings = { [weak self] in self?.failedKeys ?? self?.shortcuts.bindings ?? [] }
             panel.applyBindings = { [weak self] keys in self?.applyKeys(keys) }
-            panel.shortcutLabel = { [weak self] in self?.status.button?.toolTip ?? L10n.shortcuts }
+            panel.shortcutLabel = { [weak self] in self?.shortcutTip ?? L10n.shortcuts }
             panel.access = { [weak self] in self?.checkAccess() }
             panel.speedTestChanged = { [weak self] in self?.rebuildEngines() }
             panel.engineChanged = { [weak self] in self?.changeEngine($0) }
@@ -245,6 +247,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item(#selector(delayed))?.isEnabled = canCapture || delay != nil
         item(#selector(delayed))?.title = delay == nil ? L10n.delay : L10n.cancelDelay
     }
+    private var shortcutTip: String {
+        let keys = shortcuts.bindings
+        return keys.count == 2 ? L10n.keyTooltip(appName, keys[0].display, keys[1].display) : L10n.shortcutTipMissing(appName)
+    }
+
     private func refreshShortcuts() {
         let keys = shortcuts.bindings
         for (command, item) in captureItems {
@@ -254,7 +261,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for item in shortcutMenu.items {
             item.state = !keys.isEmpty && (item.representedObject as? String) == shortcuts.active?.rawValue ? .on : .off
         }
-        status.button?.toolTip = keys.count == 2 ? L10n.keyTooltip(appName, keys[0].display, keys[1].display) : L10n.shortcutTipMissing(appName)
+        let active = recording?.isRunning == true
+        statusDot.isHidden = active
+        status.button?.image = active
+            ? NSImage(systemSymbolName: "stop.circle.fill", accessibilityDescription: appName) : defaultIcon
+        let label = recording.map { L10n.movieSummary(appName, $0.menuTitle) }
+        status.button?.toolTip = label ?? shortcutTip
+        status.button?.setAccessibilityLabel(label ?? appName)
     }
 
     @objc private func changeShortcuts(_ sender: NSMenuItem) {
@@ -398,17 +411,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let area = RecordingArea(frame) else { PinFeedback.notify(L10n.movieTooSmall); return }
         let session = Recording(area, shortcuts: shortcuts, access: access)
         recording = session
-        session.changed = { [weak self, weak session] in
-            guard let self else { return }
-            status.button?.image = session?.isRunning == true
-                ? NSImage(systemSymbolName:"stop.circle.fill",accessibilityDescription:L10n.movieStopMenu) : defaultIcon
-            rebuildMenu()
-        }
+        session.changed = { [weak self] in self?.rebuildMenu() }
         session.back = { [weak self] in self?.start(true,recordingMode:true,restoreArea:frame) }
         session.finished = { [weak self] file,duration in
             guard let self else { return }
             recording = nil
-            status.button?.image = defaultIcon
             if let file, let duration { movies?.preview(file,duration:duration,area:frame) }
             rebuildMenu()
         }

@@ -3,6 +3,7 @@ import AppKit
 /// Nonactivating panels keep their own accent and hover feedback even when inactive.
 class FloatingActionButton: NSButton {
     var primary: Bool { didSet { if primary != oldValue { refresh() } } }
+    var primaryColor: NSColor? { didSet { refresh() } }
     private var hovering = false { didSet { needsDisplay = true } }
 
     init(frame: CGRect, primary: Bool) {
@@ -23,7 +24,7 @@ class FloatingActionButton: NSButton {
         refresh()
     }
     @objc private func refresh() {
-        contentTintColor = primary ? AppColor.accent.foreground : .labelColor
+        contentTintColor = primary ? (primaryColor == nil ? AppColor.accent.foreground : .white) : .labelColor
         needsDisplay = true
     }
 
@@ -70,7 +71,7 @@ final class CaptureButton: FloatingActionButton {
         // Keep the larger, rectangular hit target independent of the visible disk.
         let disk = NSBezierPath(ovalIn: highlightFrame)
         if primary || highlightedTool {
-            let accent = AppColor.accent.color
+            let accent = primaryColor ?? AppColor.accent.color
             (primary ? accent : accent.withAlphaComponent(DesignTokens.Color.selected)).setFill()
             disk.fill()
         }

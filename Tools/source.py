@@ -26,7 +26,7 @@ LLM/Sources/CropTackLLM/*.swift LLM/Sources/CropTackClaude/*.swift LLM/Sources/C
 LLM/Core/Sources/ProofCore/*.swift LLM/Core/Sources/StandardProviders/*.swift LLM/Core/Sources/CropTackProof/*.swift
 LLM/Tests/CropTackLLMTests/*.swift
 Design/*.svg Native/*.mm Native/*.h Native/*.cpp Sources/*.swift Tests/*.swift
-Tools/*.sh Tools/*.py Tools/*.cjs Tools/*.swift Tools/BackendBench/*.py Tools/BackendBench/*.swift
+Tools/CropTack.entitlements Tools/*.sh Tools/*.py Tools/*.cjs Tools/*.swift Tools/BackendBench/*.py Tools/BackendBench/*.swift
 Tools/BackendBench/*.cpp Tools/models.sha256 Tools/PaddleOCR-LICENSE.txt
 Resources/*.lproj/Localizable.strings Resources/*.lproj/InfoPlist.strings
 """.split()
