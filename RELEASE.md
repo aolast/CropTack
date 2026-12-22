@@ -57,7 +57,7 @@ GitHub 发行版使用下述在线组件源。开发或离线安装时可使用�
 
 ### 发版预览
 
-[提交检查和发版预览](.github/workflows/commits.yml) 每 6 小时在主分支读取 GitHub 最新正式版，以公开时间加 72 小时作为常规发版的最早时间。可随时手动运行预览。结果显示在 Actions 运行摘要中，包含是否到期、建议版本、构建号、更新说明草稿与官网提示。此工作流只有读取权限，不创建提交、标签或 Release。
+在主分支手动运行[提交检查和发版预览](.github/workflows/commits.yml)，可随时对照 GitHub 最新正式版检查进度。结果显示在 Actions 运行摘要中，包含是否到期、建议版本、构建号、更新说明草稿与官网提示。此工作流只有读取权限，不创建提交、标签或 Release。
 
 本地用 `make release-plan` 对比第一父链上最近的版本标签和当前 HEAD。若有尚未发布的标签，用 `make release-plan BASE=v0.5.0` 指定上次正式版。本地只读已提交的历史，不推测线上发布时间。
 
@@ -72,6 +72,16 @@ GitHub 发行版使用下述在线组件源。开发或离线安装时可使用�
 | 未识别的提交或 `revert` | 暂停推算，人工核对 |
 
 当前由维护者确认版本和更新说明，核对授权、隐私、兼容性与官网演示，完成下文的实机回归后再发布。紧急修复可直接走原有发布流程。首次过渡时仅将已有的录屏提交 `6fd9b62` 归为 `feat`，无需改写历史。
+
+### 在 Actions 审批发版
+
+[Review CropTack release](.github/workflows/candidate.yml) 每 6 小时检查一次。也可在 `main` 上手动运行，仍需距上次正式版公开满 72 小时。有可发布的提交时，工作流只在临时检出中更新 `Info.plist` 和 `CHANGELOG.md`，检查源码，并在运行摘要中展示候选版本、构建号、更新说明和基准提交。
+
+1. 核对摘要、实机回归和官网准备情况。需要更新中英文说明或演示时，在批准前准备下文的 `codex/pages-<版本>`。
+2. 仓库所有者在 [Actions](https://github.com/aolast/CropTack/actions/workflows/candidate.yml) 选择 **Review deployments**，勾选 `release-tag`，点击 **Approve and deploy**。拒绝或取消不会写入主分支或标签。
+3. 工作流复核审批人、最新正式版、主分支和候选文件。若主分支已更新，旧审批失效，等待下一轮或重新运行检查。核验通过后，工作流用一次原子推送同时更新 `main` 和创建轻量标签，继而触发 [Release CropTack](.github/workflows/release.yml)。请在发布结束前暂停更新 `main`。已有标签或发布中断时检查原运行，避免重复打标签。
+
+一次性设置使用独立的 `release-tag` 环境，仅允许 `main` 分支，指定仓库所有者为必需审批人，允许所有者审批自己发起的运行。把专用写入部署密钥的公钥加入仓库，私钥仅存入该环境的 `RELEASE_DEPLOY_KEY`。只在创建版本标签的规则中放行部署密钥，保留禁止修改和删除标签的规则。[GitHub 规则](https://docs.github.com/en/rest/repos/rules)按类别放行部署密钥，新增任何写入部署密钥前都需重新评估。密钥有本仓库的写入权限，只有审批通过后的推送步骤使用它。无需开通 Actions 创建或审批 PR 的权限。
 
 ### 自动发布
 
@@ -95,7 +105,9 @@ GitHub 发行版使用下述在线组件源。开发或离线安装时可使用�
 
 GitHub 只向有推送权限的调用方[列出发布草稿](https://docs.github.com/en/rest/releases/releases#list-releases)。推送标签后，独立的 `draft` 作业用具有 `contents: write` 权限的短期令牌查询并校验已有草稿。该作业不接触签名密钥，也不执行官网脚本。手动演练跳过草稿查询。发布和官网作业使用各自的短期 GitHub 令牌。
 
-#### 每次发版
+#### 手动发版与共用检查
+
+使用 Actions 审批时，工作流完成版本文件更新和标签推送。以下步骤也可用于紧急手动发布。
 
 1. 更新 `Info.plist` 的版本和构建号，在 `CHANGELOG.md` 顶部写入对应版本。先按上文在有图形会话的 Mac 执行实窗与性能回归。云端执行 `make test` 和正式 OCR 组件隔离安装测试。若 GitHub 托管机直接调用系统 Vision 时遇到已知的文字识别服务错误，测试会明确警告并改用 PP-OCR 验证图像和长图，跳过仅依赖 Vision 文字识别的断言。仍须在实体 Mac 上验证 Vision。其他错误照常中断发布。
 2. 如有功能变化，从最新 `codex/pages` 创建 `codex/pages-<版本>`，同步中英文文案及交互演示，运行 `python3 build.py`，提交并推送该预备分支。预备分支须能从当前官网快进。没有预备分支时，工作流从现有官网更新默认 DMG 链接，重新生成两种语言的页面并做浏览器回归。

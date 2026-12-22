@@ -17,7 +17,7 @@ ROOT_FILES = """
 LLM/Package.swift LLM/Core/Package.swift LLM/Package.resolved
 CHANGELOG.md CONTRIBUTING.md DEVELOPMENT.md GUIDE.md PERFORMANCE.md PRIVACY.md SECURITY.md
 RELEASE.md ROADMAP.md THIRD_PARTY_NOTICES.md WINDOWS.md .github/workflows/release.yml
-.githooks/commit-msg .github/workflows/commits.yml
+.githooks/commit-msg .github/workflows/commits.yml .github/workflows/candidate.yml
 """.split()
 DEMOS = {Path("Media") / (clip + suffix)
          for clip in ("01-capture", "02-edit", "03-zoom", "04-table", "05-scan", "06-scroll")

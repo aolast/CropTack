@@ -1,0 +1,74 @@
+name: Review CropTack release
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Avoid duplicate approvals for one commit. A newer main can get its own review.
+concurrency:
+  group: croptack-candidate-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.repository_id == '1495987929' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tree: ${{ steps.plan.outputs.tree }}
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        name: Check the 72-hour interval and prepare the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 Tools/release_candidate.py
+
+  tag:
+    name: Approve ${{ needs.plan.outputs.tag }} and start publication
+    needs: plan
+    if: needs.plan.outputs.tree != ''
+    environment: release-tag
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: verify
+        name: Rebuild the reviewed tree and verify owner approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWED_TREE: ${{ needs.plan.outputs.tree }}
+        run: python3 Tools/release_candidate.py
+      - name: Push main and its lightweight tag together
+        shell: bash
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+          COMMIT: ${{ steps.verify.outputs.commit }}
+          RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          [[ -n "$RELEASE_DEPLOY_KEY" && "$(git rev-parse "$COMMIT^")" == "$GITHUB_SHA" ]]
+          umask 077
+          keydir=$(mktemp -d)
+          trap 'rm -f "$keydir/identity" "$keydir/hosts"; rmdir "$keydir"' EXIT
+          printf '%s\n' "$RELEASE_DEPLOY_KEY" > "$keydir/identity"
+          unset RELEASE_DEPLOY_KEY
+          curl --fail --silent --show-error https://api.github.com/meta |
+            jq -er '.ssh_keys[] | "github.com " + .' > "$keydir/hosts"
+          export GIT_SSH_COMMAND="ssh -i $keydir/identity -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$keydir/hosts"
+          git push --atomic git@github.com:aolast/CropTack.git "$COMMIT:refs/heads/main" "$COMMIT:refs/tags/$TAG"

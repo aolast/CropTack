@@ -197,6 +197,7 @@ install-hooks:
 	fi
 test-commits:
 	python3 Tools/test-commits.py
+	python3 Tools/test-release-candidate.py
 release-plan:
 	python3 Tools/commits.py plan $(if $(BASE),--base "$(BASE)")
 

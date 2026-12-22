@@ -81,42 +81,71 @@ def candidate(version, commits):
     return None
 
 
-def plan(tag, published_at):
+@dataclass(frozen=True)
+class ReleasePlan:
+    previous: str
+    version: str
+    build: int
+    notes: str
+    breaking: bool
+    homepage: str
+
+    @property
+    def tag(self):
+        return "v" + self.version
+
+
+def eligible_at(published_at):
+    released = datetime.fromisoformat(published_at.replace("Z", "+00:00"))
+    if released.tzinfo is None:
+        raise ValueError("Release time must include a timezone")
+    return released + INTERVAL
+
+
+def release_plan(tag, head="HEAD"):
     if not tag:
         tag = git("describe", "--first-parent", "--tags", "--abbrev=0", "--match", "v[0-9]*").strip()
     match = re.fullmatch(TAG, tag)
     if not match:
         raise ValueError("Expected a release tag vX.Y.Z")
     base = "refs/tags/" + tag
-    subprocess.run(["git", "merge-base", "--is-ancestor", base, "HEAD"], check=True)
+    subprocess.run(["git", "merge-base", "--is-ancestor", base, head], check=True)
     info = plistlib.loads(git("show", f"{base}:Info.plist").encode())
     if info["CFBundleShortVersionString"] != tag[1:]:
         raise ValueError("Tag and released Info.plist disagree")
-    commits = changes(base, "HEAD", planning=True)
-    print(f"{tag} .. {git('rev-parse', '--short', 'HEAD').strip()} ({len(commits)} commits)")
+    commits = changes(base, head, planning=True)
+    print(f"{tag} .. {git('rev-parse', '--short', head).strip()} ({len(commits)} commits)")
     if any(c.kind == "revert" for c in commits):
         raise ValueError("Review reverted changes before deciding the version")
     version = candidate(tuple(map(int, match.groups())), commits)
     if not version:
         print("No release needed")
         return
-    if published_at:
-        released = datetime.fromisoformat(published_at.replace("Z", "+00:00"))
-        if released.tzinfo is None:
-            raise ValueError("Release time must include a timezone")
-        eligible = released + INTERVAL
-        print("72h interval:", "elapsed" if datetime.now(timezone.utc) >= eligible else f"wait until {eligible}")
-    print(f"Proposed build {int(info['CFBundleVersion']) + 1} (manual approval required)")
-    if any(c.breaking for c in commits):
-        print("Review breaking changes and migration instructions")
     visible = [c for c in commits if c.breaking or c.kind in ("feat", "fix", "perf")]
+    homepage = "review" if any(c.homepage == "review" for c in visible) else "none"
     if any(c.homepage == "update" for c in commits):
+        homepage = "update"
+    number = ".".join(map(str, version))
+    notes = f"## {number}\n\n" + "".join(f"- {c.description}\n" for c in visible)
+    return ReleasePlan(tag, number, int(info["CFBundleVersion"]) + 1, notes,
+                       any(c.breaking for c in commits), homepage)
+
+
+def plan(tag, published_at):
+    result = release_plan(tag)
+    if not result:
+        return
+    if published_at:
+        eligible = eligible_at(published_at)
+        print("72h interval:", "elapsed" if datetime.now(timezone.utc) >= eligible else f"wait until {eligible}")
+    print(f"Proposed build {result.build} (manual approval required)")
+    if result.breaking:
+        print("Review breaking changes and migration instructions")
+    if result.homepage == "update":
         print("Update bilingual homepage and demos")
-    elif any(c.homepage == "review" for c in visible):
+    elif result.homepage == "review":
         print("Review homepage impact")
-    print("\n## " + ".".join(map(str, version)) + "\n")
-    for change in visible:
-        print("- " + change.description)
+    print("\n" + result.notes, end="")
 
 
 def main():
