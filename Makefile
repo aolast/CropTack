@@ -182,6 +182,24 @@ run: build
 .PHONY: check-macos
 check-macos: $(PROOF) $(WORKERS)
 	bash Tools/check-macos.sh $(PROOF) $(MLX_NATIVE) $(ORT_NATIVE)
+.PHONY: install-hooks test-commits release-plan
+install-hooks:
+	@test -x .githooks/commit-msg || { echo "Missing executable .githooks/commit-msg" >&2; exit 1; }
+	@set -eu; \
+	if current=$$(git config --get core.hooksPath); then \
+		test "$$current" = .githooks || { echo "Existing core.hooksPath, keep it and chain .githooks/commit-msg" >&2; exit 1; }; \
+	else \
+		for hook in "$$(git rev-parse --git-path hooks)"/*; do \
+			case "$$hook" in *.sample) continue ;; esac; \
+			if test -f "$$hook" && test -x "$$hook"; then echo "Existing hook $$hook, install manually" >&2; exit 1; fi; \
+		done; \
+		git config --local core.hooksPath .githooks; \
+	fi
+test-commits:
+	python3 Tools/test-commits.py
+release-plan:
+	python3 Tools/commits.py plan $(if $(BASE),--base "$(BASE)")
+
 .PHONY: test-dev-instance
 test-dev-instance:
 	python3 Tools/test-dev-instance.py

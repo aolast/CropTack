@@ -17,6 +17,7 @@ ROOT_FILES = """
 LLM/Package.swift LLM/Core/Package.swift LLM/Package.resolved
 CHANGELOG.md CONTRIBUTING.md DEVELOPMENT.md GUIDE.md PERFORMANCE.md PRIVACY.md SECURITY.md
 RELEASE.md ROADMAP.md THIRD_PARTY_NOTICES.md WINDOWS.md .github/workflows/release.yml
+.githooks/commit-msg .github/workflows/commits.yml
 """.split()
 DEMOS = {Path("Media") / (clip + suffix)
          for clip in ("01-capture", "02-edit", "03-zoom", "04-table", "05-scan", "06-scroll")
@@ -94,7 +95,7 @@ def archive(files, version):
                 for path, content in files.items():
                     entry = tarfile.TarInfo(f"{prefix}/{path}")
                     entry.size = len(content)
-                    entry.mode = 0o755 if path.suffix == ".sh" else 0o644
+                    entry.mode = 0o755 if path.suffix == ".sh" or path.parent == Path(".githooks") else 0o644
                     tar.addfile(entry, io.BytesIO(content))
         digest = hashlib.sha256(tmp.read_bytes()).hexdigest()
         checksum = tmp.with_name(tmp.name + ".sha256")

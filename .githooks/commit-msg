@@ -1,0 +1,2 @@
+#!/bin/sh
+exec python3 Tools/commits.py check "$1"
