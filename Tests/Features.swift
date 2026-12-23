@@ -198,10 +198,17 @@ func testFeatures(_ image: CGImage, size: CGSize, engine: Engine) async {
         pin.close()
     }
     let cache = Recovery()
-    cache.keep(rendered, .zero, duration: .milliseconds(30))
+    let lifetime = Duration.milliseconds(30)
+    let start = ContinuousClock.now
+    cache.keep(rendered, .zero, duration: lifetime)
     check(cache.last != nil, "restore available")
-    try? await Task.sleep(for: .milliseconds(60))
-    check(cache.last == nil, "recovery expires")
+    // The expiry task starts its sleep only once it gets time on the main actor.
+    let deadline = start.advanced(by: .seconds(2))
+    while cache.last != nil {
+        check(ContinuousClock.now < deadline, "recovery expires")
+        try? await Task.sleep(for: .milliseconds(5))
+    }
+    check(start.duration(to: .now) >= lifetime, "recovery did not expire early")
     let lines = [(20, 80, "A"), (150, 80, "C"), (20, 30, "B"), (150, 30, "D")].map { x, y, s in
         TextLine(text: s, rect: CGRect(x: x, y: y, width: 60, height: 20), boxes: [nil])
     }
