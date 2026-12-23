@@ -7,8 +7,8 @@
   <meta name="description" content="把截图钉在窗口上方，直接拖选图中文字。识别全程在 Mac 上完成。">
   <script src="language.js"></script>
   <link rel="icon" href="CropTack-dark.svg">
-  <link rel="stylesheet" href="style.css?v=3">
-  <script defer src="site.js?v=5"></script>
+  <link rel="stylesheet" href="style.css?v=4">
+  <script defer src="site.js?v=6"></script>
   <link rel="stylesheet" href="desktop.css?v=7">
   <script type="module" src="desktop.js?v=7"></script>
 </head>
@@ -36,7 +36,7 @@
     <h1>截图置顶， <span>随手取字。</span></h1>
     <p>把截图钉在窗口上方，直接拖选图中文字。识别全程在 Mac 上完成。</p>
     <div class="actions">
-      <a id="download" class="primary" href="https://github.com/aolast/CropTack/releases/download/v0.5.0/CropTack-0.5.0-arm64.dmg" download><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.3 1c.2 1.2-.5 2.7-1.3 3.6-.9 1-2.1 1.7-3.4 1.6-.2-1.3.5-2.7 1.3-3.5C14.7 1.8 16.1 1.1 17.3 1ZM20.9 8.3c-3.6 2.1-3.1 7.1.6 8.5-.6 1.9-2.8 6.3-5 6.3-1.4 0-2.2-.9-3.9-.9-1.7 0-2.7.9-4 .9-2.3 0-5.9-5.6-5.9-10.4 0-3.9 2.5-6.4 5.8-6.4 1.6 0 3.1 1.1 4.1 1.1 1 0 2.8-1.2 4.5-1.2 1.5 0 2.9.6 3.8 2.1Z"/></svg>下载 Mac 版</a>
+      <a id="download" class="primary" href="https://github.com/aolast/CropTack/releases/download/v0.6.1/CropTack-0.6.1-arm64.dmg" download><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.3 1c.2 1.2-.5 2.7-1.3 3.6-.9 1-2.1 1.7-3.4 1.6-.2-1.3.5-2.7 1.3-3.5C14.7 1.8 16.1 1.1 17.3 1ZM20.9 8.3c-3.6 2.1-3.1 7.1.6 8.5-.6 1.9-2.8 6.3-5 6.3-1.4 0-2.2-.9-3.9-.9-1.7 0-2.7.9-4 .9-2.3 0-5.9-5.6-5.9-10.4 0-3.9 2.5-6.4 5.8-6.4 1.6 0 3.1 1.1 4.1 1.1 1 0 2.8-1.2 4.5-1.2 1.5 0 2.9.6 3.8 2.1Z"/></svg>下载 Mac 版</a>
       <a href="#desktop" id="try"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5M12 8v8m-4-4h8"/></svg>在线体验</a>
     </div>
     <small>Apple Silicon  ·  macOS 15.2 及以上</small>
@@ -188,6 +188,15 @@
       <p aria-hidden="true">按 ⌥A 截图，回车贴图。拖选文字，或按住 ⌘ 框选一列，按 ⌘C 复制。可在「设置 → 贴图」将框选键改为 ⌃。</p>
       <div class="player">
         <video src="Media/01-capture.mp4" preload="metadata" controls playsinline muted loop aria-label="按 ⌥A 截图，回车贴图。拖选文字，或按住 ⌘ 框选一列，按 ⌘C 复制。可在「设置 → 贴图」将框选键改为 ⌃。"></video>
+        <details id="recordDemo">
+          <summary>试用录屏控制条</summary>
+          <p>试着分别开关两路声音，或在示例视频播放时临时黑屏。演示只模拟录制，不会访问你的屏幕或麦克风。</p>
+          <div>
+            <button aria-pressed="false" id="demoMic">麦克风</button>
+            <button aria-pressed="false" id="demoAudio">系统声音</button>
+            <button aria-pressed="false" id="demoCover">临时黑屏</button>
+          </div>
+        </details>
         <details id="trim" hidden>
           <summary>试着剪辑这段演示视频</summary>
           <p>拖动视频进度条，分别标记起点和终点，再预览选段。这里只播放示例视频。</p>
@@ -224,7 +233,7 @@
       <h2>常见问题</h2>
       <details><summary>如何安装和开始截图？</summary><p>打开下载的 DMG，将 CropTack 拖入「应用程序」。启动后点击「请求或验证权限」，在 macOS 弹窗中打开系统设置，允许 CropTack 录制屏幕。若未出现弹窗或之前已取消，按 ⌥A 再次截图，选择「打开系统设置」。授权后按 ⌥A 框选，按回车贴图。</p></details>
       <details><summary>怎么更新 CropTack？</summary><p>在菜单栏选择「检查更新」。如果还在用 0.3.0 或更早版本，请先手动安装一次新版。可在「设置 → 通用」关闭自动检查。</p></details>
-      <details><summary>如何录下屏幕上的一小块区域？</summary><p>在「设置 → 通用」打开默认关闭的「实验性录屏」。截图时框选矩形，在添加标注前按 ⌘R，选择「开始录制」。录制范围固定，移入的窗口和通知也会入镜，全程不录音。停止后可以剪掉等待过程，按 ⌘S 在本机后台导出无声 MP4。</p></details>
+      <details><summary>如何录下屏幕上的一小块区域？</summary><p>在「设置 → 通用」打开「实验性录屏」。截图时框选矩形，在添加标注前按 ⌘R，选择「开始录制」。录制范围固定，进入选区的通知也会入镜。要展示贴图和控制条，可开启「录制 CropTack 窗口」。悬浮控制条上的麦克风和系统声音默认关闭，可分别开关。系统声音可能来自选区外的应用。停止后可剪辑，按 ⌘S 导出 MP4。</p></details>
       <details><summary>怎样让贴图跟着原窗口更新？</summary><p>在同一个窗口内框选并贴图，右键选择「实时观看」。即使窗口被挡住，也能看到进度或画面变化。选择「定格当前画面」后就能选字和标注。实时贴图只显示画面，无法操作原窗口。</p></details>
       <details><summary>怎么打开截图里的网址？</summary><p>把指针移到贴图中的网址上预览地址。单击可以修正识别结果，点 ↗ 打开。确认无误时也可以按住 ⌘ 单击直接打开。</p></details>
       <details><summary>复制前能校对识别结果吗？</summary><p>可以。在贴图上选字后按 ⇧⌘E 修改文字，回车复制，Esc 取消。按 ⇧⌘T 可校对表格、调整行列，再把选中区域复制为 TSV、CSV、Markdown、纯文本或 JSON。校对不会改动原图。</p></details>
