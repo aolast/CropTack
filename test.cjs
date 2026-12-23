@@ -210,6 +210,20 @@ async function check(browser, locale, width) {
   await checkCapture(page);
   await page.click('#insert');
   assert.equal(await page.inputValue('#note'),'Booking CT-8274-9316');
+  await page.click('#recordDemo summary');
+  const switches = page.locator('#recordDemo button');
+  const states = () => switches.evaluateAll(list => list.map(b => b.getAttribute('aria-pressed')));
+  assert.deepEqual(await states(), ['false', 'false', 'false']);
+  await page.click('#demoMic');
+  await page.click('#demoAudio');
+  await page.click('#demoMic');
+  await page.click('#demoCover');
+  assert.deepEqual(await states(), ['false', 'true', 'true']);
+  assert.equal(await page.locator('video').evaluate(v => getComputedStyle(v).filter), 'brightness(0)');
+  assert.ok(await page.locator('#recordDemo').evaluate(d => d.scrollWidth <= d.clientWidth));
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('video:not(.covered)');
+  assert.deepEqual(await states(), ['false', 'false', 'false']);
   // Use the bundled clip to mark, preview and reset a range without recording.
   // Python's local server lacks byte ranges. Give Chrome a seekable copy.
   await page.locator('video').evaluate(async video => {

@@ -16,7 +16,12 @@
 "demos" = "See CropTack in action";
 "recordKey" = "Prepare area recording (opt-in)";
 "recordFAQ" = "How do I record part of my screen?";
-"recordInfo" = "In Settings → General, turn on Screen Recording (Experimental). It’s off by default. Select a rectangle before adding annotations, press ⌘R, then choose Start Recording. The area stays fixed, so any alerts or windows that move into it will appear. No audio is recorded. Stop to trim the clip, then press ⌘S to export a silent MP4 in the background on your Mac.";
+"recordInfo" = "In Settings → General, enable Screen Recording (Experimental). Select a rectangle and press ⌘R before adding annotations. Choose Start Recording. The area stays fixed, so notifications can appear. To include pins and controls, enable Record CropTack Windows. On the floating bar, switch the microphone and system audio on or off separately. Both start off. System audio can include apps outside the area. Stop to trim the clip and press ⌘S to export an MP4.";
+"recordDemo" = "Try the recording controls";
+"recordHelp" = "Toggle each sound source or black out the sample video while it plays. These controls simulate recording without accessing your screen or microphone.";
+"demoMic" = "Microphone";
+"demoAudio" = "System audio";
+"demoCover" = "Black out video";
 "trimDemo" = "Try trimming this demo video";
 "trimHelp" = "Use the video timeline to find each end of your clip. Set the start and end, then preview the selection. This only plays the sample video.";
 "markIn" = "Set start (I)";

@@ -120,11 +120,15 @@ footer .brand { color: var(--ink); font-size: 19px }
 }
 
 .player { min-width: 0 }
-#trim { border: 0; font-size: 15px }
-#trim summary { font-size: 16px }
-#trim p { padding-bottom: 6px }
-#trim div { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px }
-#trim button { background: #f5f2ec; font-weight: 550; padding: 7px 12px; border-radius: 10px }
-#trim button:hover { background: #eee7de }
+.player details { border: 0; font-size: 15px }
+.player details summary { font-size: 16px }
+.player details p { padding-bottom: 6px }
+.player details div { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px }
+.player details button { background: #f5f2ec; font-weight: 550; padding: 7px 12px; border-radius: 10px }
+.player details button:hover { background: #eee7de }
 #trim #playRange { color: white; background: #c03d18 }
 #trim output { margin-left: auto; font-variant-numeric: tabular-nums }
+#recordDemo button::before { content: ""; display: inline-block; width: 9px; height: 9px; border: 1.5px solid; border-radius: 50%; margin-right: 7px }
+#recordDemo button[aria-pressed=true] { background: var(--ink); color: white }
+#recordDemo button[aria-pressed=true]::before { background: var(--accent); border-color: var(--accent) }
+.player video.covered { filter: brightness(0) }

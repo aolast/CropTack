@@ -16,6 +16,7 @@ const video = $('video');
 const demos = document.querySelectorAll('[data-clip]');
 function playDemo(button) {
   demos.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+  recordingDemo.open = false;
   endPreview();
   if (video.getAttribute('src') !== button.dataset.clip) video.src = button.dataset.clip;
   video.setAttribute('aria-label', button.querySelector('span').textContent);
@@ -26,6 +27,28 @@ demos.forEach(button => button.onclick = () => playDemo(button));
 new IntersectionObserver(([entry]) => {
   if (!entry.isIntersecting && video.currentTime > 0) video.pause();
 }).observe(video);
+
+// Only the sample video is affected. Never request screen or microphone access.
+const recordingDemo = $('#recordDemo');
+const controls = recordingDemo.querySelectorAll('button');
+for (const button of controls) {
+  button.onclick = () => {
+    const enabled = button.getAttribute('aria-pressed') !== 'true';
+    button.setAttribute('aria-pressed', String(enabled));
+    if (button.id === 'demoCover') video.classList.toggle('covered', enabled);
+  };
+}
+recordingDemo.onkeydown = event => {
+  if (event.key === 'Escape') {
+    recordingDemo.open = false;
+    recordingDemo.querySelector('summary').focus();
+  }
+};
+recordingDemo.ontoggle = () => {
+  if (recordingDemo.open) return;
+  controls.forEach(button => button.setAttribute('aria-pressed', 'false'));
+  video.classList.remove('covered');
+};
 
 // Preview a range of the current demo without changing the original video.
 const trim = $('#trim'), interval = $('#interval');
