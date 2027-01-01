@@ -8,6 +8,8 @@ import subprocess
 import sys
 import tempfile
 
+from check_associations import check_associations
+
 script = Path("Tools/dev-instance.py").resolve()
 env = {key: value for key, value in os.environ.items() if not key.startswith(("GIT_", "MAKE")) and key != "MFLAGS"}
 
@@ -38,7 +40,21 @@ with tempfile.TemporaryDirectory() as temp:
         shutil.copy(name, root)
     (root / "Tools").mkdir()
     shutil.copy(script, root / "Tools")
-    public = plistlib.loads((root / "Info.plist").read_bytes())["CFBundleIdentifier"]
+    info = plistlib.loads((root / "Info.plist").read_bytes())
+    check_associations(info)
+    public = info["CFBundleIdentifier"]
+    # Cover both UTI-based and legacy extension registrations.
+    for declaration in (
+        {"CFBundleTypeRole": "Editor", "LSHandlerRank": "Alternate",
+         "LSItemContentTypes": ["public.mpeg-4", "com.apple.quicktime-movie"]},
+        {"CFBundleTypeRole": "Viewer", "CFBundleTypeExtensions": ["png"]},
+    ):
+        try:
+            check_associations(dict(info, CFBundleDocumentTypes=[declaration]))
+        except SystemExit as error:
+            assert "CFBundleDocumentTypes" in str(error)
+        else:
+            raise AssertionError("File association passed the build check")
     assert settings(root, "DISTRIBUTION=1") == [public, "CropTack", ""]
     assert not (root / ".local").exists()
     number, version = identity(root)

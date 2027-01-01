@@ -11,6 +11,8 @@ import subprocess
 import tarfile
 import tempfile
 
+from check_associations import check_associations
+
 
 ROOT_FILES = """
 .gitignore .swift-format AGENTS.md DESIGN.md DESIGN.en.md Design/guide.html Makefile Info.plist LICENSE README.md README.en.md
@@ -111,6 +113,7 @@ def main():
     args = parser.parse_args()
     files = sources()
     info = plistlib.loads(files[Path("Info.plist")])
+    check_associations(info)
     version = info["CFBundleShortVersionString"]
     build = info["CFBundleVersion"]
     check(re.fullmatch(r"\d+\.\d+\.\d+", version) and re.fullmatch("[1-9][0-9]*", build),

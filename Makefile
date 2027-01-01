@@ -131,7 +131,7 @@ $(APP_TARGET).config: force-configuration
 	@mkdir -p "$$(dirname "$@")"
 	@printf '%s\n' "$$FEED_URL" "$$ED_PUBLIC_KEY" "$$OCR_BASE_URL" "$$SIGN_IDENTITY" "$$DISTRIBUTION" "$$APP_BUNDLE_ID" "$(word 2,$(DEV_INFO))" | shasum -a 256 > "$@.new"
 	@if ! cmp -s "$@.new" "$@"; then mv "$@.new" "$@"; else unlink "$@.new"; fi
-$(BIN): $(APP_TARGET).config $(PROOF) Tools/llm-notices.py
+$(BIN): $(APP_TARGET).config $(PROOF) Tools/llm-notices.py Tools/check_associations.py
 $(BIN): .build/CropTack.icns Design/CropTack-menu.svg $(WEB) $(SOURCES) $(TABLES) Info.plist LICENSE Makefile Tools/localize.py Tools/sign.sh Tools/CropTack.entitlements Tools/check-macos.sh Native/OCRChannel.h
 	@if test -e "$(APP).partial"; then mv "$(APP).partial" "$(APP).partial-$$(date +%s)"; fi
 	mkdir -p $(CONTENTS)/MacOS $(CONTENTS)/Resources $(CONTENTS)/Frameworks $(CONTENTS)/Helpers
@@ -169,6 +169,7 @@ ifneq ($(strip $(OCR_BASE_URL)),)
 	@case "$$OCR_BASE_URL" in https://?*) ;; *) echo "HTTPS OCR source required"; exit 1;; esac
 	plutil -insert CropTackOCRBaseURL -string "$$OCR_BASE_URL" $(CONTENTS)/Info.plist
 endif
+	python3 Tools/check_associations.py $(CONTENTS)/Info.plist
 	$(SWIFT) $(WEB_FLAGS) $(SOURCES) $(CHANNEL) -Xlinker -rpath -Xlinker @executable_path/../Frameworks -o $(CONTENTS)/MacOS/CropTack
 	bash Tools/check-macos.sh $(CONTENTS)/MacOS/CropTack $(CONTENTS)/Helpers/CropTackProof $(CONTENTS)/Helpers/CropTackClaude
 	bash Tools/sign.sh "$(APP).partial"
