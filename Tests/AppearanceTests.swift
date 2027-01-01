@@ -4,12 +4,12 @@ import AppKit
 private func checkFloatingSymbols() {
     let symbols = Tool.allCases.map(\.icon) + CaptureAction.allCases.map { $0.presentation.symbol }
         + ShapeStyle.Kind.allCases.map(\.icon) + PenTip.allCases.map(\.icon)
-    let controls = ["cursorarrow.click", "rectangle.inset.filled", "mic.slash", "speaker.slash", "speaker", "speaker.wave.1", "speaker.wave.2", "speaker.wave.3",
+    let controls = ["ellipsis", "play.fill", "pause.fill", "cursorarrow.click", "rectangle.inset.filled", "mic.slash", "speaker.slash", "speaker", "speaker.wave.1", "speaker.wave.2", "speaker.wave.3",
                     "eye", "eye.slash", "xmark", "record.circle", "lock.fill", "lock.open", "eyedropper", "checkmark", "plus", "minus", "link", "trash",
                     "macwindow", "arrow.uturn.backward", "arrow.uturn.forward", "minus.magnifyingglass",
                     "plus.magnifyingglass", "arrow.down.right.and.arrow.up.left"]
     var images = (symbols + controls + ["rectangle.dashed", "number", "arrow.left.and.right"]).map { ($0, FloatingSymbol.image($0)!) }
-    for name in TextStyle.allCases.map({ $0.presentation.icon }) + ["link"] {
+    for name in TextStyle.allCases.map({ $0.presentation.icon }) + ["link", "doc"] {
         images.append((name, FloatingSymbol.image(name, size: 13)!))
     }
     for image in RecordingBar.microphones { images.append(("mic", image)) }

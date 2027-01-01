@@ -104,12 +104,8 @@ final class Settings: NSWindow {
         NSApp.activate()
         makeKeyAndOrderFront(nil)
     }
-    @discardableResult
-    private func row(_ icon: String, _ text: String, _ detail: String, _ control: NSControl,
-                     tint: AppColor = .accent, accessory: NSButton? = nil) -> NSTextField? {
-        let height: CGFloat = detail.isEmpty ? 50 : 76
-        y -= height
-        let card = NSBox(frame: CGRect(x: 0, y: y, width: body.bounds.width, height: height))
+    private func settingsGroup(_ frame: CGRect) -> NSView {
+        let card = NSBox(frame: frame)
         card.boxType = .custom
         card.titlePosition = .noTitle
         card.contentViewMargins = .zero
@@ -118,7 +114,14 @@ final class Settings: NSWindow {
         card.borderWidth = 0.5
         card.cornerRadius = DesignTokens.Surface.settingsRadius
         body.addSubview(card)
-        let group = card.contentView!
+        return card.contentView!
+    }
+    @discardableResult
+    private func row(_ icon: String, _ text: String, _ detail: String, _ control: NSControl,
+                     tint: AppColor = .accent, accessory: NSButton? = nil) -> NSTextField? {
+        let height: CGFloat = detail.isEmpty ? 50 : 76
+        y -= height
+        let group = settingsGroup(CGRect(x: 0, y: y, width: body.bounds.width, height: height))
         let symbol = SettingsSymbol(frame: CGRect(x: 15, y: height/2-11, width: 22, height: 22), tint: tint)
         symbol.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
         symbol.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 16, weight: .medium)
@@ -131,14 +134,21 @@ final class Settings: NSWindow {
         group.addSubview(control)
         let title = NSTextField(labelWithString: text)
         title.font = DesignTokens.Font.setting
+        let titleInset: CGFloat = 48
+        let titleSpacing: CGFloat = 12
         if let accessory {
             accessory.sizeToFit()
-            accessory.setFrameOrigin(CGPoint(x: control.frame.minX - accessory.frame.width - 14,
+            let right = control.frame.minX - 14
+            if accessory is NSPopUpButton {
+                let room = right - titleInset - titleSpacing - ceil(title.intrinsicContentSize.width)
+                accessory.frame.size.width = min(max(0, room), accessory.frame.width)
+            }
+            accessory.setFrameOrigin(CGPoint(x: right - accessory.frame.width,
                                              y: (height - accessory.frame.height)/2))
             group.addSubview(accessory)
         }
-        let available = (accessory ?? control).frame.minX - 60
-        title.frame = CGRect(x:48, y: detail.isEmpty ? 15 : 45, width:available, height:19)
+        let available = (accessory ?? control).frame.minX - titleInset - titleSpacing
+        title.frame = CGRect(x:titleInset, y: detail.isEmpty ? 15 : 45, width:available, height:19)
         group.addSubview(title)
         y -= 8
         if !detail.isEmpty {
@@ -146,7 +156,7 @@ final class Settings: NSWindow {
             info.font = DesignTokens.Font.caption
             info.textColor = .secondaryLabelColor
             info.toolTip = detail
-            info.frame = CGRect(x:48,y:8,width:available,height:35)
+            info.frame = CGRect(x:titleInset,y:8,width:available,height:35)
             group.addSubview(info)
             return info
         }
@@ -164,7 +174,8 @@ final class Settings: NSWindow {
     }
     private func inverted(_ key: String) -> Bool { key.hasPrefix("disable") || key == "includeIcons" }
 
-    private func buttons(_ choices: [(String, Selector)]) {
+    @discardableResult
+    private func buttons(_ choices: [(String, Selector)]) -> NSStackView {
         let buttons = choices.map { NSButton(title: $0.0, target: self, action: $0.1) }
         let group = NSStackView(views: buttons)
         group.distribution = .fillEqually
@@ -172,6 +183,7 @@ final class Settings: NSWindow {
         group.frame = CGRect(x:0,y:y-34,width:body.bounds.width,height:32)
         body.addSubview(group)
         y -= 42
+        return group
     }
     private func hint(_ text: String, height: CGFloat = 40) {
         let info = NSTextField(wrappingLabelWithString: text)
@@ -325,7 +337,7 @@ final class Settings: NSWindow {
             let approval = status == .requiresApproval ? NSButton(title: L10n.loginSettings, target: self, action: #selector(loginSettings)) : nil
             check("power", L10n.launchLogin, "login", loginFailure ?? (status == .requiresApproval ? L10n.loginApproval : L10n.loginHint),
                   on: status == .enabled || status == .requiresApproval, accessory: approval)
-            check("record.circle", L10n.movieExperiment, Recording.preference)
+            check("record.circle", L10n.movieExperiment, Recording.preference, accessory: movieFolderMenu())
             #if canImport(Sparkle)
             check("arrow.triangle.2.circlepath", L10n.autoCheck, "checkUpdates", updates.available.map { L10n.availableUpdate($0) } ?? L10n.updateWeb, on:updates.automatic)
             buttons([(L10n.checkUpdates,#selector(checkVersion))])
@@ -334,6 +346,69 @@ final class Settings: NSWindow {
             let action = updates.available == nil ? L10n.checkUpdates : L10n.installUpdate
             buttons([(action,#selector(checkVersion)),(L10n.folder,#selector(folder))])
             #endif
+        }
+    }
+    private func movieFolderMenu() -> NSPopUpButton {
+        let folder = MovieSaveFolder(prefs)
+        let popup = NSPopUpButton(frame: .zero, pullsDown: true)
+        let title = L10n.movieSaveLocation(folder.name)
+        popup.addItem(withTitle: title)
+        popup.lineBreakMode = .byTruncatingMiddle
+        popup.toolTip = folder.preferred.path
+        popup.setAccessibilityLabel(title)
+        popup.setAccessibilityHelp(folder.preferred.path)
+        popup.addItem(withTitle: L10n.movieDownloads)
+        popup.lastItem?.target = self
+        popup.lastItem?.action = #selector(useDownloads)
+        popup.lastItem?.state = folder.preferred == MovieSaveFolder.downloads ? .on : .off
+        popup.addItem(withTitle: L10n.movieChooseFolder)
+        popup.lastItem?.target = self
+        popup.lastItem?.action = #selector(chooseMovieFolder)
+        popup.menu?.addItem(.separator())
+        popup.addItem(withTitle: L10n.movieChoosePrefix)
+        popup.lastItem?.target = self
+        popup.lastItem?.action = #selector(chooseMoviePrefix)
+        return popup
+    }
+    @objc private func chooseMoviePrefix() {
+        editMoviePrefix(MovieName.prefix(prefs))
+    }
+    private func editMoviePrefix(_ value: String) {
+        let alert = NSAlert()
+        alert.messageText = L10n.moviePrefix
+        alert.informativeText = MovieName.valid(value)
+            ? L10n.movieNameExample(MovieName.filename(at: Date(), defaults: prefs)) : L10n.moviePrefixInvalid
+        let field = NSTextField(frame: CGRect(x: 0, y: 0, width: 320, height: 24))
+        field.stringValue = value
+        field.placeholderString = MovieName.standard
+        field.setAccessibilityLabel(L10n.moviePrefix)
+        alert.accessoryView = field
+        alert.addButton(withTitle: L10n.done)
+        alert.addButton(withTitle: L10n.cancel)
+        alert.window.initialFirstResponder = field
+        alert.beginSheetModal(for: self) { [weak self] response in
+            guard let self, response == .alertFirstButtonReturn else { return }
+            if !MovieName.setPrefix(field.stringValue, in: prefs) {
+                editMoviePrefix(field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+        }
+    }
+    @objc private func useDownloads() {
+        MovieSaveFolder.choose(MovieSaveFolder.downloads, in: prefs)
+        refreshGeneral()
+    }
+    @objc private func chooseMovieFolder() {
+        let picker = NSOpenPanel()
+        picker.title = L10n.movieChooseFolder
+        picker.canChooseFiles = false
+        picker.canChooseDirectories = true
+        picker.canCreateDirectories = true
+        picker.allowsMultipleSelection = false
+        picker.directoryURL = MovieSaveFolder(prefs).initialDirectory
+        picker.beginSheetModal(for: self) { [weak self] response in
+            guard let self, response == .OK, let url = picker.url else { return }
+            MovieSaveFolder.choose(url, in: prefs)
+            refreshGeneral()
         }
     }
     @objc private func selectLanguage(_ sender: NSPopUpButton) {
@@ -370,14 +445,50 @@ final class Settings: NSWindow {
     func showRecovery() {
         show(page: Page.capture.rawValue)
         body.subviews.forEach { $0.removeFromSuperview() }
-        y = body.bounds.height
-        hint(L10n.recover)
-        let info = NSTextField(wrappingLabelWithString: L10n.recoverDetail(Bundle.main.bundlePath))
-        info.frame = CGRect(x: 8, y: 72, width: 548, height: 208)
+        let width = body.bounds.width
+        let title = NSTextField(labelWithString: L10n.recover)
+        title.font = DesignTokens.Font.heading
+        title.frame = CGRect(x: 8, y: body.bounds.height - 24, width: width - 16, height: 20)
+        body.addSubview(title)
+
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.headIndent = 16
+        paragraph.paragraphSpacing = 12
+        paragraph.lineSpacing = 2
+        let info = NSTextField(wrappingLabelWithString: "")
+        info.attributedStringValue = NSAttributedString(string: L10n.recoverDetail, attributes: [
+            .font: DesignTokens.Font.body, .foregroundColor: NSColor.labelColor, .paragraphStyle: paragraph
+        ])
+        let stepsBottom: CGFloat = 160
+        info.frame = CGRect(x: 8, y: stepsBottom, width: width - 16, height: title.frame.minY - 12 - stepsBottom)
         info.isSelectable = true
         body.addSubview(info)
+
+        let group = settingsGroup(CGRect(x: 0, y: 66, width: width, height: 82))
+        let caption = NSTextField(labelWithString: L10n.recoverApp)
+        caption.font = DesignTokens.Font.caption
+        caption.textColor = .secondaryLabelColor
+        caption.frame = CGRect(x: 12, y: 54, width: width - 24, height: 18)
+        group.addSubview(caption)
+        let scroll = NSTextView.scrollableTextView()
+        scroll.frame = CGRect(x: 12, y: 8, width: width - 24, height: 44)
+        scroll.drawsBackground = false
+        scroll.autohidesScrollers = true
+        let path = scroll.documentView as! NSTextView
+        path.isEditable = false
+        path.isSelectable = true
+        path.drawsBackground = false
+        path.textContainer?.lineFragmentPadding = 0
+        path.font = DesignTokens.Font.body
+        path.textColor = .labelColor
+        path.string = Bundle.main.bundlePath
+        path.setAccessibilityLabel(L10n.recoverApp)
+        group.addSubview(scroll)
         y = 56
-        buttons([(L10n.showInFinder, #selector(revealApp)),(L10n.checkAccess,#selector(permission)),(L10n.close,#selector(reload))])
+        let actions = buttons([(L10n.showInFinder, #selector(revealApp)),
+                               (L10n.recoverCheckAccess, #selector(permission)),
+                               (L10n.close, #selector(reload))])
+        actions.widthAnchor.constraint(equalToConstant: width).isActive = true
     }
     @objc private func revealApp() { NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL]) }
     @objc private func keys() { showKeys() }

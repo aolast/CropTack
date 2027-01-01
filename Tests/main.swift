@@ -325,7 +325,7 @@ func test() async {
         exit(0)
     }
     if quietTests || CommandLine.arguments.contains("full") || CommandLine.arguments.contains("recording") {
-        testMovieEdits()
+        await testMovieEdits()
         if !quietTests {
             do { try await testRecordingWindow() } catch { print("Recording test",error); exit(1) }
             if CommandLine.arguments.contains("recording") { exit(0) }

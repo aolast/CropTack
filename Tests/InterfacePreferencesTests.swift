@@ -67,9 +67,43 @@ func inspectPreferencePages() async {
             out.draw(rep.cgImage!, in: rect)
             try? PNG.data(out.makeImage()!).write(to: URL(fileURLWithPath: ".build/" + name + ".png"))
         }
-        for page in [0,2,3,5] {
+        for page in [0,2,3,4,5] {
             panel.show(page: page)
             await snapshot("prefs-\(lang.rawValue)-\(page)")
+            if page == 4 {
+                panel.contentView!.layoutSubtreeIfNeeded()
+                let cards = panel.contentView!.subviews.flatMap(\.subviews).compactMap { $0 as? NSBox }
+                let controls = cards.flatMap { $0.contentView!.subviews }
+                let toggle = controls.first { $0.identifier?.rawValue == Recording.preference }!
+                let popup = toggle.superview!.subviews.compactMap { $0 as? NSPopUpButton }.first!
+                let title = toggle.superview!.subviews.compactMap { $0 as? NSTextField }.first!
+                check(popup.pullsDown && popup.titleOfSelectedItem != L10n.movieChooseFolder &&
+                      popup.itemArray.filter({ !$0.isSeparatorItem }).map(\.title) ==
+                        [L10n.movieSaveLocation(MovieSaveFolder().name), L10n.movieDownloads,
+                         L10n.movieChooseFolder, L10n.movieChoosePrefix],
+                      "recording save folder and reset are available before enabling recording")
+                check(title.frame.width >= title.intrinsicContentSize.width - 1 &&
+                      title.frame.maxX < popup.frame.minX && popup.frame.maxX < toggle.frame.minX,
+                      "folder control fits between recording label and switch")
+                let before = MovieName.prefix()
+                popup.menu!.performActionForItem(at: popup.numberOfItems - 1)
+                try? await Task.sleep(for: .milliseconds(300))
+                let sheet = panel.attachedSheet!
+                check(sheet.firstResponder is NSTextView, "filename prefix can be edited from the keyboard")
+                func cancelButton(_ view: NSView) -> NSButton? {
+                    if let button = view as? NSButton, button.title == L10n.cancel { return button }
+                    for child in view.subviews {
+                        if let button = cancelButton(child) { return button }
+                    }
+                    return nil
+                }
+                (sheet.firstResponder as? NSTextView)?.string = "Discard this draft"
+                cancelButton(sheet.contentView!)?.performClick(nil)
+                for _ in 0..<30 where panel.attachedSheet != nil {
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+                check(panel.attachedSheet == nil && MovieName.prefix() == before, "cancel preserves the prefix")
+            }
             if page == 2 {
                 let old = UserDefaults.standard.object(forKey: TextAreaModifier.key)
                 defer { UserDefaults.standard.set(old, forKey: TextAreaModifier.key) }
@@ -116,6 +150,28 @@ func inspectPreferencePages() async {
             if page == 0 {
                 panel.showGuideSettings()
                 await snapshot("prefs-\(lang.rawValue)-guides")
+                panel.showRecovery()
+                panel.contentView!.layoutSubtreeIfNeeded()
+                await snapshot("prefs-\(lang.rawValue)-recovery")
+                let views = panel.contentView!.subviews.flatMap(\.subviews)
+                let steps = views.compactMap { $0 as? NSTextField }.first { $0.stringValue == L10n.recoverDetail }!
+                let card = views.compactMap { $0 as? NSBox }.first!
+                let scroll = card.contentView!.subviews.compactMap { $0 as? NSScrollView }.first!
+                let path = scroll.documentView as! NSTextView
+                let actions = views.compactMap { $0 as? NSStackView }.first!
+                let buttons = actions.arrangedSubviews.compactMap { $0 as? NSButton }
+                check(steps.cell!.cellSize(forBounds: steps.bounds).height <= steps.bounds.height &&
+                      steps.frame.minY > card.frame.maxY && card.frame.minY > actions.frame.maxY,
+                      "recovery steps, path and actions fit on separate rows")
+                check(path.string == Bundle.main.bundlePath && path.isSelectable && !path.isEditable,
+                      "recovery path can be copied independently")
+                check(buttons.map(\.title) == [L10n.showInFinder, L10n.recoverCheckAccess, L10n.close] &&
+                      actions.distribution == .fillEqually, "preserve recovery action order and widths")
+                check(actions.superview!.bounds.contains(actions.frame) &&
+                      buttons.allSatisfy { $0.frame.width >= $0.intrinsicContentSize.width - 1 },
+                      "all three localized recovery actions fit")
+                buttons.last!.performClick(nil)
+                check(card.superview == nil, "Close returns to capture settings")
             }
         }
         panel.close()

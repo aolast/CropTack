@@ -6,7 +6,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let capture = Capture()
     private var recording: Recording?
-    private var movies: MovieLibrary?
+    private lazy var movies: MovieLibrary = {
+        let library = MovieLibrary { [weak self] in self?.recording != nil || self?.capture.active == true }
+        library.changed = { [weak self] in self?.rebuildMenu() }
+        library.retake = { [weak self] area in self?.prepareMovie(area) }
+        return library
+    }()
     private var defaultIcon: NSImage?
     private let statusDot = StatusDot()
     private let movieMenu = NSMenu()
@@ -62,6 +67,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             status.button?.image = NSImage(systemSymbolName: "pin.square", accessibilityDescription: appName)
         }
         defaultIcon = status.button?.image
+        for event in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification,
+                      NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.activeSpaceDidChangeNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(stopMovie), name:event, object:nil)
+        }
         configureMovies()
         let preferred = prefs.string(forKey: "shortcutPair").flatMap(ShortcutPair.init)
         let custom = prefs.data(forKey: "customKeys").flatMap { try? JSONDecoder().decode([Binding].self, from: $0) }
@@ -74,7 +83,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updates.ready = { [weak self] in
             guard let self else { return false }
             return installer.installing == nil && !PNG.isSaving && pins.isEmpty && !capture.active && recording == nil
-                && movies?.busy != true && delay == nil && NSApp.modalWindow == nil
+                && !movies.busy && delay == nil && NSApp.modalWindow == nil
         }
         updates.suspend = { [weak self] in
             self?.updating = true
@@ -123,11 +132,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if recording == nil && Recording.enabled {
             add(L10n.movieTitle, #selector(recordArea), icon: "record.circle")
         }
-        movieMenu.removeAllItems()
-        if movies?.busy == true || (Recording.enabled && movies?.hasMenu == true) {
-            movies?.populate(movieMenu)
-            add(L10n.movieJobs,nil,icon:"film").submenu = movieMenu
-        }
+        movies.populate(movieMenu)
+        add(L10n.movieJobs, nil, icon: "film").submenu = movieMenu
         add(L10n.repeatCapture, #selector(repeatLast), icon: "arrow.clockwise", to: extra)
         add(L10n.fixedCapture, #selector(fixedSize), icon: "aspectratio", to: extra)
         add(L10n.delay, #selector(delayed), icon: "timer", to: extra)
@@ -177,6 +183,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 rebuildMenu()
                 pins.forEach { $0.editing?.refreshLanguage(on: $0) }
                 recording?.refreshLanguage()
+                movies.refreshLanguage()
                 capture.refreshLanguage()
                 pins.forEach { $0.lens?.refreshLanguage() }
             }
@@ -217,7 +224,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
     func menuNeedsUpdate(_ menu: NSMenu) {
-        movies?.populate(movieMenu)
+        movies.populate(movieMenu)
         func item(_ action: Selector) -> NSMenuItem? {
             (menu.items + extra.items + management.items).first { $0.action == action }
         }
@@ -384,22 +391,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
     @objc private func clearPins() { pins.forEach { $0.close() } }
+
     private func configureMovies() {
-        movies?.editors.forEach { $0.refresh() }
+        movies.editors.forEach { $0.refresh() }
         guard Recording.enabled else {
             capture.onRecord = nil
             recording?.stop()
             return
-        }
-        if movies == nil {
-            let library = MovieLibrary { [weak self] in self?.recording != nil || self?.capture.active == true }
-            library.changed = { [weak self] in self?.rebuildMenu() }
-            library.retake = { [weak self] area in self?.prepareMovie(area) }
-            movies = library
-            for event in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification,
-                          NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.activeSpaceDidChangeNotification] {
-                NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(stopMovie), name:event, object:nil)
-            }
         }
         capture.onRecord = { [weak self] in self?.prepareMovie($0) }
     }
@@ -416,7 +414,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         session.finished = { [weak self] file,duration in
             guard let self else { return }
             recording = nil
-            if let file, let duration { movies?.preview(file,duration:duration,area:frame) }
+            if let file, let duration { movies.preview(file,duration:duration,area:frame) }
             rebuildMenu()
         }
         session.show()
@@ -426,7 +424,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if let recording { recording.stop(); return .terminateCancel }
-        guard movies?.canQuit() != false else { return .terminateCancel }
+        guard movies.canQuit() else { return .terminateCancel }
         shortcuts.uninstall()
         delay?.cancel()
         warmup?.cancel()

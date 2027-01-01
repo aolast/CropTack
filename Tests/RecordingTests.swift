@@ -3,7 +3,8 @@ import AppKit
 @preconcurrency import ScreenCaptureKit
 
 @MainActor
-func testMovieEdits() {
+func testMovieEdits() async {
+    await testMovieSaveFolder()
     let area = RecordingArea(
         frame: CGRect(x: -1370, y: 200, width: 1200, height: 640), display: 1,
         screen: CGRect(x: -1440, y: 100, width: 1440, height: 900), scale: 2)
@@ -79,6 +80,75 @@ func testMovieEdits() {
 }
 
 @MainActor
+private func testMovieSaveFolder() async {
+    let suite = "CropTack.movieFolder." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+    check(MovieSaveFolder(defaults).initialDirectory == downloads, "MP4 saves start in Downloads")
+    do {
+        let temp = try MovieFile()
+        defer { withExtendedLifetime(temp) {} }
+        let folder = temp.url.deletingLastPathComponent().appendingPathComponent("100% Clips", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        MovieSaveFolder.choose(folder, in: defaults)
+        let chosen = MovieSaveFolder(defaults)
+        check(chosen.initialDirectory.path == folder.path && chosen.name == "100% Clips", "persist custom folder")
+        let date = Date()
+        let name = MovieName.filename(at: date, defaults: defaults)
+        check(name.range(of: #"^CropTack \d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2}\.mp4$"#,
+                         options: .regularExpression) != nil, "human-readable timestamp")
+        check(MovieName.setPrefix("  演示 100%  ", in: defaults), "custom prefix")
+        for invalid in ["../escape", ".hidden", "bad:name", "a\nb", String(repeating: "x", count: 41)] {
+            check(!MovieName.setPrefix(invalid, in: defaults), "reject unsafe filename")
+        }
+        let next = try MovieFile(start: date, defaults: defaults)
+        check(next.url.lastPathComponent == name.replacingOccurrences(of: "CropTack", with: "演示 100%"),
+              "recording uses trimmed prefix and recording time")
+        check(MovieName.setPrefix("", in: defaults) && MovieName.prefix(defaults) == "CropTack", "reset prefix")
+        check(!next.url.path.hasPrefix(folder.path), "unsaved video stays outside the export folder")
+        let bytes = Data("working copy".utf8)
+        try bytes.write(to: next.url)
+        let first = try await next.saveOriginal(in: folder, fallback: folder)
+        let sentinel = Data("existing original".utf8)
+        try sentinel.write(to: first)
+        let second = try await next.saveOriginal(in: folder, fallback: folder)
+        check(second.lastPathComponent.hasSuffix(" (2).mp4"), "collision creates a numbered file")
+        check(try Data(contentsOf: first) == sentinel, "never overwrite the older file")
+        check(try Data(contentsOf: second) == bytes, "original saved without re-encoding")
+        let missing = folder.appendingPathComponent("missing", isDirectory: true)
+        let backup = try await next.saveOriginal(in: missing, fallback: folder)
+        check(backup.lastPathComponent.hasSuffix(" (3).mp4"), "offline folder falls back to Downloads")
+        do {
+            _ = try await next.saveOriginal(in: missing, fallback: missing)
+            check(false, "could not save to missing folder")
+        } catch {
+            check(try Data(contentsOf: next.url) == bytes, "failure leaves working copy intact")
+        }
+        check(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 3, "no staging files")
+        let history = MovieHistory(defaults)
+        history.record(first, duration: 30, kind: .recording)
+        history.record(second, duration: 25, kind: .edit)
+        history.record(first, duration: 10, kind: .copy)
+        let restored = MovieHistory(defaults)
+        check(restored.entries.map(\.kind) == [.copy, .edit] && restored.entries.first?.duration == 10,
+              "history persists in save order and deduplicates by path")
+        restored.remove(first)
+        check(MovieHistory(defaults).entries.count == 1, "removed entry stays out of history")
+        check(try Data(contentsOf: first) == sentinel, "removing a history entry keeps the file")
+        try FileManager.default.removeItem(at: folder)
+        check(chosen.initialDirectory == downloads && MovieSaveFolder(defaults).preferred == chosen.preferred,
+              "missing folder falls back to Downloads without forgetting the preference")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        check(MovieSaveFolder(defaults).initialDirectory.path == folder.path, "reuse the folder when available again")
+        MovieSaveFolder.choose(downloads, in: defaults)
+        check(MovieSaveFolder(defaults).preferred == downloads, "reset the recording folder")
+    } catch {
+        check(false, "recording save directory fixture: \(error)")
+    }
+}
+
+@MainActor
 func testRecordingWindow() async throws {
     let previousLanguage = AppLanguage.current
     defer { AppLanguage.current = previousLanguage }
@@ -141,31 +211,71 @@ func testRecordingWindow() async throws {
     let trimmed = original.edited(from: 0.35, to: 1.22, keep: false)!
     let dest = file.url.deletingLastPathComponent().appendingPathComponent("output.mp4")
     let job = MovieExport(file: file, original: original, edits: trimmed, destination: dest, existing: nil)
-    let library = MovieLibrary { false }
-    library.preview(file, duration: duration, area: target.frame)
+    let suite = "CropTack.history." + UUID().uuidString
+    let historyDefaults = UserDefaults(suiteName: suite)!
+    defer { historyDefaults.removePersistentDomain(forName: suite) }
+    let history = MovieHistory(historyDefaults)
+    let library = MovieLibrary(history: history) { false }
+    let folder = file.url.deletingLastPathComponent().appendingPathComponent("test-output", isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+    library.preview(file, duration: duration, area: target.frame, folder: folder, fallback: folder)
     let editor = library.editors[0]
+    for _ in 0..<100 where file.savingOriginal { try await Task.sleep(for: .milliseconds(50)) }
+    let savedURL = folder.appendingPathComponent(file.url.lastPathComponent)
+    check(file.savedOriginal == savedURL && editor.saved && editor.windowShouldClose(editor.window!),
+          "auto-save without a panel, original closes without discarding")
+    let originalBytes = try Data(contentsOf: file.url)
+    check(try Data(contentsOf: savedURL) == originalBytes, "automatic save is the complete original")
     let root = editor.window!.contentView!
-    let buttons = root.subviews.compactMap { $0 as? NSButton }
-    let edit = buttons.first { $0.title == L10n.movieEdit }!
-    for _ in 0..<60 where !edit.isEnabled { try await Task.sleep(for: .milliseconds(50)) }
-    edit.performClick(nil)
-    let bar = root.subviews.compactMap { $0 as? MovieTimeline }.first!
+    let editorControls = root.subviews.compactMap { $0 as? FloatingSurface }.flatMap(\.controls)
+    let buttons = editorControls.compactMap { $0 as? NSButton }
+    let bar = editorControls.compactMap { $0 as? MovieTimeline }.first!
+    for _ in 0..<80 where !bar.enabled { try await Task.sleep(for: .milliseconds(50)) }
+    func tool(_ title: String) -> NSButton { buttons.first { $0.accessibilityLabel() == title }! }
+    let delete = tool(L10n.movieDelete), previous = tool(L10n.undo), next = tool(L10n.redo)
+    let more = tool(L10n.movieMore)
+    let actions = [previous, next, delete, more]
+    for (left, right) in zip(actions, actions.dropFirst()) {
+        check(right.frame.midX - left.frame.midX == DesignTokens.Toolbar.pitch && left.frame.midY == right.frame.midY,
+              "editor actions share toolbar pitch and center")
+    }
+    let drag = tool(L10n.movieDrag("MP4"))
+    check(!bar.isHidden && bar.full && !delete.isEnabled && !drag.isHidden, "full recording opens ready to drag")
+    check(buttons.contains { $0.title == L10n.movieSaveCopy }, "save a copy of original")
+    editor.window!.appearance = NSAppearance(named: .aqua)
+    await inspect(editor.window!, "movie-editor-full")
     bar.adjust(left: true, value: 0.35)
     bar.adjust(left: false, value: 1.22)
+    check(editor.output == original.edited(from: 0.35, to: 1.22, keep: true) && editor.edits == original,
+          "non-destructive range export")
+    check(drag.isHidden && buttons.contains { $0.title == L10n.movieExportSelection },
+          "a partial range cannot drag the full recording")
     await inspect(editor.window!, "movie-editor")
-    let delete = buttons.first { $0.title == L10n.movieDelete }!
+    let editorLanguage = AppLanguage.current
+    AppLanguage.current = .chinese
+    editor.window!.appearance = NSAppearance(named: .darkAqua)
+    library.refreshLanguage()
+    check(buttons.contains { $0.title == L10n.movieExportSelection }, "refresh selected range language")
+    await inspect(editor.window!, "movie-editor-zh")
+    let hover = NSEvent.enterExitEvent(with: .mouseEntered, location: .zero, modifierFlags: [], timestamp: 0,
+        windowNumber: editor.window!.windowNumber, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)!
+    editor.mouseEntered(with: hover)
+    check(bar.previewDeletion, "trash hover previews the affected range")
+    await inspect(editor.window!, "movie-delete")
+    editor.mouseExited(with: hover)
+    AppLanguage.current = editorLanguage
+    library.refreshLanguage()
+    check(!bar.previewDeletion, "leaving trash restores normal selection")
     check(delete.isEnabled && delete.sendAction(delete.action, to: delete.target), "delete selection from editor")
-    check(editor.edits == trimmed, "editor applied cut")
-    for _ in 0..<60 where !buttons.first(where: { $0.title == L10n.undo })!.isEnabled {
-        try await Task.sleep(for: .milliseconds(50))
-    }
-    buttons.first { $0.title == L10n.undo }!.performClick(nil)
-    check(editor.edits == original, "undo restores recording")
-    for _ in 0..<60 where !buttons.first(where: { $0.title == L10n.redo })!.isEnabled {
-        try await Task.sleep(for: .milliseconds(50))
-    }
-    buttons.first { $0.title == L10n.redo }!.performClick(nil)
-    check(editor.edits == trimmed, "redo reapplies cut")
+    check(editor.edits == trimmed && bar.full && !delete.isEnabled, "editor cuts and selects the remainder")
+    check(!editor.saved, "preserve unsaved edit confirmation")
+    for _ in 0..<60 where !previous.isEnabled { try await Task.sleep(for: .milliseconds(50)) }
+    previous.performClick(nil)
+    check(editor.edits == original && editor.saved && bar.start == 0.35 && bar.end == 1.22,
+          "undo restores saved recording and both handles")
+    for _ in 0..<60 where !next.isEnabled { try await Task.sleep(for: .milliseconds(50)) }
+    next.performClick(nil)
+    check(editor.edits == trimmed && bar.full, "redo reapplies cut")
     editor.submitExport(job)
     check(editor.saved && editor.windowShouldClose(editor.window!), "export owns pending edit")
     editor.close()
@@ -188,6 +298,27 @@ func testRecordingWindow() async throws {
         sawBlue = sawBlue || color.blueComponent > 0.7
     }
     check(sawGreen && sawBlue, "retained both sides of edit")
+    check(try Data(contentsOf: savedURL) == originalBytes, "background edit leaves original untouched")
+    check(MovieHistory(historyDefaults).entries.map(\.kind) == [.edit, .recording], "history includes closed exports")
+    try await testHistoryWindow(library, history: history, original: savedURL)
+    for writable in [true, false] {
+        let working = try MovieFile()
+        try originalBytes.write(to: working.url)
+        let destination = folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        if writable { try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: false) }
+        library.preview(working, duration: duration, area: target.frame, folder: destination, fallback: destination)
+        library.editors[0].close()
+        check(library.busy, "closing a preview leaves the automatic save running")
+        for _ in 0..<100 where working.savingOriginal { try await Task.sleep(for: .milliseconds(50)) }
+        if writable {
+            check(!library.busy && working.savedOriginal != nil, "closed preview still saves original")
+        } else {
+            check(library.editors.count == 1 && !library.editors[0].saved, "failed save restores the preview")
+            check(history.entries.count == 3, "failed saves do not create history")
+            check(try Data(contentsOf: working.url) == originalBytes, "preview retains the complete recording")
+            library.editors[0].close()
+        }
+    }
     do { try await job.write { _ in }; check(false, "overwrote new destination") } catch {
         check((error as NSError).code == CocoaError.fileWriteFileExists.rawValue, "destination race")
     }
@@ -446,6 +577,7 @@ private func testRecordingMedia() async throws {
     let destination = file.url.deletingLastPathComponent().appendingPathComponent("edited.mp4")
     let job = MovieExport(file: file, original: original, edits: edits, destination: destination, existing: nil)
     try await job.write { _ in }
+    try await testMovieImport(asset, original: original, folder: file.url.deletingLastPathComponent())
     for movie in [asset, AVURLAsset(url: destination)] {
         let tracks = try await movie.loadTracks(withMediaType: .audio)
         check(tracks.count == 1, "one mixed AAC track before and after editing")
@@ -476,4 +608,156 @@ private func testRecordingMedia() async throws {
             check(peaks[1] > 0.15, "quiet middle removed from audio as well as video")
         }
     }
+}
+
+@MainActor
+private func testHistoryWindow(_ library: MovieLibrary, history: MovieHistory, original: URL) async throws {
+    let menu = NSMenu()
+    library.populate(menu)
+    check(menu.items.prefix(2).map(\.title) == [L10n.movieHistory, L10n.movieOpen], "video menu entry points")
+    menu.performActionForItem(at: 0)
+    let window = NSApp.windows.compactMap { $0 as? MovieHistoryWindow }.first { $0.isVisible }!
+    defer { window.close() }
+    let controls = window.contentView!.subviews
+    let table = controls.compactMap { ($0 as? NSScrollView)?.documentView as? NSTableView }.first!
+    let search = controls.compactMap { $0 as? NSSearchField }.first!
+    func click(_ title: String) {
+        controls.compactMap { $0 as? NSButton }.first { $0.title == title }!.performClick(nil)
+    }
+    let language = AppLanguage.current
+    for (lang, appearance) in [(AppLanguage.english, NSAppearance.Name.aqua), (.chinese, .darkAqua)] {
+        AppLanguage.current = lang
+        window.appearance = NSAppearance(named: appearance)
+        library.refreshLanguage()
+        check(table.numberOfRows == 2 && window.title == L10n.movieHistory, "localized history")
+        await inspect(window, "history-" + lang.rawValue)
+        window.setContentSize(window.contentMinSize)
+        window.displayIfNeeded()
+        await inspect(window, "history-small-" + lang.rawValue)
+        check(table.rect(ofColumn: 0).maxX <= table.visibleRect.maxX + 1, "history fits narrow window")
+        window.setContentSize(CGSize(width: 620, height: 444))
+    }
+    AppLanguage.current = language
+    library.refreshLanguage()
+    search.stringValue = original.lastPathComponent
+    window.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+    check(table.numberOfRows == 1, "filter by filename")
+    click(L10n.movieForget)
+    check(history.entries.count == 1 && table.numberOfRows == 0, "remove filtered result")
+    click(L10n.undo)
+    check(history.entries.count == 2 && table.numberOfRows == 1, "restore removed entry")
+    click(L10n.movieEdit)
+    for _ in 0..<80 where library.editors.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+    check(library.editors.count == 1 && library.editors[0].saved, "open a saved MP4 as an editor")
+    try await library.openVideo(original)
+    check(library.editors.count == 1 && history.entries.count == 2, "reuse editor without another auto-save")
+    library.editors[0].close()
+}
+
+@MainActor
+private func testMovieImport(_ source: AVAsset, original: MovieEdits, folder: URL) async throws {
+    let suite = "CropTack.import." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let history = MovieHistory(defaults)
+    let library = MovieLibrary(history: history) { false }
+    let missing = folder.appendingPathComponent("absent.mp4")
+    do { try await library.openVideo(missing); check(false, "missing movie opened") }
+    catch MovieLibrary.OpenError.missing {}
+    try Data("not video".utf8).write(to: missing)
+    do { try await library.openVideo(missing); check(false, "invalid movie opened") }
+    catch MovieLibrary.OpenError.unsupported {}
+    let track = try await source.loadTracks(withMediaType: .video)[0]
+    let sound = try await source.loadTracks(withMediaType: .audio)[0]
+    let rotated = try original.composition(track: track, sound: sound,
+        transform: CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 180, ty: 0))
+    let url = folder.appendingPathComponent("Portrait.MOV")
+    let session = AVAssetExportSession(asset: rotated, presetName: AVAssetExportPresetPassthrough)!
+    try await session.export(to: url, as: .mov)
+    let bytes = try Data(contentsOf: url)
+    try await library.openVideo(url)
+    let editor = library.editors[0]
+    let controls = editor.window!.contentView!.subviews.compactMap { $0 as? FloatingSurface }.flatMap(\.controls)
+    let timeline = controls.compactMap { $0 as? MovieTimeline }.first!
+    for _ in 0..<60 where !timeline.enabled { try await Task.sleep(for: .milliseconds(50)) }
+    check(editor.saved && !timeline.isHidden && timeline.duration > 1, "MOV opens directly into editing")
+    let buttons = controls.compactMap { $0 as? NSButton }
+    let drag = buttons.first { $0.accessibilityLabel() == L10n.movieDrag("MOV") }!
+    func key(_ code: UInt16, _ text: String, flags: NSEvent.ModifierFlags = []) {
+        let window = editor.window!
+        window.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text,
+            isARepeat: false, keyCode: code)!)
+    }
+    let scrubber = controls.compactMap { $0 as? NSSlider }.first!
+    func mark(_ time: Double, code: UInt16, text: String) {
+        scrubber.doubleValue = time
+        _ = scrubber.sendAction(scrubber.action, to: scrubber.target)
+        key(code, text)
+    }
+    mark(0.4, code: 34, text: "i")
+    mark(1.1, code: 31, text: "o")
+    check(timeline.start == 0.4 && timeline.end == 1.1, "I and O align handles to playhead")
+    let x = 9 + (timeline.bounds.width - 18) * timeline.start / timeline.duration
+    func mouse(_ type: NSEvent.EventType, _ offset: CGFloat) -> NSEvent {
+        let point = timeline.convert(CGPoint(x: x + offset, y: timeline.bounds.midY), to: nil)
+        return NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 0,
+            windowNumber: editor.window!.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+    }
+    timeline.mouseDown(with: mouse(.leftMouseDown, 0))
+    timeline.mouseDragged(with: mouse(.leftMouseDragged, 24))
+    check(timeline.start > 0.4, "drag a handle")
+    key(53, "\u{1b}")
+    check(!timeline.dragging && timeline.start == 0.4 && timeline.time == 1.1, "escape cancels range drag")
+    check(drag.isHidden, "hide unmatched MOV")
+    key(49, " ")
+    check(timeline.time == 0.4 && buttons.contains { $0.accessibilityLabel() == L10n.moviePause },
+          "play from selection start when positioned on its end")
+    for _ in 0..<60 where !buttons.contains(where: { $0.accessibilityLabel() == L10n.moviePlay }) {
+        try await Task.sleep(for: .milliseconds(50))
+    }
+    check(abs(timeline.time - 1.1) < 0.01 && buttons.contains { $0.accessibilityLabel() == L10n.moviePlay },
+          "play selection stops at its end")
+    let selected = editor.output!
+    let clip = folder.appendingPathComponent("range.mp4")
+    let saveRange = MovieExport(file: editor.file, original: editor.original, edits: selected, destination: clip, existing: nil)
+    editor.submitExport(saveRange)
+    for _ in 0..<200 where !library.jobs.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+    let rangeDuration = try await AVURLAsset(url: clip).load(.duration)
+    check(abs(rangeDuration.seconds - 0.7) < 0.1 && !drag.isHidden && drag.toolTip == clip.path,
+          "drag is bound to exported selection")
+    check(editor.edits == editor.original && !timeline.full, "selection export preserves full timeline")
+    key(0, "a", flags: .command)
+    check(timeline.full && drag.toolTip == url.path, "select all restores MOV drag")
+    key(51, "\u{7f}")
+    check(editor.edits == editor.original, "delete is inert when all is selected")
+    timeline.adjust(left: true, value: 0.4)
+    timeline.adjust(left: false, value: 1.1)
+    let menu = editor.actionsMenu()
+    check(menu.items.first?.title == L10n.movieTrim && !menu.items.contains { $0.title == L10n.movieAgain },
+          "local movie can trim but cannot retake")
+    menu.performActionForItem(at: 0)
+    check(editor.edits == selected && timeline.full, "commit trim from More")
+    for _ in 0..<60 where !timeline.enabled { try await Task.sleep(for: .milliseconds(50)) }
+    key(6, "z", flags: .command)
+    check(editor.edits == editor.original && editor.output == selected, "undo restores trimmed selection")
+    for _ in 0..<60 where !timeline.enabled { try await Task.sleep(for: .milliseconds(50)) }
+    key(51, "\u{7f}")
+    let edits = editor.original.edited(from: 0.4, to: 1.1, keep: false)!
+    check(editor.edits == edits, "keyboard deletion cuts the same range")
+    let output = folder.appendingPathComponent("portrait-edited.mp4")
+    let job = MovieExport(file: editor.file, original: editor.original, edits: edits, destination: output, existing: nil)
+    try await job.write { _ in }
+    let result = AVURLAsset(url: output)
+    let video = try await result.loadTracks(withMediaType: .video)[0]
+    check(try await video.load(.naturalSize) == CGSize(width: 180, height: 320), "portrait export stays upright")
+    check(try await result.loadTracks(withMediaType: .audio).count == 1, "import retains audio")
+    let overwrite = MovieExport(file: editor.file, original: editor.original, edits: edits,
+                                destination: url, existing: try MovieExport.identity(url))
+    do { try await overwrite.write { _ in }; check(false, "overwrote imported video") }
+    catch CocoaError.fileWriteFileExists {}
+    editor.close()
+    check(history.entries.map(\.url) == [clip.standardizedFileURL] && library.editors.isEmpty, "only index the saved clip")
+    check(try Data(contentsOf: url) == bytes, "import preserves original bytes")
+    print("Local MOV import, orientation, source protection and audio PASS")
 }
